@@ -1,8 +1,8 @@
 {
-  "name": "d-elite-hotel",
+  "name": "23-residence-web",
   "version": "1.0.0",
   "private": true,
-  "description": "D-Élite Hotel website",
+  "description": "23 Residence website",
   "author": "JCodesMore",
   "license": "MIT",
   "repository": {
@@ -24,7 +24,7 @@
     "shadcn-ui"
   ],
   "engines": {
-    "node": ">=24"
+    "node": ">=20.0.0"
   },
   "scripts": {
     "dev": "next dev",
