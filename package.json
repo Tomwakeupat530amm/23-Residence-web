@@ -1,8 +1,8 @@
 {
-  "name": "ai-website-clone-template",
-  "version": "0.4.0",
+  "name": "d-elite-hotel",
+  "version": "1.0.0",
   "private": true,
-  "description": "Clone any website into a clean, modern Next.js codebase using AI coding agents",
+  "description": "D-Élite Hotel website",
   "author": "JCodesMore",
   "license": "MIT",
   "repository": {
@@ -40,6 +40,7 @@
     "clsx": "^2.1.1",
     "lucide-react": "^1.6.0",
     "next": "16.3.0",
+    "playwright": "^1.62.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "shadcn": "^4.1.0",
