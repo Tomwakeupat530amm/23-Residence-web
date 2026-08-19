@@ -1,0 +1,253 @@
+'use client';
+
+import React, { useState } from 'react';
+import { updateRoom, uploadRoomImage, deleteRoomImage } from '../../actions';
+
+type PropertyOption = {
+  id: string;
+  name: string;
+};
+
+type Room = {
+  id: string;
+  name: string;
+  roomType: string;
+  price: number;
+  capacity: number;
+  description: string;
+  status: string;
+  images: string[];
+};
+
+export default function EditRoomModal({ 
+  room,
+  properties 
+}: { 
+  room: Room;
+  properties: PropertyOption[] 
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Image management state
+  const [images, setImages] = useState<string[]>(room.images || []);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setIsLoading(true);
+    setError(null);
+
+    const formData = new FormData(e.currentTarget);
+    try {
+      await updateRoom(room.id, formData);
+      setIsOpen(false);
+    } catch (err: any) {
+      setError(err.message || 'Đã có lỗi xảy ra');
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    setUploadError(null);
+    
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const url = await uploadRoomImage(room.id, formData);
+      setImages((prev) => [...prev, url]);
+    } catch (err: any) {
+      setUploadError(err.message || 'Lỗi khi upload ảnh');
+    } finally {
+      setIsUploading(false);
+      // Reset input
+      e.target.value = '';
+    }
+  }
+
+  async function handleDeleteImage(imageUrl: string) {
+    if (!confirm('Bạn có chắc chắn muốn xóa ảnh này?')) return;
+    
+    try {
+      await deleteRoomImage(room.id, imageUrl);
+      setImages((prev) => prev.filter((url) => url !== imageUrl));
+    } catch (err: any) {
+      setUploadError(err.message || 'Lỗi khi xóa ảnh');
+    }
+  }
+
+  return (
+    <>
+      <button
+        onClick={() => setIsOpen(true)}
+        className="text-primary-gold hover:underline text-sm font-medium"
+      >
+        Sửa
+      </button>
+
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm text-left">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+              <h2 className="text-xl font-bold text-gray-900 font-playfair">Sửa thông tin phòng</h2>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="p-6 overflow-y-auto space-y-6">
+              
+              {/* IMAGE UPLOAD SECTION */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wider">Hình ảnh phòng</h3>
+                
+                {uploadError && (
+                  <div className="p-2 bg-red-50 text-red-700 text-xs rounded border border-red-100">
+                    {uploadError}
+                  </div>
+                )}
+                
+                <div className="grid grid-cols-3 gap-2">
+                  {images.map((imgUrl, idx) => (
+                    <div key={idx} className="relative aspect-square rounded-md overflow-hidden bg-gray-100 border border-gray-200 group">
+                      <img src={imgUrl} alt={`Room image ${idx}`} className="w-full h-full object-cover" />
+                      <button 
+                        type="button"
+                        onClick={() => handleDeleteImage(imgUrl)}
+                        className="absolute top-1 right-1 w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Xóa ảnh"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ))}
+                  
+                  <label className="relative aspect-square rounded-md border-2 border-dashed border-gray-300 hover:border-primary-gold bg-gray-50 flex flex-col items-center justify-center cursor-pointer transition-colors">
+                    {isUploading ? (
+                      <span className="w-5 h-5 border-2 border-gray-300 border-t-primary-gold rounded-full animate-spin"></span>
+                    ) : (
+                      <>
+                        <span className="text-2xl text-gray-400 mb-1">+</span>
+                        <span className="text-xs text-gray-500 font-medium">Tải lên</span>
+                      </>
+                    )}
+                    <input 
+                      type="file" 
+                      accept="image/*" 
+                      className="hidden" 
+                      onChange={handleFileUpload}
+                      disabled={isUploading}
+                    />
+                  </label>
+                </div>
+                <p className="text-[11px] text-gray-500">Chấp nhận JPG/PNG, tối đa 10MB. Ảnh đầu tiên sẽ là ảnh đại diện.</p>
+              </div>
+
+              <div className="w-full h-px bg-gray-100"></div>
+
+              {/* FORM SECTION */}
+              <form id={`edit-room-form-${room.id}`} onSubmit={handleSubmit} className="space-y-4">
+                {error && (
+                  <div className="p-3 bg-red-50 text-red-700 text-sm rounded-lg border border-red-100">
+                    {error}
+                  </div>
+                )}
+                
+                <div>
+                  <label htmlFor={`name-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                    Tên phòng <span className="text-red-500">*</span>
+                  </label>
+                  <input type="text" id={`name-${room.id}`} name="name" defaultValue={room.name} required className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor={`roomType-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Loại phòng <span className="text-red-500">*</span>
+                    </label>
+                    <select id={`roomType-${room.id}`} name="roomType" defaultValue={room.roomType} required className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none">
+                      <option value="STANDARD">Tiêu chuẩn</option>
+                      <option value="DELUXE">Deluxe</option>
+                      <option value="SUITE">Suite</option>
+                      <option value="STUDIO">Studio</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`status-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Trạng thái <span className="text-red-500">*</span>
+                    </label>
+                    <select id={`status-${room.id}`} name="status" defaultValue={room.status} required className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none">
+                      <option value="AVAILABLE">Đang trống</option>
+                      <option value="OCCUPIED">Đang ở</option>
+                      <option value="CLEANING">Đang dọn dẹp</option>
+                      <option value="MAINTENANCE">Bảo trì</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor={`price-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Giá theo đêm (VNĐ) <span className="text-red-500">*</span>
+                    </label>
+                    <input type="number" id={`price-${room.id}`} name="price" defaultValue={room.price} required min="0" step="1000" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
+                  </div>
+                  <div>
+                    <label htmlFor={`capacity-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Sức chứa (người) <span className="text-red-500">*</span>
+                    </label>
+                    <input type="number" id={`capacity-${room.id}`} name="capacity" defaultValue={room.capacity} required min="1" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor={`description-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                    Mô tả
+                  </label>
+                  <textarea id={`description-${room.id}`} name="description" defaultValue={room.description} rows={3} className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none resize-none" />
+                </div>
+              </form>
+            </div>
+
+            <div className="p-6 border-t border-gray-100 bg-gray-50/50 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                className="px-4 py-2 text-gray-600 hover:text-gray-900 font-medium transition-colors"
+                disabled={isLoading}
+              >
+                Hủy
+              </button>
+              <button
+                type="submit"
+                form={`edit-room-form-${room.id}`}
+                disabled={isLoading}
+                className="px-6 py-2 bg-text-dark text-white rounded font-medium hover:bg-primary-gold transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              >
+                {isLoading ? (
+                  <>
+                    <span className="w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin"></span>
+                    Đang lưu...
+                  </>
+                ) : (
+                  'Lưu thay đổi'
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

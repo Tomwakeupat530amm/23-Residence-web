@@ -1,0 +1,221 @@
+import React from 'react';
+import { prisma } from '@/lib/prisma';
+import Image from 'next/image';
+import { createBooking } from './actions';
+
+type Props = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>
+};
+
+export default async function CheckoutPage({ searchParams }: Props) {
+  const params = await searchParams;
+  const roomId = params.roomId as string | undefined;
+  const checkInStr = params.checkIn as string | undefined;
+  const checkOutStr = params.checkOut as string | undefined;
+  const errorParam = params.error as string | undefined;
+
+  if (!roomId || !checkInStr || !checkOutStr) {
+    return (
+      <div className="min-h-screen pt-24 text-center">
+        <h1 className="text-2xl font-heading text-text-dark">Thiếu thông tin đặt phòng</h1>
+      </div>
+    );
+  }
+
+  const room = await prisma.room.findUnique({
+    where: { id: roomId },
+    include: { property: true }
+  });
+
+  if (!room) {
+    return (
+      <div className="min-h-screen pt-24 text-center">
+        <h1 className="text-2xl font-heading text-text-dark">Không tìm thấy phòng</h1>
+      </div>
+    );
+  }
+
+  const checkIn = new Date(checkInStr);
+  const checkOut = new Date(checkOutStr);
+  const nights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 3600 * 24)));
+  const totalPrice = room.price * nights;
+
+  return (
+    <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">
+      <div className="container mx-auto px-4 md:px-8">
+        <h1 className="text-2xl md:text-3xl font-heading text-text-dark mb-8 uppercase tracking-wider text-center lg:text-left">
+          Hoàn Tất Đặt Phòng
+        </h1>
+        
+        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
+          
+          {/* Form Checkout */}
+          <div className="w-full lg:w-2/3">
+            {errorParam === 'overlap' && (
+              <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm">
+                <p className="font-bold">Lỗi đặt phòng</p>
+                <p>Rất tiếc, phòng này đã được đặt trong khoảng thời gian bạn chọn. Vui lòng chọn ngày khác hoặc phòng khác.</p>
+              </div>
+            )}
+            
+            <div className="bg-white p-6 md:p-8 shadow-sm border border-gray-100">
+              <h2 className="text-lg font-heading text-text-dark mb-6 border-b border-gray-100 pb-4">
+              Thông Tin Khách Hàng
+            </h2>
+            
+            <form action={createBooking} className="space-y-6">
+              <input type="hidden" name="roomId" value={roomId} />
+              <input type="hidden" name="checkIn" value={checkInStr} />
+              <input type="hidden" name="checkOut" value={checkOutStr} />
+              
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Tên *</label>
+                  <input 
+                    type="text" 
+                    name="customerFirstName" 
+                    required 
+                    className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Họ *</label>
+                  <input 
+                    type="text" 
+                    name="customerLastName" 
+                    required 
+                    className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Địa chỉ email *</label>
+                <input 
+                  type="email" 
+                  name="customerEmail" 
+                  required
+                  className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Số điện thoại *</label>
+                <input 
+                  type="tel" 
+                  name="customerPhone" 
+                  required 
+                  className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Quốc gia / Quốc tịch *</label>
+                <select 
+                  name="customerCountry"
+                  required
+                  className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors bg-white"
+                  defaultValue=""
+                >
+                  <option value="" disabled>Chọn quốc gia</option>
+                  <option value="Vietnam">Việt Nam</option>
+                  <option value="Japan">Nhật Bản</option>
+                  <option value="South Korea">Hàn Quốc</option>
+                  <option value="China">Trung Quốc</option>
+                  <option value="United States">Hoa Kỳ</option>
+                  <option value="Other">Khác</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Yêu cầu đặc biệt (không bắt buộc)</label>
+                <textarea 
+                  name="specialReq" 
+                  rows={4}
+                  className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                  placeholder="Ví dụ: nhận phòng sớm, tầng cao, thêm gối..."
+                />
+              </div>
+
+              <div className="flex items-center gap-3 pt-2">
+                <input 
+                  type="checkbox" 
+                  id="marketingOptIn"
+                  name="marketingOptIn" 
+                  className="w-5 h-5 border-gray-300 rounded text-primary-gold focus:ring-primary-gold"
+                />
+                <label htmlFor="marketingOptIn" className="text-sm text-gray-700">
+                  Tôi muốn nhận ưu đãi và thông tin mới từ 23 Residence
+                </label>
+              </div>
+
+              <div className="pt-6">
+                <button 
+                  type="submit"
+                  className="w-full px-8 py-4 bg-text-dark text-white uppercase text-sm tracking-widest font-semibold hover:bg-primary-gold transition-colors duration-300"
+                >
+                  Xác Nhận Đặt Phòng
+                </button>
+              </div>
+            </form>
+            </div>
+          </div>
+
+          {/* Booking Summary */}
+          <div className="w-full lg:w-1/3 bg-white p-6 shadow-sm border border-gray-100">
+            <h2 className="text-lg font-heading text-text-dark mb-6 border-b border-gray-100 pb-4">
+              Tóm Tắt Đơn Hàng
+            </h2>
+            
+            <div className="relative w-full h-40 mb-6">
+              <Image 
+                src={room.images[0] || '/images/hero-1.jpg'} 
+                alt={room.name} 
+                fill 
+                className="object-cover"
+              />
+            </div>
+
+            <div className="space-y-4 text-sm text-gray-600">
+              <div>
+                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">Cơ sở</span>
+                <span className="font-semibold text-text-dark">{room.property.name}</span>
+              </div>
+              
+              <div>
+                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">Phòng</span>
+                <span className="font-semibold text-text-dark">{room.name}</span>
+              </div>
+              
+              <div className="flex justify-between border-t border-gray-100 pt-4">
+                <span className="font-semibold">Nhận phòng:</span>
+                <span>{checkInStr}</span>
+              </div>
+              
+              <div className="flex justify-between">
+                <span className="font-semibold">Trả phòng:</span>
+                <span>{checkOutStr}</span>
+              </div>
+
+              <div className="flex justify-between border-t border-gray-100 pt-4">
+                <span className="font-semibold">Thời gian:</span>
+                <span>{nights} đêm</span>
+              </div>
+
+              <div className="flex justify-between">
+                <span className="font-semibold">Đơn giá:</span>
+                <span>{room.price.toLocaleString('vi-VN')} ₫ / đêm</span>
+              </div>
+
+              <div className="flex justify-between items-center border-t-2 border-gray-100 pt-4 mt-4">
+                <span className="font-bold text-text-dark uppercase tracking-wider">Tổng cộng</span>
+                <span className="text-xl font-bold text-primary-gold">{totalPrice.toLocaleString('vi-VN')} ₫</span>
+              </div>
+            </div>
+          </div>
+          
+        </div>
+      </div>
+    </div>
+  );
+}

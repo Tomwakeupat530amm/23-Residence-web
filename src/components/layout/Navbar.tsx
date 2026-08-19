@@ -19,8 +19,7 @@ export function Navbar() {
 
   const navLinks = [
     { name: 'VỀ CHÚNG TÔI', href: '#about' },
-    { name: 'PHÒNG NGHỈ', href: '#rooms' },
-    { name: 'TIỆN ÍCH', href: '#amenities' },
+    { name: 'CƠ SỞ & PHÒNG', href: '#rooms' },
     { name: 'THƯ VIỆN', href: '#gallery' },
     { name: 'LIÊN HỆ', href: '#contact' },
   ];

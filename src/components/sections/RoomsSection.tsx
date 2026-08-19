@@ -1,91 +1,208 @@
-import React from 'react';
-import { Maximize, Users, Wifi, Coffee } from 'lucide-react';
+"use client";
 
-const rooms = [
-  {
-    name: "Superior Room Double",
-    image: "/images/room-1.jpg",
-    size: "25m²",
-    occupancy: "2 Người lớn",
-    bed: "1 Giường Đôi"
-  },
-  {
-    name: "Deluxe Room Double",
-    image: "/images/room-2.jpg",
-    size: "30m²",
-    occupancy: "2 Người lớn",
-    bed: "1 Giường Đôi Lớn"
-  },
-  {
-    name: "Family Room",
-    image: "/images/room-3.jpg",
-    size: "45m²",
-    occupancy: "4 Người lớn",
-    bed: "2 Giường Đôi"
-  },
-  {
-    name: "Suite Room King Bed",
-    image: "/images/room-4.jpg",
-    size: "50m²",
-    occupancy: "2 Người lớn",
-    bed: "1 Giường King"
+import React, { useState, useEffect } from 'react';
+import { 
+  MapPin, 
+  Maximize, 
+  Users, 
+  Bed, 
+  Check, 
+  ArrowRight, 
+  Eye, 
+  X, 
+  ChevronLeft, 
+  ChevronRight,
+  Wifi,
+  Tv,
+  Coffee,
+  Utensils,
+  KeyRound,
+  Wind,
+  Sparkles,
+  Phone
+} from 'lucide-react';
+
+export interface Branch {
+  id: string;
+  name: string;
+  district: string;
+  address: string;
+  addressShort: string;
+  tagline: string;
+  description: string;
+  image: string;
+  galleryImages: string[];
+  roomTypes: string;
+  capacity: string;
+  area: string;
+  badge: string;
+  price: string;
+  amenitiesList: { name: string; icon: string }[];
+  nearby: string[];
+}
+
+function renderAmenityIcon(iconName: string) {
+  switch (iconName) {
+    case 'wifi':
+      return <Wifi size={14} className="text-primary-gold" />;
+    case 'wind':
+      return <Wind size={14} className="text-primary-gold" />;
+    case 'tv':
+      return <Tv size={14} className="text-primary-gold" />;
+    case 'coffee':
+      return <Coffee size={14} className="text-primary-gold" />;
+    case 'utensils':
+      return <Utensils size={14} className="text-primary-gold" />;
+    case 'key':
+      return <KeyRound size={14} className="text-primary-gold" />;
+    case 'sparkles':
+      return <Sparkles size={14} className="text-primary-gold" />;
+    default:
+      return <Check size={14} className="text-primary-gold" />;
   }
-];
+}
 
-export function RoomsSection() {
+export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
+  const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
+  const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
+
+  // Reset slide index when changing branch
+  useEffect(() => {
+    setCurrentImageIndex(0);
+  }, [selectedBranch]);
+
+  // Lock body scroll when drawer is open
+  useEffect(() => {
+    if (selectedBranch) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [selectedBranch]);
+
+  // Close on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedBranch(null);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
+  const handleNextImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!selectedBranch) return;
+    setCurrentImageIndex((prev) => (prev + 1) % selectedBranch.galleryImages.length);
+  };
+
+  const handlePrevImage = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!selectedBranch) return;
+    setCurrentImageIndex((prev) => (prev - 1 + selectedBranch.galleryImages.length) % selectedBranch.galleryImages.length);
+  };
+
+  const handleBookNow = () => {
+    setSelectedBranch(null);
+    const contactSection = document.getElementById('contact');
+    if (contactSection) {
+      contactSection.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
-    <section id="rooms" className="py-24 bg-white">
+    <section id="rooms" className="py-24 bg-bg-light relative font-sans">
       <div className="container mx-auto px-6 md:px-12">
+        {/* Header */}
         <div className="text-center mb-16">
-          <h4 className="text-primary-gold uppercase tracking-[0.2em] text-sm font-semibold mb-4">Lưu Trú</h4>
-          <h2 className="font-heading text-4xl md:text-5xl text-text-dark font-bold mb-6">Phòng Nghỉ & Suite</h2>
-          <div className="w-16 h-1 bg-primary-gold mx-auto mb-6"></div>
-          <p className="text-muted-foreground max-w-2xl mx-auto font-light">
-            Tận hưởng không gian nghỉ dưỡng sang trọng với đầy đủ tiện nghi, thiết kế tinh tế và tầm nhìn tuyệt đẹp.
+          <div className="inline-flex items-center gap-2 mb-3">
+            <span className="text-primary-gold text-xs">◆</span>
+            <h4 className="text-primary-gold uppercase tracking-[0.25em] text-xs md:text-sm font-semibold">
+              Hệ Thống Cơ Sở
+            </h4>
+            <span className="text-primary-gold text-xs">◆</span>
+          </div>
+          <h2 className="font-heading text-3xl md:text-5xl text-text-dark font-bold mb-5">
+            Chuỗi Căn Hộ & Homestay 23 Residence
+          </h2>
+          <div className="w-20 h-[2px] bg-primary-gold mx-auto mb-6"></div>
+          <p className="text-muted-foreground max-w-2xl mx-auto font-light text-sm md:text-base leading-relaxed">
+            Khám phá chuỗi căn hộ & homestay tọa lạc tại các vị trí đắc địa trung tâm Hà Nội.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {rooms.map((room, index) => (
-            <div key={index} className="group relative bg-bg-light overflow-hidden shadow-sm hover:shadow-xl transition-all duration-500">
-              {/* Image Container */}
-              <div className="relative h-64 md:h-80 overflow-hidden">
+        {/* Branch Cards Grid - Minimalist Outer Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+          {branches.map((branch) => (
+            <div 
+              key={branch.id} 
+              className="group flex flex-col bg-white rounded-lg overflow-hidden border border-gray-100 shadow-md hover:shadow-2xl transition-all duration-500 hover:-translate-y-1.5"
+            >
+              {/* Image Container with Center Action on Hover */}
+              <div 
+                onClick={() => setSelectedBranch(branch)}
+                className="relative h-64 sm:h-72 overflow-hidden bg-black/10 cursor-pointer"
+              >
                 <img 
-                  src={room.image} 
-                  alt={room.name} 
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                  src={branch.image} 
+                  alt={branch.name} 
+                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-108"
                 />
-                {/* Overlay */}
-                <div className="absolute inset-0 bg-black/20 group-hover:bg-black/40 transition-colors duration-500"></div>
-              </div>
-
-              {/* Content */}
-              <div className="p-8 relative bg-white -mt-10 mx-6 shadow-lg z-10 transition-transform duration-500 group-hover:-translate-y-4">
-                <h3 className="font-heading text-2xl text-text-dark font-bold mb-4">{room.name}</h3>
+                <div className="absolute inset-0 bg-black/15 group-hover:bg-black/45 transition-colors duration-300"></div>
                 
-                <div className="grid grid-cols-2 gap-4 mb-6 text-sm text-muted-foreground font-light">
-                  <div className="flex items-center gap-2">
-                    <Maximize size={16} className="text-primary-gold" />
-                    <span>{room.size}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Users size={16} className="text-primary-gold" />
-                    <span>{room.occupancy}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Wifi size={16} className="text-primary-gold" />
-                    <span>Wifi Miễn Phí</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Coffee size={16} className="text-primary-gold" />
-                    <span>Free Minibar</span>
-                  </div>
+                {/* District Badge (Top Left) */}
+                <div className="absolute top-4 left-4 z-10">
+                  <span className="px-3 py-1 bg-black/60 backdrop-blur-sm text-white text-[11px] font-medium tracking-wider uppercase rounded-full border border-white/20">
+                    Q. {branch.district}
+                  </span>
                 </div>
 
-                <div className="border-t border-gray-100 pt-6 flex justify-between items-center">
-                  <p className="text-xs text-muted-foreground">{room.bed}</p>
-                  <a href="#" className="text-sm font-semibold text-primary-gold uppercase tracking-wider hover:text-text-dark transition-colors">
-                    Chi Tiết →
+                {/* Centered Luxury Gold Button (Visible on Hover Only) */}
+                <div className="absolute inset-0 flex items-center justify-center p-4 z-10 pointer-events-none">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedBranch(branch);
+                    }}
+                    className="pointer-events-auto opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 ease-out px-5 py-2 md:px-6 md:py-2.5 bg-[#cba858] hover:bg-[#b5923b] text-[#1c1813] font-semibold text-[11px] md:text-xs tracking-[0.2em] uppercase rounded-none shadow-lg hover:shadow-xl cursor-pointer border border-[#f3de9e]/50"
+                  >
+                    XEM CHI TIẾT
+                  </button>
+                </div>
+              </div>
+
+              {/* Minimal Card Body */}
+              <div className="p-6 flex-1 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center gap-1.5 text-xs text-primary-gold font-medium uppercase tracking-wider mb-1.5">
+                    <MapPin size={13} className="shrink-0" />
+                    <span>{branch.addressShort}</span>
+                  </div>
+                  <h3 className="font-heading text-xl md:text-2xl font-bold text-text-dark mb-4">
+                    {branch.name}
+                  </h3>
+                </div>
+
+                {/* Bottom Row: Price + Book Button */}
+                <div className="pt-4 border-t border-gray-100 flex items-center justify-between mt-auto">
+                  <div>
+                    <span className="text-[10px] text-muted-foreground block uppercase font-medium">Giá chỉ từ</span>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-xl font-bold text-primary-gold">{branch.price}</span>
+                      <span className="text-xs text-muted-foreground">đ/đêm</span>
+                    </div>
+                  </div>
+
+                  <a 
+                    href="#contact" 
+                    className="px-6 py-2.5 bg-primary-gold hover:bg-[#b09349] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-sm hover:shadow-md cursor-pointer"
+                  >
+                    Đặt Phòng
                   </a>
                 </div>
               </div>
@@ -93,6 +210,191 @@ export function RoomsSection() {
           ))}
         </div>
       </div>
+
+      {/* Side Drawer Modal (Appears from Left with blurred background) */}
+      {selectedBranch && (
+        <div className="fixed inset-0 z-50 flex">
+          {/* Blurred Dim Backdrop */}
+          <div 
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity duration-300"
+            onClick={() => setSelectedBranch(null)}
+          />
+
+          {/* Left Drawer Container */}
+          <div className="relative w-full max-w-[500px] md:max-w-[540px] bg-white h-full shadow-2xl z-10 flex flex-col overflow-hidden animate-in slide-in-from-left duration-300">
+            
+            {/* Top Image Carousel */}
+            <div className="relative h-64 md:h-72 w-full bg-black shrink-0 overflow-hidden group">
+              <img 
+                src={selectedBranch.galleryImages[currentImageIndex]} 
+                alt={`${selectedBranch.name} ${currentImageIndex + 1}`}
+                className="w-full h-full object-cover transition-all duration-500"
+              />
+              
+              {/* Close Button (X in top right of image) */}
+              <button
+                type="button"
+                onClick={() => setSelectedBranch(null)}
+                className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shadow-md"
+                aria-label="Đóng"
+              >
+                <X size={18} />
+              </button>
+
+              {/* Prev Button */}
+              <button
+                type="button"
+                onClick={handlePrevImage}
+                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20"
+                aria-label="Ảnh trước"
+              >
+                <ChevronLeft size={18} />
+              </button>
+
+              {/* Next Button */}
+              <button
+                type="button"
+                onClick={handleNextImage}
+                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20"
+                aria-label="Ảnh sau"
+              >
+                <ChevronRight size={18} />
+              </button>
+
+              {/* Slide Dots Indicator */}
+              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
+                {selectedBranch.galleryImages.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setCurrentImageIndex(idx)}
+                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                      idx === currentImageIndex ? 'w-5 bg-primary-gold' : 'w-1.5 bg-white/60 hover:bg-white'
+                    }`}
+                    aria-label={`Slide ${idx + 1}`}
+                  />
+                ))}
+              </div>
+            </div>
+
+            {/* Scrollable Content Body */}
+            <div className="p-6 md:p-8 overflow-y-auto flex-1 font-sans">
+              
+              {/* Category Subtitle */}
+              <div className="text-[11px] font-semibold text-primary-gold tracking-[0.2em] uppercase mb-1">
+                Hệ Thống Cơ Sở • 23 Residence
+              </div>
+
+              {/* Branch Title */}
+              <h3 className="font-heading text-2xl md:text-3xl font-bold text-text-dark mb-2 leading-tight">
+                {selectedBranch.name}
+              </h3>
+
+              {/* Price */}
+              <div className="flex items-baseline gap-1.5 mb-5 pb-4 border-b border-gray-100">
+                <span className="text-xl md:text-2xl font-bold text-primary-gold">{selectedBranch.price}</span>
+                <span className="text-xs text-muted-foreground">đ / đêm</span>
+                <span className="ml-2 text-[11px] px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 rounded-full font-medium">
+                  {selectedBranch.badge}
+                </span>
+              </div>
+
+              {/* 3 Outlined Specs Badges (Like reference Image 2) */}
+              <div className="grid grid-cols-3 gap-2 mb-6 text-xs text-gray-700">
+                <div className="flex items-center justify-center gap-1.5 py-2 px-2 border border-gray-200 rounded-sm text-center">
+                  <Maximize size={13} className="text-primary-gold shrink-0" />
+                  <span className="font-medium truncate">{selectedBranch.area}</span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5 py-2 px-2 border border-gray-200 rounded-sm text-center">
+                  <Users size={13} className="text-primary-gold shrink-0" />
+                  <span className="font-medium truncate">{selectedBranch.capacity}</span>
+                </div>
+                <div className="flex items-center justify-center gap-1.5 py-2 px-2 border border-gray-200 rounded-sm text-center">
+                  <Bed size={13} className="text-primary-gold shrink-0" />
+                  <span className="font-medium truncate">Studio / 1-2PN</span>
+                </div>
+              </div>
+
+              {/* Small Diamond Separator */}
+              <div className="text-center text-primary-gold text-xs my-4">◆</div>
+
+              {/* Description */}
+              <div className="mb-6">
+                <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-2">
+                  Giới thiệu không gian:
+                </h5>
+                <p className="text-xs md:text-sm text-gray-600 font-light leading-relaxed">
+                  {selectedBranch.description}
+                </p>
+              </div>
+
+              {/* Full Address */}
+              <div className="mb-6 p-3 bg-bg-light rounded-sm border border-gray-100">
+                <div className="flex items-start gap-2 text-xs text-text-dark">
+                  <MapPin size={15} className="text-primary-gold shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-semibold block mb-0.5">Địa chỉ cơ sở:</span>
+                    <span className="text-muted-foreground">{selectedBranch.address}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Amenities Grid (Bordered Boxes like reference Image 2) */}
+              <div className="mb-6">
+                <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-3">
+                  Tiện ích tại cơ sở:
+                </h5>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {selectedBranch.amenitiesList.map((amenity, idx) => (
+                    <div 
+                      key={idx} 
+                      className="flex items-center gap-2 p-2.5 border border-gray-200/80 rounded-sm text-xs text-gray-700 bg-white hover:border-primary-gold transition-colors"
+                    >
+                      {renderAmenityIcon(amenity.icon)}
+                      <span className="truncate">{amenity.name}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Nearby Locations */}
+              <div className="mb-8">
+                <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-2.5">
+                  Điểm đến & Vị trí lân cận:
+                </h5>
+                <ul className="space-y-2">
+                  {selectedBranch.nearby.map((point, idx) => (
+                    <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
+                      <span className="text-primary-gold text-[10px] mt-0.5">●</span>
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {/* CTA Action Buttons at bottom of Drawer */}
+              <div className="sticky bottom-0 bg-white pt-4 pb-2 border-t border-gray-100 flex gap-3">
+                <button
+                  type="button"
+                  onClick={handleBookNow}
+                  className="flex-1 py-3 bg-primary-gold hover:bg-[#b09349] text-white text-xs md:text-sm font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-md text-center cursor-pointer"
+                >
+                  Đặt Phòng Ngay
+                </button>
+                <a
+                  href="tel:0363883051"
+                  className="px-4 py-3 bg-bg-dark hover:bg-black text-white text-xs font-semibold rounded-sm transition-colors flex items-center justify-center gap-1.5"
+                  title="Gọi Hotline"
+                >
+                  <Phone size={14} />
+                  <span className="hidden sm:inline">0363 883 051</span>
+                </a>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

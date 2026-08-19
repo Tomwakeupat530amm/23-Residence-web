@@ -38,8 +38,7 @@ export function Footer() {
             </h3>
             <ul className="flex flex-col gap-3">
               <li><Link href="#about" className="hover:text-primary-gold transition-colors text-sm">Về chúng tôi</Link></li>
-              <li><Link href="#rooms" className="hover:text-primary-gold transition-colors text-sm">Phòng nghỉ</Link></li>
-              <li><Link href="#amenities" className="hover:text-primary-gold transition-colors text-sm">Dịch vụ & Tiện ích</Link></li>
+              <li><Link href="#rooms" className="hover:text-primary-gold transition-colors text-sm">Hệ thống cơ sở</Link></li>
               <li><Link href="#gallery" className="hover:text-primary-gold transition-colors text-sm">Thư viện ảnh</Link></li>
               <li><Link href="#contact" className="hover:text-primary-gold transition-colors text-sm">Liên hệ</Link></li>
             </ul>

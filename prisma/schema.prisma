@@ -1,0 +1,71 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   @default("RECEPTIONIST") // ADMIN, RECEPTIONIST
+  createdAt    DateTime @default(now())
+}
+
+model Guest {
+  id          String   @id @default(cuid())
+  email       String   @unique
+  phone       String   @unique
+  firstName   String
+  lastName    String
+  country     String?
+  totalStays  Int      @default(0)
+  bookings    Booking[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Property {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  address     String
+  description String?
+  status      String   @default("ACTIVE") // ACTIVE, INACTIVE
+  rooms       Room[]
+}
+
+model Room {
+  id          String   @id @default(cuid())
+  propertyId  String
+  name        String   // Tên phòng / Hạng phòng
+  description String
+  price       Float    // Giá mỗi đêm
+  capacity    Int      // Sức chứa (người)
+  images      String[] // Mảng URL ảnh
+  status      String   @default("AVAILABLE") // AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE
+  roomType    String   @default("STANDARD")
+  property    Property @relation(fields: [propertyId], references: [id])
+  bookings    Booking[]
+}
+
+model Booking {
+  id            String   @id @default(cuid())
+  roomId        String
+  guestId       String
+  marketingOptIn Boolean @default(false)
+  checkIn       DateTime
+  checkOut      DateTime
+  totalPrice    Float
+  specialReq    String?
+  paymentStatus String   @default("UNPAID") // UNPAID, PARTIAL, PAID
+  status        String   @default("PENDING") // PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, NO_SHOW
+  source        String   @default("WEBSITE") // WEBSITE, MANUAL
+  createdAt     DateTime @default(now())
+  
+  room          Room     @relation(fields: [roomId], references: [id])
+  guest         Guest    @relation(fields: [guestId], references: [id])
+}
