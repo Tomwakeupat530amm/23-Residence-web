@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import React from 'react';
+import Link from 'next/link';
 import AddPropertyModal from './AddPropertyModal';
 
 export default async function PropertiesPage() {
@@ -40,7 +41,7 @@ export default async function PropertiesPage() {
                     </span>
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <button className="text-primary-gold hover:underline text-sm font-medium">Sửa</button>
+                    <Link href={`/admin/properties/${p.id}`} className="text-primary-gold hover:underline text-sm font-medium">Sửa</Link>
                   </td>
                 </tr>
               ))}

@@ -29,13 +29,23 @@ model Guest {
 }
 
 model Property {
-  id          String   @id @default(cuid())
-  slug        String   @unique
-  name        String
-  address     String
-  description String?
-  status      String   @default("ACTIVE") // ACTIVE, INACTIVE
-  rooms       Room[]
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  name          String
+  address       String
+  description   String?
+  status        String   @default("ACTIVE") // ACTIVE, INACTIVE
+
+  coverImage    String?
+  galleryImages String[]
+  priceRange    String?
+  area          String?
+  capacityRange String?
+  badge         String?
+  amenities     Json?
+  nearby        String[]
+
+  rooms         Room[]
 }
 
 model Room {
@@ -48,6 +58,11 @@ model Room {
   images      String[] // Mảng URL ảnh
   status      String   @default("AVAILABLE") // AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE
   roomType    String   @default("STANDARD")
+  
+  area        String?
+  bedType     String?
+  amenities   Json?
+
   property    Property @relation(fields: [propertyId], references: [id])
   bookings    Booking[]
 }
@@ -68,4 +83,12 @@ model Booking {
   
   room          Room     @relation(fields: [roomId], references: [id])
   guest         Guest    @relation(fields: [guestId], references: [id])
+}
+
+model GalleryImage {
+  id        String   @id @default(cuid())
+  url       String
+  title     String?
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
 }

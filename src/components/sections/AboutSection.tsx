@@ -1,4 +1,10 @@
+"use client";
+
 import React from 'react';
+import Image from 'next/image';
+import { motion } from 'framer-motion';
+import about1 from '../../../public/images/about-1.jpg';
+import about2 from '../../../public/images/about-2.jpg';
 
 export function AboutSection() {
   return (
@@ -7,26 +13,40 @@ export function AboutSection() {
         <div className="flex flex-col lg:flex-row items-center gap-16">
 
           {/* Image Side - Dual Overlapping Composition */}
-          <div className="w-full lg:w-1/2 relative">
+          <motion.div 
+            initial={{ opacity: 0, x: -50 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8 }}
+            className="w-full lg:w-1/2 relative"
+          >
             <div className="relative w-full max-w-md md:max-w-lg mx-auto h-[460px] sm:h-[520px] md:h-[560px]">
               {/* Decorative Gold Border Frame */}
               <div className="absolute top-4 left-4 w-[72%] h-[78%] border-2 border-primary-gold/40 z-0 hidden sm:block -translate-x-3 -translate-y-3"></div>
 
               {/* Main Image (Top - Left) */}
               <div className="absolute top-0 left-0 w-[75%] h-[80%] z-10 overflow-hidden shadow-2xl">
-                <img
-                  src="/images/about-1.jpg"
+                <Image
+                  src={about1}
                   alt="23 Residence Space"
-                  className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover transition-transform duration-700 hover:scale-105"
+                  placeholder="blur"
+                  priority={true}
+                  quality={60}
                 />
               </div>
 
-              {/* Secondary Overlapping Image (Bottom - Right) */}
               <div className="absolute bottom-0 right-0 w-[58%] h-[58%] z-20 overflow-hidden shadow-2xl border-4 border-bg-light">
-                <img
-                  src="/images/about-2.jpg"
+                <Image
+                  src={about2}
                   alt="23 Residence Detail"
-                  className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 50vw"
+                  className="object-cover transition-transform duration-700 hover:scale-105"
+                  placeholder="blur"
+                  quality={60}
                 />
               </div>
 
@@ -35,10 +55,16 @@ export function AboutSection() {
                 23 Residence
               </div>
             </div>
-          </div>
+          </motion.div>
 
           {/* Text Side */}
-          <div className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left">
+          <motion.div 
+            initial={{ opacity: 0, x: 50 }}
+            whileInView={{ opacity: 1, x: 0 }}
+            viewport={{ once: true }}
+            transition={{ duration: 0.8, delay: 0.2 }}
+            className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left"
+          >
             <h4 className="text-primary-gold uppercase tracking-[0.2em] text-sm font-semibold mb-4">
               Về Chúng Tôi
             </h4>
@@ -59,7 +85,7 @@ export function AboutSection() {
             >
               Khám Phá Phòng Nghỉ
             </a>
-          </div>
+          </motion.div>
 
         </div>
       </div>

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { updateRoom, uploadRoomImage, deleteRoomImage } from '../../actions';
+import { updateRoom, uploadRoomImage, deleteRoomImage, setRoomCoverImage } from '../../actions';
+import imageCompression from 'browser-image-compression';
 
 type PropertyOption = {
   id: string;
@@ -17,6 +18,9 @@ type Room = {
   description: string;
   status: string;
   images: string[];
+  area?: string | null;
+  bedType?: string | null;
+  amenities?: any | null;
 };
 
 export default function EditRoomModal({ 
@@ -29,6 +33,7 @@ export default function EditRoomModal({
   const [isOpen, setIsOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [priceStr, setPriceStr] = useState(new Intl.NumberFormat('en-US').format(room.price || 0));
 
   // Image management state
   const [images, setImages] = useState<string[]>(room.images || []);
@@ -58,10 +63,16 @@ export default function EditRoomModal({
     setIsUploading(true);
     setUploadError(null);
     
-    const formData = new FormData();
-    formData.append('file', file);
-
     try {
+      const compressedFile = await imageCompression(file, {
+        maxSizeMB: 1,
+        maxWidthOrHeight: 1920,
+        useWebWorker: true,
+      });
+
+      const formData = new FormData();
+      formData.append('file', compressedFile, file.name);
+
       const url = await uploadRoomImage(room.id, formData);
       setImages((prev) => [...prev, url]);
     } catch (err: any) {
@@ -83,6 +94,27 @@ export default function EditRoomModal({
       setUploadError(err.message || 'Lỗi khi xóa ảnh');
     }
   }
+
+  async function handleSetCover(imageUrl: string) {
+    try {
+      await setRoomCoverImage(room.id, imageUrl);
+      setImages((prev) => {
+        const others = prev.filter((url) => url !== imageUrl);
+        return [imageUrl, ...others];
+      });
+    } catch (err: any) {
+      setUploadError(err.message || 'Lỗi khi đổi ảnh đại diện');
+    }
+  }
+
+  const handlePriceChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const val = e.target.value.replace(/[^0-9]/g, '');
+    if (val) {
+      setPriceStr(new Intl.NumberFormat('en-US').format(parseInt(val, 10)));
+    } else {
+      setPriceStr('');
+    }
+  };
 
   return (
     <>
@@ -122,6 +154,20 @@ export default function EditRoomModal({
                   {images.map((imgUrl, idx) => (
                     <div key={idx} className="relative aspect-square rounded-md overflow-hidden bg-gray-100 border border-gray-200 group">
                       <img src={imgUrl} alt={`Room image ${idx}`} className="w-full h-full object-cover" />
+                      
+                      {idx > 0 && (
+                        <button 
+                          type="button"
+                          onClick={() => handleSetCover(imgUrl)}
+                          className="absolute top-1 left-1 w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                          title="Đặt làm ảnh đại diện"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className="w-4 h-4">
+                            <path fillRule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.007 5.404.433c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.433 2.082-5.006z" clipRule="evenodd" />
+                          </svg>
+                        </button>
+                      )}
+
                       <button 
                         type="button"
                         onClick={() => handleDeleteImage(imgUrl)}
@@ -151,7 +197,7 @@ export default function EditRoomModal({
                     />
                   </label>
                 </div>
-                <p className="text-[11px] text-gray-500">Chấp nhận JPG/PNG, tối đa 10MB. Ảnh đầu tiên sẽ là ảnh đại diện.</p>
+                <p className="text-[11px] text-gray-500">Hệ thống sẽ tự động nén và tối ưu ảnh. Ảnh đầu tiên là ảnh đại diện.</p>
               </div>
 
               <div className="w-full h-px bg-gray-100"></div>
@@ -201,7 +247,7 @@ export default function EditRoomModal({
                     <label htmlFor={`price-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
                       Giá theo đêm (VNĐ) <span className="text-red-500">*</span>
                     </label>
-                    <input type="number" id={`price-${room.id}`} name="price" defaultValue={room.price} required min="0" step="1000" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
+                    <input type="text" id={`price-${room.id}`} name="price" value={priceStr} onChange={handlePriceChange} required className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
                   </div>
                   <div>
                     <label htmlFor={`capacity-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
@@ -209,6 +255,28 @@ export default function EditRoomModal({
                     </label>
                     <input type="number" id={`capacity-${room.id}`} name="capacity" defaultValue={room.capacity} required min="1" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label htmlFor={`area-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Diện tích
+                    </label>
+                    <input type="text" id={`area-${room.id}`} name="area" defaultValue={room.area || ''} placeholder="vd: 35m2" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
+                  </div>
+                  <div>
+                    <label htmlFor={`bedType-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                      Loại giường
+                    </label>
+                    <input type="text" id={`bedType-${room.id}`} name="bedType" defaultValue={room.bedType || ''} placeholder="vd: 1 Giường đôi lớn" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor={`amenities-${room.id}`} className="block text-sm font-medium text-gray-700 mb-1">
+                    Tiện ích <span className="font-normal text-gray-500">(cách nhau bằng dấu phẩy)</span>
+                  </label>
+                  <input type="text" id={`amenities-${room.id}`} name="amenities" defaultValue={(Array.isArray(room.amenities) ? room.amenities : []).join(', ')} placeholder="vd: Bồn tắm, Ban công, Bếp riêng" className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold outline-none" />
                 </div>
 
                 <div>

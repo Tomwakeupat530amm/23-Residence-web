@@ -3,12 +3,13 @@
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
-const slides = [
-  "/images/hero-1.jpg",
-  "/images/hero-2.jpg",
-  "/images/hero-3.jpg",
-  "/images/hero-4.jpg"
-];
+import Image from 'next/image';
+import hero1 from '../../../public/images/hero-1.jpg';
+import hero2 from '../../../public/images/hero-2.jpg';
+import hero3 from '../../../public/images/hero-3.jpg';
+import hero4 from '../../../public/images/hero-4.jpg';
+
+const slides = [hero1, hero2, hero3, hero4];
 
 export function HeroSection() {
   const [currentSlide, setCurrentSlide] = useState(0);
@@ -27,11 +28,21 @@ export function HeroSection() {
         <div
           key={index}
           className={cn(
-            "absolute inset-0 bg-cover bg-center transition-opacity duration-1000",
+            "absolute inset-0 transition-opacity duration-1000",
             index === currentSlide ? "opacity-100 z-10" : "opacity-0 z-0"
           )}
-          style={{ backgroundImage: `url('${slide}')` }}
-        />
+        >
+          <Image
+            src={slide}
+            alt={`23 Residence - Slide ${index + 1}`}
+            fill
+            className="object-cover object-center"
+            placeholder="blur"
+            quality={60}
+            priority={index === 0}
+            fetchPriority={index === 0 ? "high" : "auto"}
+          />
+        </div>
       ))}
 
       {/* Dark Gradient Overlay */}

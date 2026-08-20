@@ -1,18 +1,30 @@
+"use client";
+
 import React from 'react';
 import Link from 'next/link';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
+import Image from 'next/image';
+import { motion } from 'framer-motion';
 
 export function Footer() {
   return (
-    <footer className="bg-bg-dark text-[#cccccc] pt-20 pb-8 border-t border-white/10 font-sans">
+    <motion.footer 
+      initial={{ opacity: 0, y: 30 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
+      transition={{ duration: 0.6 }}
+      className="bg-bg-dark text-[#cccccc] pt-20 pb-8 border-t border-white/10 font-sans"
+    >
       <div className="container mx-auto px-6 md:px-12">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
           
           {/* Column 1: Logo & Intro */}
           <div className="flex flex-col gap-6">
-            <img 
+            <Image 
               src="/logo.png" 
               alt="23 Residence Logo" 
+              width={200}
+              height={96}
               className="h-24 w-auto object-contain self-start"
             />
             <p className="text-sm leading-relaxed">
@@ -20,13 +32,13 @@ export function Footer() {
             </p>
             <div className="flex gap-4 mt-2">
               <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
-                <img src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/facebook-app-symbol.png" alt="Facebook" className="w-4 h-4 invert opacity-70" />
+                <Image src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/facebook-app-symbol.png" alt="Facebook" width={16} height={16} className="w-4 h-4 invert opacity-70" />
               </a>
               <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
-                <img src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/tik-tok.png" alt="TikTok" className="w-4 h-4 invert opacity-70" />
+                <Image src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/tik-tok.png" alt="TikTok" width={16} height={16} className="w-4 h-4 invert opacity-70" />
               </a>
               <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
-                <img src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/google.png" alt="Google" className="w-4 h-4 invert opacity-70" />
+                <Image src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/google.png" alt="Google" width={16} height={16} className="w-4 h-4 invert opacity-70" />
               </a>
             </div>
           </div>
@@ -74,10 +86,12 @@ export function Footer() {
             <h3 className="text-white font-heading text-xl tracking-wider font-semibold mb-2 relative after:content-[''] after:absolute after:-bottom-2 after:left-0 after:w-12 after:h-[2px] after:bg-primary-gold">
               ĐÁNH GIÁ TỪ KHÁCH HÀNG
             </h3>
-            <img 
+            <Image 
               src="https://static.tacdn.com/img2/brand_refresh/Tripadvisor_lockup_horizontal_registered.png" 
-              alt="Tripadvisor" 
-              className="w-48 bg-white p-2 rounded-sm"
+              alt="Tripadvisor"
+              width={192}
+              height={32}
+              className="w-48 h-auto bg-white p-2 rounded-sm"
             />
           </div>
         </div>
@@ -91,6 +105,6 @@ export function Footer() {
           </div>
         </div>
       </div>
-    </footer>
+    </motion.footer>
   );
 }

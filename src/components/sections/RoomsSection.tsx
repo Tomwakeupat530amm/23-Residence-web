@@ -21,6 +21,8 @@ import {
   Sparkles,
   Phone
 } from 'lucide-react';
+import Image from 'next/image';
+import { motion } from 'framer-motion';
 
 export interface Branch {
   id: string;
@@ -137,9 +139,13 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
 
         {/* Branch Cards Grid - Minimalist Outer Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {branches.map((branch) => (
-            <div 
+          {branches.map((branch, idx) => (
+            <motion.div 
               key={branch.id} 
+              initial={{ opacity: 0, y: 40 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.6, delay: idx * 0.15 }}
               className="group flex flex-col bg-white rounded-lg overflow-hidden border border-gray-100 shadow-md hover:shadow-2xl transition-all duration-500 hover:-translate-y-1.5"
             >
               {/* Image Container with Center Action on Hover */}
@@ -147,10 +153,13 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 onClick={() => setSelectedBranch(branch)}
                 className="relative h-64 sm:h-72 overflow-hidden bg-black/10 cursor-pointer"
               >
-                <img 
+                <Image 
                   src={branch.image} 
                   alt={branch.name} 
-                  className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-108"
+                  fill
+                  sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+                  className="object-cover transition-transform duration-700 group-hover:scale-108"
+                  quality={60}
                 />
                 <div className="absolute inset-0 bg-black/15 group-hover:bg-black/45 transition-colors duration-300"></div>
                 
@@ -206,7 +215,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                   </a>
                 </div>
               </div>
-            </div>
+            </motion.div>
           ))}
         </div>
       </div>
@@ -225,10 +234,13 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
             
             {/* Top Image Carousel */}
             <div className="relative h-64 md:h-72 w-full bg-black shrink-0 overflow-hidden group">
-              <img 
+              <Image 
                 src={selectedBranch.galleryImages[currentImageIndex]} 
                 alt={`${selectedBranch.name} ${currentImageIndex + 1}`}
-                className="w-full h-full object-cover transition-all duration-500"
+                fill
+                sizes="(max-width: 768px) 100vw, 540px"
+                className="object-cover transition-all duration-500"
+                quality={60}
               />
               
               {/* Close Button (X in top right of image) */}

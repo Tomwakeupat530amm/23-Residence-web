@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import Image from 'next/image';
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
@@ -35,12 +36,15 @@ export function Navbar() {
     >
       <div className="container mx-auto px-6 md:px-12 flex items-center justify-between">
         <Link href="/" className="flex items-center gap-2 group">
-          <img 
+          <Image 
             src="/logo.png" 
             alt="23 Residence Logo" 
+            width={180}
+            height={64}
+            priority
             className={cn(
               "transition-all duration-300 object-contain",
-              isScrolled ? "h-12" : "h-16"
+              isScrolled ? "h-12 w-auto" : "h-16 w-auto"
             )}
           />
         </Link>
