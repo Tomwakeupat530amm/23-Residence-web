@@ -1,13 +1,17 @@
-import React from 'react';
 import { prisma } from '@/lib/prisma';
 import Image from 'next/image';
 import { createBooking } from './actions';
+import { BookingProgress } from '@/components/ui/BookingProgress';
+import { getLocale, getTranslations } from 'next-intl/server';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 };
 
 export default async function CheckoutPage({ searchParams }: Props) {
+  const locale = await getLocale();
+  const isEn = locale === 'en';
+  const t = await getTranslations('Checkout');
   const params = await searchParams;
   const roomId = params.roomId as string | undefined;
   const checkInStr = params.checkIn as string | undefined;
@@ -42,9 +46,10 @@ export default async function CheckoutPage({ searchParams }: Props) {
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">
+      <BookingProgress currentStep={2} />
       <div className="container mx-auto px-4 md:px-8">
         <h1 className="text-2xl md:text-3xl font-heading text-text-dark mb-8 uppercase tracking-wider text-center lg:text-left">
-          Hoàn Tất Đặt Phòng
+          {t('title')}
         </h1>
         
         <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
@@ -53,14 +58,14 @@ export default async function CheckoutPage({ searchParams }: Props) {
           <div className="w-full lg:w-2/3">
             {errorParam === 'overlap' && (
               <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm">
-                <p className="font-bold">Lỗi đặt phòng</p>
-                <p>Rất tiếc, phòng này đã được đặt trong khoảng thời gian bạn chọn. Vui lòng chọn ngày khác hoặc phòng khác.</p>
+                <p className="font-bold">{t('bookingError')}</p>
+                <p>{t('bookingErrorDesc')}</p>
               </div>
             )}
             
             <div className="bg-white p-6 md:p-8 shadow-sm border border-gray-100">
               <h2 className="text-lg font-heading text-text-dark mb-6 border-b border-gray-100 pb-4">
-              Thông Tin Khách Hàng
+              {t('guestInfo')}
             </h2>
             
             <form action={createBooking} className="space-y-6">
@@ -70,7 +75,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
               
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Tên *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('firstName')}</label>
                   <input 
                     type="text" 
                     name="customerFirstName" 
@@ -79,7 +84,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Họ *</label>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">{t('lastName')}</label>
                   <input 
                     type="text" 
                     name="customerLastName" 
@@ -90,7 +95,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Địa chỉ email *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('email')}</label>
                 <input 
                   type="email" 
                   name="customerEmail" 
@@ -100,7 +105,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Số điện thoại *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('phone')}</label>
                 <input 
                   type="tel" 
                   name="customerPhone" 
@@ -110,30 +115,30 @@ export default async function CheckoutPage({ searchParams }: Props) {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Quốc gia / Quốc tịch *</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('country')}</label>
                 <select 
                   name="customerCountry"
                   required
                   className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors bg-white"
                   defaultValue=""
                 >
-                  <option value="" disabled>Chọn quốc gia</option>
-                  <option value="Vietnam">Việt Nam</option>
-                  <option value="Japan">Nhật Bản</option>
-                  <option value="South Korea">Hàn Quốc</option>
-                  <option value="China">Trung Quốc</option>
-                  <option value="United States">Hoa Kỳ</option>
-                  <option value="Other">Khác</option>
+                  <option value="" disabled>{t('countryPlaceholder')}</option>
+                  <option value="Vietnam">{t('countryVN')}</option>
+                  <option value="Japan">{t('countryJP')}</option>
+                  <option value="South Korea">{t('countryKR')}</option>
+                  <option value="China">{t('countryCN')}</option>
+                  <option value="United States">{t('countryUS')}</option>
+                  <option value="Other">{t('countryOther')}</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Yêu cầu đặc biệt (không bắt buộc)</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">{t('specialReq')}</label>
                 <textarea 
                   name="specialReq" 
                   rows={4}
                   className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
-                  placeholder="Ví dụ: nhận phòng sớm, tầng cao, thêm gối..."
+                  placeholder={t('specialReqPlaceholder')}
                 />
               </div>
 
@@ -145,7 +150,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   className="w-5 h-5 border-gray-300 rounded text-primary-gold focus:ring-primary-gold"
                 />
                 <label htmlFor="marketingOptIn" className="text-sm text-gray-700">
-                  Tôi muốn nhận ưu đãi và thông tin mới từ 23 Residence
+                  {t('marketingOptIn')}
                 </label>
               </div>
 
@@ -154,7 +159,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   type="submit"
                   className="w-full px-8 py-4 bg-text-dark text-white uppercase text-sm tracking-widest font-semibold hover:bg-primary-gold transition-colors duration-300"
                 >
-                  Xác Nhận Đặt Phòng
+                  {t('confirmBooking')}
                 </button>
               </div>
             </form>
@@ -164,52 +169,53 @@ export default async function CheckoutPage({ searchParams }: Props) {
           {/* Booking Summary */}
           <div className="w-full lg:w-1/3 bg-white p-6 shadow-sm border border-gray-100">
             <h2 className="text-lg font-heading text-text-dark mb-6 border-b border-gray-100 pb-4">
-              Tóm Tắt Đơn Hàng
+              {t('orderSummary')}
             </h2>
             
             <div className="relative w-full h-40 mb-6">
               <Image 
                 src={room.images[0] || '/images/hero-1.jpg'} 
                 alt={room.name} 
-                fill 
+                fill
+                sizes="(max-width: 768px) 100vw, 50vw"
                 className="object-cover"
               />
             </div>
 
             <div className="space-y-4 text-sm text-gray-600">
               <div>
-                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">Cơ sở</span>
-                <span className="font-semibold text-text-dark">{room.property.name}</span>
+                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">{t('property')}</span>
+                <span className="font-semibold text-text-dark">{isEn && room.property.nameEn ? room.property.nameEn : room.property.name}</span>
               </div>
               
               <div>
-                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">Phòng</span>
-                <span className="font-semibold text-text-dark">{room.name}</span>
+                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">{t('room')}</span>
+                <span className="font-semibold text-text-dark">{isEn && room.nameEn ? room.nameEn : room.name}</span>
               </div>
               
               <div className="flex justify-between border-t border-gray-100 pt-4">
-                <span className="font-semibold">Nhận phòng:</span>
+                <span className="font-semibold">{t('checkIn')}</span>
                 <span>{checkInStr}</span>
               </div>
               
               <div className="flex justify-between">
-                <span className="font-semibold">Trả phòng:</span>
+                <span className="font-semibold">{t('checkOut')}</span>
                 <span>{checkOutStr}</span>
               </div>
-
-              <div className="flex justify-between border-t border-gray-100 pt-4">
-                <span className="font-semibold">Thời gian:</span>
-                <span>{nights} đêm</span>
-              </div>
-
+              
               <div className="flex justify-between">
-                <span className="font-semibold">Đơn giá:</span>
-                <span>{room.price.toLocaleString('vi-VN')} ₫ / đêm</span>
+                <span className="font-semibold">{t('totalNights')}</span>
+                <span>{nights} {isEn ? 'night(s)' : 'đêm'}</span>
               </div>
-
-              <div className="flex justify-between items-center border-t-2 border-gray-100 pt-4 mt-4">
-                <span className="font-bold text-text-dark uppercase tracking-wider">Tổng cộng</span>
-                <span className="text-xl font-bold text-primary-gold">{totalPrice.toLocaleString('vi-VN')} ₫</span>
+              
+              <div className="flex justify-between">
+                <span className="font-semibold">{t('pricePerNight')}</span>
+                <span>{room.price.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : '₫'}</span>
+              </div>
+              
+              <div className="flex justify-between border-t border-gray-100 pt-4 text-base">
+                <span className="font-bold text-text-dark">{t('totalAmount')}</span>
+                <span className="font-bold text-primary-gold">{totalPrice.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : '₫'}</span>
               </div>
             </div>
           </div>

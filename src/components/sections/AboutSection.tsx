@@ -3,10 +3,13 @@
 import React from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 import about1 from '../../../public/images/about-1.jpg';
 import about2 from '../../../public/images/about-2.jpg';
 
 export function AboutSection() {
+  const t = useTranslations('About');
+
   return (
     <section id="about" className="py-24 bg-bg-light overflow-hidden">
       <div className="container mx-auto px-6 md:px-12">
@@ -66,24 +69,23 @@ export function AboutSection() {
             className="w-full lg:w-1/2 flex flex-col items-center lg:items-start text-center lg:text-left"
           >
             <h4 className="text-primary-gold uppercase tracking-[0.2em] text-sm font-semibold mb-4">
-              Về Chúng Tôi
+              {t('subtitle')}
             </h4>
             <h2 className="font-heading text-4xl md:text-5xl text-text-dark font-bold mb-8 leading-tight">
-              Một Nơi Để <br className="hidden md:block" />
-              Ở Lại Thật Lâu
+              {t('title')}
             </h2>
             <div className="w-20 h-1 bg-primary-gold mb-8"></div>
             <p className="text-muted-foreground text-lg leading-relaxed mb-6 font-light">
-              23 Residence mang đến một không gian lưu trú riêng tư, nơi vẻ đẹp của kiến trúc, sự tiện nghi hiện đại và cảm giác thoải mái được cân bằng trong từng chi tiết.
+              {t('desc1')}
             </p>
             <p className="text-muted-foreground text-lg leading-relaxed mb-10 font-light">
-              Mỗi căn phòng được chăm chút với tinh thần thanh lịch và ấm cúng, tạo nên một nơi để nghỉ ngơi, thư giãn và tận hưởng những khoảng thời gian thật trọn vẹn.
+              {t('desc2')}
             </p>
             <a
               href="#rooms"
               className="inline-flex items-center gap-2 px-8 py-3 border border-primary-gold text-primary-gold hover:bg-primary-gold hover:text-white transition-colors duration-300 tracking-wider text-sm font-medium uppercase"
             >
-              Khám Phá Phòng Nghỉ
+              {t('explore')}
             </a>
           </motion.div>
 

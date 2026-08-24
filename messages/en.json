@@ -1,0 +1,172 @@
+{
+  "Navbar": {
+    "about": "ABOUT US",
+    "rooms": "ROOMS & SUITES",
+    "gallery": "GALLERY",
+    "contact": "CONTACT",
+    "bookNow": "BOOK NOW",
+    "bookNowMobile": "BOOK NOW"
+  },
+  "Hero": {
+    "welcome": "Welcome to",
+    "title": "23 Residence",
+    "desc": "A private accommodation experience where every space is crafted to provide the comfort of returning home.",
+    "explore": "DISCOVER NOW"
+  },
+  "BookingBar": {
+    "title": "Check Availability",
+    "location": "Location",
+    "allLocations": "All locations",
+    "daoTan": "Dao Tan",
+    "thuyKhue": "Thuy Khue",
+    "doiCan": "Doi Can",
+    "checkIn": "Check-In",
+    "checkOut": "Check-Out",
+    "adults": "Guests",
+    "children": "Children",
+    "check": "Check",
+    "guestOptions": {
+      "a1": "1 Guest",
+      "a2": "2 Guests",
+      "a3": "3 Guests",
+      "a4": "4 Guests",
+      "a5": "5+ Guests"
+    },
+    "childOptions": {
+      "c0": "0 Children",
+      "c1": "1 Child",
+      "c2": "2 Children",
+      "c3": "3+ Children"
+    }
+  },
+  "About": {
+    "subtitle": "About Us",
+    "title": "A Place To Stay A While",
+    "desc1": "23 Residence offers a private accommodation space where architectural beauty, modern amenities, and comfort are balanced in every detail.",
+    "desc2": "Each room is curated with an elegant and cozy spirit, creating a place to rest, relax, and fully enjoy your moments.",
+    "explore": "Explore Our Rooms"
+  },
+  "Rooms": {
+    "subtitle": "Our Properties",
+    "title": "23 Residence Apartments & Homestays",
+    "desc": "Discover our chain of apartments and homestays located in prime areas of central Hanoi.",
+    "district": "Dist.",
+    "viewDetails": "VIEW DETAILS",
+    "priceFrom": "From",
+    "perNight": "VND / night",
+    "bookNow": "Book Now",
+    "spaceIntro": "About this space:",
+    "addressTitle": "Property Address:",
+    "amenitiesTitle": "Amenities:",
+    "nearbyTitle": "Nearby Attractions:"
+  },
+  "Gallery": {
+    "subtitle": "The Experience",
+    "title": "23 Residence Gallery",
+    "desc": "Explore the sophisticated architectural beauty and cozy, luxurious corners of the 23 Residence homestay chain.",
+    "updating": "Updating images..."
+  },
+  "Contact": {
+    "subtitle": "Connect",
+    "title": "Contact Us",
+    "desc": "We are always ready to listen and assist with all your needs to provide the most wonderful experience.",
+    "formTitle": "Send a Message",
+    "name": "Full Name",
+    "phone": "Phone Number",
+    "email": "Email",
+    "message": "Message",
+    "send": "Send",
+    "placeholders": {
+      "name": "John Doe",
+      "phone": "+84 987 654 321",
+      "email": "email@example.com",
+      "message": "How can we assist you?"
+    }
+  },
+  "Footer": {
+    "desc": "23 Residence offers a luxurious and sophisticated neoclassical retreat in the heart of the city. Experience world-class service and outstanding amenities.",
+    "quickLinks": "QUICK LINKS",
+    "links": {
+      "about": "About us",
+      "rooms": "Our properties",
+      "gallery": "Gallery",
+      "contact": "Contact"
+    },
+    "contactInfo": "CONTACT INFO",
+    "hotline": "24/7 Hotline",
+    "reviews": "GUEST REVIEWS",
+    "rights": "23 Residence. All rights reserved.",
+    "terms": "Terms of Use",
+    "privacy": "Privacy Policy"
+  },
+  "BookingProgress": {
+    "step1": "Select Room",
+    "step2": "Guest Info",
+    "step3": "Payment / Complete"
+  },
+  "Search": {
+    "title": "Select a Room",
+    "checkIn": "Check-in:",
+    "checkOut": "Check-out:",
+    "guests": "Guests:",
+    "today": "Today",
+    "tomorrow": "Tomorrow",
+    "adults": "Adults",
+    "children": "Children",
+    "oops": "Oops!",
+    "noRoomsDesc": "We could not find any rooms matching your criteria.",
+    "searchAgain": "Search Again",
+    "max": "Max:",
+    "guestsMax": "Guests",
+    "pricePerNight": "Price per night",
+    "bookNow": "Book Now"
+  },
+  "Checkout": {
+    "title": "Complete Your Booking",
+    "bookingError": "Booking Error",
+    "bookingErrorDesc": "Sorry, this room has already been booked for your selected dates. Please choose different dates or another room.",
+    "guestInfo": "Guest Information",
+    "firstName": "First Name *",
+    "lastName": "Last Name *",
+    "email": "Email Address *",
+    "phone": "Phone Number *",
+    "country": "Country / Nationality *",
+    "countryPlaceholder": "Select a country",
+    "countryVN": "Vietnam",
+    "countryJP": "Japan",
+    "countryKR": "South Korea",
+    "countryCN": "China",
+    "countryUS": "United States",
+    "countryOther": "Other",
+    "specialReq": "Special Requests (Optional)",
+    "specialReqPlaceholder": "E.g., early check-in, high floor, extra pillows...",
+    "marketingOptIn": "I want to receive offers and news from 23 Residence",
+    "confirmBooking": "Confirm Booking",
+    "orderSummary": "Order Summary",
+    "property": "Property",
+    "room": "Room",
+    "checkIn": "Check-in:",
+    "checkOut": "Check-out:",
+    "totalNights": "Total Nights:",
+    "pricePerNight": "Price per night:",
+    "totalAmount": "Total Amount:"
+  },
+  "ThankYou": {
+    "notFound": "Booking not found",
+    "successTitle": "Booking Successful",
+    "successDesc": "Thank you for choosing 23 Residence. Your booking has been received.",
+    "bookingId": "Booking ID",
+    "guest": "Guest",
+    "totalPrice": "Total Price",
+    "payAtProperty": "Pay at property",
+    "roomDetails": "Room Details",
+    "paymentInstructions": "Payment Instructions",
+    "paymentDesc": "To complete your booking, please transfer the total amount to the following bank account. Your booking will be confirmed once payment is received.",
+    "bank": "Bank",
+    "accountName": "Account Name",
+    "accountNo": "Account No.",
+    "transferMessage": "Transfer Message",
+    "amount": "Amount",
+    "backToHome": "Back to Home"
+  }
+}

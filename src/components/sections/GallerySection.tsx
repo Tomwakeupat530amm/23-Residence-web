@@ -4,6 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { Plus, X, ChevronLeft, ChevronRight } from 'lucide-react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 
 interface GalleryPhoto {
   id: string;
@@ -12,6 +13,7 @@ interface GalleryPhoto {
 }
 
 export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
+  const t = useTranslations('Gallery');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   // Divide images into two rows for mosaic effect if there are enough
@@ -55,23 +57,23 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
         <div className="inline-flex items-center gap-2 mb-3">
           <span className="text-primary-gold text-xs">◆</span>
           <h4 className="text-primary-gold uppercase tracking-[0.25em] text-xs md:text-sm font-semibold">
-            Không Gian Nghỉ Dưỡng
+            {t('subtitle')}
           </h4>
           <span className="text-primary-gold text-xs">◆</span>
         </div>
         <h2 className="font-heading text-3xl md:text-5xl text-text-dark font-bold mb-4">
-          Thư Viện Ảnh 23 Residence
+          {t('title')}
         </h2>
         <div className="w-20 h-[2px] bg-primary-gold mx-auto mb-5"></div>
         <p className="text-muted-foreground max-w-2xl mx-auto font-light text-sm md:text-base leading-relaxed">
-          Khám phá vẻ đẹp kiến trúc tinh tế và những góc không gian ấm cúng, sang trọng tại chuỗi homestay 23 Residence.
+          {t('desc')}
         </p>
       </div>
 
       {images.length === 0 ? (
         <div className="container mx-auto px-6 text-center pb-20">
           <div className="inline-block p-8 bg-gray-50 rounded-2xl border border-gray-100 border-dashed">
-            <p className="text-gray-400 font-light italic">Đang cập nhật hình ảnh...</p>
+            <p className="text-gray-400 font-light italic">{t('updating')}</p>
           </div>
         </div>
       ) : (

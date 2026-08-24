@@ -22,7 +22,10 @@ import {
   Phone
 } from 'lucide-react';
 import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 
 export interface Branch {
   id: string;
@@ -65,6 +68,8 @@ function renderAmenityIcon(iconName: string) {
 }
 
 export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
+  const t = useTranslations('Rooms');
+  const router = useRouter();
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
 
@@ -109,10 +114,9 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
   };
 
   const handleBookNow = () => {
-    setSelectedBranch(null);
-    const contactSection = document.getElementById('contact');
-    if (contactSection) {
-      contactSection.scrollIntoView({ behavior: 'smooth' });
+    if (selectedBranch) {
+      router.push(`/search?location=${selectedBranch.id}`);
+      setSelectedBranch(null);
     }
   };
 
@@ -124,16 +128,16 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
           <div className="inline-flex items-center gap-2 mb-3">
             <span className="text-primary-gold text-xs">◆</span>
             <h4 className="text-primary-gold uppercase tracking-[0.25em] text-xs md:text-sm font-semibold">
-              Hệ Thống Cơ Sở
+              {t('subtitle')}
             </h4>
             <span className="text-primary-gold text-xs">◆</span>
           </div>
           <h2 className="font-heading text-3xl md:text-5xl text-text-dark font-bold mb-5">
-            Chuỗi Căn Hộ & Homestay 23 Residence
+            {t('title')}
           </h2>
           <div className="w-20 h-[2px] bg-primary-gold mx-auto mb-6"></div>
           <p className="text-muted-foreground max-w-2xl mx-auto font-light text-sm md:text-base leading-relaxed">
-            Khám phá chuỗi căn hộ & homestay tọa lạc tại các vị trí đắc địa trung tâm Hà Nội.
+            {t('desc')}
           </p>
         </div>
 
@@ -166,7 +170,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 {/* District Badge (Top Left) */}
                 <div className="absolute top-4 left-4 z-10">
                   <span className="px-3 py-1 bg-black/60 backdrop-blur-sm text-white text-[11px] font-medium tracking-wider uppercase rounded-full border border-white/20">
-                    Q. {branch.district}
+                    {t('district')} {branch.district}
                   </span>
                 </div>
 
@@ -180,7 +184,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                     }}
                     className="pointer-events-auto opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 ease-out px-5 py-2 md:px-6 md:py-2.5 bg-[#cba858] hover:bg-[#b5923b] text-[#1c1813] font-semibold text-[11px] md:text-xs tracking-[0.2em] uppercase rounded-none shadow-lg hover:shadow-xl cursor-pointer border border-[#f3de9e]/50"
                   >
-                    XEM CHI TIẾT
+                    {t('viewDetails')}
                   </button>
                 </div>
               </div>
@@ -200,19 +204,19 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 {/* Bottom Row: Price + Book Button */}
                 <div className="pt-4 border-t border-gray-100 flex items-center justify-between mt-auto">
                   <div>
-                    <span className="text-[10px] text-muted-foreground block uppercase font-medium">Giá chỉ từ</span>
+                    <span className="text-[10px] text-muted-foreground block uppercase font-medium">{t('priceFrom')}</span>
                     <div className="flex items-baseline gap-1">
                       <span className="text-xl font-bold text-primary-gold">{branch.price}</span>
-                      <span className="text-xs text-muted-foreground">đ/đêm</span>
+                      <span className="text-xs text-muted-foreground">{t('perNight')}</span>
                     </div>
                   </div>
 
-                  <a 
-                    href="#contact" 
+                  <Link 
+                    href={`/search?location=${branch.id}`} 
                     className="px-6 py-2.5 bg-primary-gold hover:bg-[#b09349] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-sm hover:shadow-md cursor-pointer"
                   >
-                    Đặt Phòng
-                  </a>
+                    {t('bookNow')}
+                  </Link>
                 </div>
               </div>
             </motion.div>
@@ -294,7 +298,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               
               {/* Category Subtitle */}
               <div className="text-[11px] font-semibold text-primary-gold tracking-[0.2em] uppercase mb-1">
-                Hệ Thống Cơ Sở • 23 Residence
+                {t('subtitle')} • 23 Residence
               </div>
 
               {/* Branch Title */}
@@ -305,7 +309,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               {/* Price */}
               <div className="flex items-baseline gap-1.5 mb-5 pb-4 border-b border-gray-100">
                 <span className="text-xl md:text-2xl font-bold text-primary-gold">{selectedBranch.price}</span>
-                <span className="text-xs text-muted-foreground">đ / đêm</span>
+                <span className="text-xs text-muted-foreground">{t('perNight')}</span>
                 <span className="ml-2 text-[11px] px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 rounded-full font-medium">
                   {selectedBranch.badge}
                 </span>
@@ -333,7 +337,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               {/* Description */}
               <div className="mb-6">
                 <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-2">
-                  Giới thiệu không gian:
+                  {t('spaceIntro')}
                 </h5>
                 <p className="text-xs md:text-sm text-gray-600 font-light leading-relaxed">
                   {selectedBranch.description}
@@ -345,7 +349,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 <div className="flex items-start gap-2 text-xs text-text-dark">
                   <MapPin size={15} className="text-primary-gold shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-semibold block mb-0.5">Địa chỉ cơ sở:</span>
+                    <span className="font-semibold block mb-0.5">{t('addressTitle')}</span>
                     <span className="text-muted-foreground">{selectedBranch.address}</span>
                   </div>
                 </div>
@@ -354,7 +358,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               {/* Amenities Grid (Bordered Boxes like reference Image 2) */}
               <div className="mb-6">
                 <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-3">
-                  Tiện ích tại cơ sở:
+                  {t('amenitiesTitle')}
                 </h5>
                 <div className="grid grid-cols-2 gap-2.5">
                   {selectedBranch.amenitiesList.map((amenity, idx) => (
@@ -372,7 +376,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               {/* Nearby Locations */}
               <div className="mb-8">
                 <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-2.5">
-                  Điểm đến & Vị trí lân cận:
+                  {t('nearbyTitle')}
                 </h5>
                 <ul className="space-y-2">
                   {selectedBranch.nearby.map((point, idx) => (
@@ -391,7 +395,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                   onClick={handleBookNow}
                   className="flex-1 py-3 bg-primary-gold hover:bg-[#b09349] text-white text-xs md:text-sm font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-md text-center cursor-pointer"
                 >
-                  Đặt Phòng Ngay
+                  {t('bookNow')}
                 </button>
                 <a
                   href="tel:0363883051"

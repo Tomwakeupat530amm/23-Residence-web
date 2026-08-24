@@ -32,16 +32,20 @@ model Property {
   id            String   @id @default(cuid())
   slug          String   @unique
   name          String
+  nameEn        String?
   address       String
   description   String?
+  descriptionEn String?
   status        String   @default("ACTIVE") // ACTIVE, INACTIVE
 
   coverImage    String?
   galleryImages String[]
   priceRange    String?
+  priceRangeEn  String?
   area          String?
   capacityRange String?
   badge         String?
+  badgeEn       String?
   amenities     Json?
   nearby        String[]
 
@@ -51,8 +55,10 @@ model Property {
 model Room {
   id          String   @id @default(cuid())
   propertyId  String
-  name        String   // Tên phòng / Hạng phòng
-  description String
+  name          String   // Tên phòng / Hạng phòng
+  nameEn        String?
+  description   String
+  descriptionEn String?
   price       Float    // Giá mỗi đêm
   capacity    Int      // Sức chứa (người)
   images      String[] // Mảng URL ảnh
@@ -61,6 +67,7 @@ model Room {
   
   area        String?
   bedType     String?
+  bedTypeEn   String?
   amenities   Json?
 
   property    Property @relation(fields: [propertyId], references: [id])

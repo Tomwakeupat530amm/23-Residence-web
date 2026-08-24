@@ -5,10 +5,16 @@ import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Image from 'next/image';
+import { useLocale, useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 
 export function Navbar() {
   const [isScrolled, setIsScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  
+  const locale = useLocale();
+  const t = useTranslations('Navbar');
+  const router = useRouter();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -19,13 +25,16 @@ export function Navbar() {
   }, []);
 
   const navLinks = [
-    { name: 'VỀ CHÚNG TÔI', href: '#about' },
-    { name: 'CƠ SỞ & PHÒNG', href: '#rooms' },
-    { name: 'THƯ VIỆN', href: '#gallery' },
-    { name: 'LIÊN HỆ', href: '#contact' },
+    { name: t('about'), href: '#about' },
+    { name: t('rooms'), href: '#rooms' },
+    { name: t('gallery'), href: '#gallery' },
+    { name: t('contact'), href: '#contact' },
   ];
 
-  const [currentLang, setCurrentLang] = useState<'VI' | 'EN'>('VI');
+  const changeLocale = (nextLocale: string) => {
+    document.cookie = `NEXT_LOCALE=${nextLocale}; path=/; max-age=31536000; SameSite=Lax`;
+    router.refresh();
+  };
 
   return (
     <header 
@@ -65,17 +74,17 @@ export function Navbar() {
             href="#rooms" 
             className="px-6 py-2.5 bg-gradient-to-r from-[#9a7a2e] via-[#c9a84c] to-[#9a7a2e] text-white text-sm font-semibold tracking-wider hover:opacity-90 transition-opacity rounded-sm shadow-[0_0_15px_rgba(197,168,92,0.3)] hover:shadow-[0_0_20px_rgba(197,168,92,0.5)]"
           >
-            ĐẶT PHÒNG
+            {t('bookNow')}
           </a>
 
           {/* Language Switcher */}
           <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider pl-2 border-l border-white/20 select-none">
             <button 
               type="button"
-              onClick={() => setCurrentLang('VI')}
+              onClick={() => changeLocale('vi')}
               className={cn(
                 "transition-colors duration-200 cursor-pointer",
-                currentLang === 'VI' ? "text-primary-gold font-bold" : "text-white/60 hover:text-white"
+                locale === 'vi' ? "text-primary-gold font-bold" : "text-white/60 hover:text-white"
               )}
             >
               VI
@@ -83,10 +92,10 @@ export function Navbar() {
             <span className="text-white/30 text-[11px]">|</span>
             <button 
               type="button"
-              onClick={() => setCurrentLang('EN')}
+              onClick={() => changeLocale('en')}
               className={cn(
                 "transition-colors duration-200 cursor-pointer",
-                currentLang === 'EN' ? "text-primary-gold font-bold" : "text-white/60 hover:text-white"
+                locale === 'en' ? "text-primary-gold font-bold" : "text-white/60 hover:text-white"
               )}
             >
               EN
@@ -100,10 +109,10 @@ export function Navbar() {
           <div className="flex items-center gap-1 text-xs font-semibold tracking-wider select-none">
             <button 
               type="button"
-              onClick={() => setCurrentLang('VI')}
+              onClick={() => changeLocale('vi')}
               className={cn(
                 "transition-colors",
-                currentLang === 'VI' ? "text-primary-gold font-bold" : "text-white/60"
+                locale === 'vi' ? "text-primary-gold font-bold" : "text-white/60"
               )}
             >
               VI
@@ -111,10 +120,10 @@ export function Navbar() {
             <span className="text-white/30 text-[10px]">|</span>
             <button 
               type="button"
-              onClick={() => setCurrentLang('EN')}
+              onClick={() => changeLocale('en')}
               className={cn(
                 "transition-colors",
-                currentLang === 'EN' ? "text-primary-gold font-bold" : "text-white/60"
+                locale === 'en' ? "text-primary-gold font-bold" : "text-white/60"
               )}
             >
               EN
@@ -157,7 +166,7 @@ export function Navbar() {
           onClick={() => setMobileMenuOpen(false)}
           className="mt-4 px-8 py-3 bg-gradient-to-r from-[#9a7a2e] via-[#c9a84c] to-[#9a7a2e] text-white text-lg font-semibold tracking-wider rounded-sm"
         >
-          ĐẶT PHÒNG NGAY
+          {t('bookNowMobile')}
         </a>
       </div>
     </header>

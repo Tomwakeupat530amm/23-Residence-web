@@ -1,0 +1,172 @@
+{
+  "Navbar": {
+    "about": "VỀ CHÚNG TÔI",
+    "rooms": "CƠ SỞ & PHÒNG",
+    "gallery": "THƯ VIỆN",
+    "contact": "LIÊN HỆ",
+    "bookNow": "ĐẶT PHÒNG",
+    "bookNowMobile": "ĐẶT PHÒNG NGAY"
+  },
+  "Hero": {
+    "welcome": "Welcome to",
+    "title": "23 Residence",
+    "desc": "Một trải nghiệm lưu trú riêng tư, nơi từng không gian được chăm chút để mang đến cảm giác thoải mái như đang trở về nhà.",
+    "explore": "KHÁM PHÁ NGAY"
+  },
+  "BookingBar": {
+    "title": "Kiểm Tra Phòng Trống",
+    "location": "Địa Điểm",
+    "allLocations": "Tất cả địa điểm",
+    "daoTan": "Đào Tấn",
+    "thuyKhue": "Thụy Khuê",
+    "doiCan": "Đội Cấn",
+    "checkIn": "Nhận Phòng",
+    "checkOut": "Trả Phòng",
+    "adults": "Số Khách",
+    "children": "Số Trẻ Em",
+    "check": "Kiểm Tra",
+    "guestOptions": {
+      "a1": "1 Khách",
+      "a2": "2 Khách",
+      "a3": "3 Khách",
+      "a4": "4 Khách",
+      "a5": "5+ Khách"
+    },
+    "childOptions": {
+      "c0": "0 Trẻ em",
+      "c1": "1 Trẻ em",
+      "c2": "2 Trẻ em",
+      "c3": "3+ Trẻ em"
+    }
+  },
+  "About": {
+    "subtitle": "Về Chúng Tôi",
+    "title": "Một Nơi Để Ở Lại Thật Lâu",
+    "desc1": "23 Residence mang đến một không gian lưu trú riêng tư, nơi vẻ đẹp của kiến trúc, sự tiện nghi hiện đại và cảm giác thoải mái được cân bằng trong từng chi tiết.",
+    "desc2": "Mỗi căn phòng được chăm chút với tinh thần thanh lịch và ấm cúng, tạo nên một nơi để nghỉ ngơi, thư giãn và tận hưởng những khoảng thời gian thật trọn vẹn.",
+    "explore": "Khám Phá Phòng Nghỉ"
+  },
+  "Rooms": {
+    "subtitle": "Hệ Thống Cơ Sở",
+    "title": "Chuỗi Căn Hộ & Homestay 23 Residence",
+    "desc": "Khám phá chuỗi căn hộ & homestay tọa lạc tại các vị trí đắc địa trung tâm Hà Nội.",
+    "district": "Q.",
+    "viewDetails": "XEM CHI TIẾT",
+    "priceFrom": "Giá chỉ từ",
+    "perNight": "đ/đêm",
+    "bookNow": "Đặt Phòng",
+    "spaceIntro": "Giới thiệu không gian:",
+    "addressTitle": "Địa chỉ cơ sở:",
+    "amenitiesTitle": "Tiện ích tại cơ sở:",
+    "nearbyTitle": "Điểm đến & Vị trí lân cận:"
+  },
+  "Gallery": {
+    "subtitle": "Không Gian Nghỉ Dưỡng",
+    "title": "Thư Viện Ảnh 23 Residence",
+    "desc": "Khám phá vẻ đẹp kiến trúc tinh tế và những góc không gian ấm cúng, sang trọng tại chuỗi homestay 23 Residence.",
+    "updating": "Đang cập nhật hình ảnh..."
+  },
+  "Contact": {
+    "subtitle": "Kết Nối",
+    "title": "Liên Hệ Với Chúng Tôi",
+    "desc": "Chúng tôi luôn sẵn sàng lắng nghe và hỗ trợ mọi nhu cầu của quý khách để mang đến trải nghiệm tuyệt vời nhất.",
+    "formTitle": "Gửi Tin Nhắn",
+    "name": "Họ và tên",
+    "phone": "Số điện thoại",
+    "email": "Email",
+    "message": "Lời nhắn",
+    "send": "Gửi Đi",
+    "placeholders": {
+      "name": "Nguyễn Văn A",
+      "phone": "0987 654 321",
+      "email": "email@example.com",
+      "message": "Quý khách cần hỗ trợ gì?"
+    }
+  },
+  "Footer": {
+    "desc": "23 Residence mang đến không gian nghỉ dưỡng tân cổ điển sang trọng và tinh tế giữa lòng thành phố. Trải nghiệm dịch vụ đẳng cấp và tiện nghi vượt trội.",
+    "quickLinks": "LIÊN KẾT NHANH",
+    "links": {
+      "about": "Về chúng tôi",
+      "rooms": "Hệ thống cơ sở",
+      "gallery": "Thư viện ảnh",
+      "contact": "Liên hệ"
+    },
+    "contactInfo": "THÔNG TIN LIÊN HỆ",
+    "hotline": "Hotline 24/7",
+    "reviews": "ĐÁNH GIÁ TỪ KHÁCH HÀNG",
+    "rights": "23 Residence. All rights reserved.",
+    "terms": "Điều khoản sử dụng",
+    "privacy": "Chính sách bảo mật"
+  },
+  "BookingProgress": {
+    "step1": "Chọn phòng",
+    "step2": "Thông tin khách",
+    "step3": "Thanh toán / Hoàn tất"
+  },
+  "Search": {
+    "title": "Chọn Phòng",
+    "checkIn": "Nhận phòng:",
+    "checkOut": "Trả phòng:",
+    "guests": "Khách:",
+    "today": "Hôm nay",
+    "tomorrow": "Ngày mai",
+    "adults": "Người lớn",
+    "children": "Trẻ em",
+    "oops": "Rất tiếc!",
+    "noRoomsDesc": "Chúng tôi không tìm thấy phòng nào phù hợp với yêu cầu của bạn.",
+    "searchAgain": "Thử tìm kiếm lại",
+    "max": "Tối đa:",
+    "guestsMax": "Khách",
+    "pricePerNight": "Giá mỗi đêm",
+    "bookNow": "Đặt Ngay"
+  },
+  "Checkout": {
+    "title": "Hoàn Tất Đặt Phòng",
+    "bookingError": "Lỗi đặt phòng",
+    "bookingErrorDesc": "Rất tiếc, phòng này đã được đặt trong khoảng thời gian bạn chọn. Vui lòng chọn ngày khác hoặc phòng khác.",
+    "guestInfo": "Thông Tin Khách Hàng",
+    "firstName": "Tên *",
+    "lastName": "Họ *",
+    "email": "Địa chỉ email *",
+    "phone": "Số điện thoại *",
+    "country": "Quốc gia / Quốc tịch *",
+    "countryPlaceholder": "Chọn quốc gia",
+    "countryVN": "Việt Nam",
+    "countryJP": "Nhật Bản",
+    "countryKR": "Hàn Quốc",
+    "countryCN": "Trung Quốc",
+    "countryUS": "Hoa Kỳ",
+    "countryOther": "Khác",
+    "specialReq": "Yêu cầu đặc biệt (không bắt buộc)",
+    "specialReqPlaceholder": "Ví dụ: nhận phòng sớm, tầng cao, thêm gối...",
+    "marketingOptIn": "Tôi muốn nhận ưu đãi và thông tin mới từ 23 Residence",
+    "confirmBooking": "Xác Nhận Đặt Phòng",
+    "orderSummary": "Tóm Tắt Đơn Hàng",
+    "property": "Cơ sở",
+    "room": "Phòng",
+    "checkIn": "Nhận phòng:",
+    "checkOut": "Trả phòng:",
+    "totalNights": "Tổng số đêm:",
+    "pricePerNight": "Giá mỗi đêm:",
+    "totalAmount": "Tổng cộng:"
+  },
+  "ThankYou": {
+    "notFound": "Không tìm thấy đơn hàng",
+    "successTitle": "Đặt Phòng Thành Công",
+    "successDesc": "Cảm ơn bạn đã lựa chọn 23 Residence. Đơn đặt phòng của bạn đã được ghi nhận.",
+    "bookingId": "Mã Đơn Hàng",
+    "guest": "Khách Hàng",
+    "totalPrice": "Tổng Tiền",
+    "payAtProperty": "Thanh toán tại chỗ",
+    "roomDetails": "Chi Tiết Phòng",
+    "paymentInstructions": "Hướng Dẫn Thanh Toán",
+    "paymentDesc": "Để hoàn tất đơn hàng, vui lòng chuyển khoản số tiền tổng cộng vào tài khoản ngân hàng dưới đây. Phòng của bạn sẽ được xác nhận ngay khi chúng tôi nhận được thanh toán.",
+    "bank": "Ngân hàng",
+    "accountName": "Tên tài khoản",
+    "accountNo": "Số tài khoản",
+    "transferMessage": "Nội dung chuyển khoản",
+    "amount": "Số tiền",
+    "backToHome": "Trở về Trang Chủ"
+  }
+}

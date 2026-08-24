@@ -5,8 +5,10 @@ import Link from 'next/link';
 import { MapPin, Phone, Mail, Clock } from 'lucide-react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
+import { useTranslations } from 'next-intl';
 
 export function Footer() {
+  const t = useTranslations('Footer');
   return (
     <motion.footer 
       initial={{ opacity: 0, y: 30 }}
@@ -28,7 +30,7 @@ export function Footer() {
               className="h-24 w-auto object-contain self-start"
             />
             <p className="text-sm leading-relaxed">
-              23 Residence mang đến không gian nghỉ dưỡng tân cổ điển sang trọng và tinh tế giữa lòng thành phố. Trải nghiệm dịch vụ đẳng cấp và tiện nghi vượt trội.
+              {t('desc')}
             </p>
             <div className="flex gap-4 mt-2">
               <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
@@ -46,20 +48,20 @@ export function Footer() {
           {/* Column 2: Quick Links */}
           <div className="flex flex-col gap-6">
             <h3 className="text-white font-heading text-xl tracking-wider font-semibold mb-2 relative after:content-[''] after:absolute after:-bottom-2 after:left-0 after:w-12 after:h-[2px] after:bg-primary-gold">
-              LIÊN KẾT NHANH
+              {t('quickLinks')}
             </h3>
             <ul className="flex flex-col gap-3">
-              <li><Link href="#about" className="hover:text-primary-gold transition-colors text-sm">Về chúng tôi</Link></li>
-              <li><Link href="#rooms" className="hover:text-primary-gold transition-colors text-sm">Hệ thống cơ sở</Link></li>
-              <li><Link href="#gallery" className="hover:text-primary-gold transition-colors text-sm">Thư viện ảnh</Link></li>
-              <li><Link href="#contact" className="hover:text-primary-gold transition-colors text-sm">Liên hệ</Link></li>
+              <li><Link href="#about" className="hover:text-primary-gold transition-colors text-sm">{t('links.about')}</Link></li>
+              <li><Link href="#rooms" className="hover:text-primary-gold transition-colors text-sm">{t('links.rooms')}</Link></li>
+              <li><Link href="#gallery" className="hover:text-primary-gold transition-colors text-sm">{t('links.gallery')}</Link></li>
+              <li><Link href="#contact" className="hover:text-primary-gold transition-colors text-sm">{t('links.contact')}</Link></li>
             </ul>
           </div>
 
           {/* Column 3: Contact Info */}
           <div className="flex flex-col gap-6">
             <h3 className="text-white font-heading text-xl tracking-wider font-semibold mb-2 relative after:content-[''] after:absolute after:-bottom-2 after:left-0 after:w-12 after:h-[2px] after:bg-primary-gold">
-              THÔNG TIN LIÊN HỆ
+              {t('contactInfo')}
             </h3>
             <ul className="flex flex-col gap-4">
               <li className="flex items-start gap-3 text-sm">
@@ -76,7 +78,7 @@ export function Footer() {
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Clock className="text-primary-gold shrink-0" size={18} />
-                <span>Hotline 24/7</span>
+                <span>{t('hotline')}</span>
               </li>
             </ul>
           </div>
@@ -84,7 +86,7 @@ export function Footer() {
           {/* Column 4: Tripadvisor */}
           <div className="flex flex-col gap-6">
             <h3 className="text-white font-heading text-xl tracking-wider font-semibold mb-2 relative after:content-[''] after:absolute after:-bottom-2 after:left-0 after:w-12 after:h-[2px] after:bg-primary-gold">
-              ĐÁNH GIÁ TỪ KHÁCH HÀNG
+              {t('reviews')}
             </h3>
             <Image 
               src="https://static.tacdn.com/img2/brand_refresh/Tripadvisor_lockup_horizontal_registered.png" 
@@ -98,10 +100,10 @@ export function Footer() {
 
         {/* Bottom Bar */}
         <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-white/50">
-          <p>© {new Date().getFullYear()} 23 Residence. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} {t('rights')}</p>
           <div className="flex gap-4">
-            <Link href="#" className="hover:text-primary-gold transition-colors">Điều khoản sử dụng</Link>
-            <Link href="#" className="hover:text-primary-gold transition-colors">Chính sách bảo mật</Link>
+            <Link href="#" className="hover:text-primary-gold transition-colors">{t('terms')}</Link>
+            <Link href="#" className="hover:text-primary-gold transition-colors">{t('privacy')}</Link>
           </div>
         </div>
       </div>

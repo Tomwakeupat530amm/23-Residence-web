@@ -5,12 +5,16 @@ import { AboutSection } from '@/components/sections/AboutSection';
 import { ContactSection } from '@/components/sections/ContactSection';
 import { prisma } from '@/lib/prisma';
 import dynamic from 'next/dynamic';
+import { getLocale } from 'next-intl/server';
 
 const RoomsSection = dynamic(() => import('@/components/sections/RoomsSection').then(mod => mod.RoomsSection));
 const GallerySection = dynamic(() => import('@/components/sections/GallerySection').then(mod => mod.GallerySection));
 const Footer = dynamic(() => import('@/components/layout/Footer').then(mod => mod.Footer));
 
 export default async function Home() {
+  const locale = await getLocale();
+  const isEn = locale === 'en';
+
   // Fetch properties and their rooms
   const properties = await prisma.property.findMany({
     where: { status: 'ACTIVE' },
@@ -36,49 +40,61 @@ export default async function Home() {
     
     // Calculate min price
     const minPrice = p.priceRange || (p.rooms.length > 0 
-      ? Math.min(...p.rooms.map(r => r.price)).toLocaleString('vi-VN') 
-      : 'Đang cập nhật');
+      ? Math.min(...p.rooms.map(r => r.price)).toLocaleString(isEn ? 'en-US' : 'vi-VN') 
+      : (isEn ? 'Updating' : 'Đang cập nhật'));
       
     // Get unique room types
     const roomTypesSet = new Set(p.rooms.map(r => {
-      if (r.roomType === 'STANDARD') return 'Tiêu chuẩn';
+      if (r.roomType === 'STANDARD') return isEn ? 'Standard' : 'Tiêu chuẩn';
       if (r.roomType === 'DELUXE') return 'Deluxe';
       if (r.roomType === 'SUITE') return 'Suite';
       if (r.roomType === 'STUDIO') return 'Studio';
       return r.roomType;
     }));
-    const roomTypes = roomTypesSet.size > 0 ? Array.from(roomTypesSet).join(' • ') : 'Đang cập nhật';
+    const roomTypes = roomTypesSet.size > 0 ? Array.from(roomTypesSet).join(' • ') : (isEn ? 'Updating' : 'Đang cập nhật');
     
     // Get max capacity
     const maxCapacity = p.capacityRange || (p.rooms.length > 0
-      ? `1 - ${Math.max(...p.rooms.map(r => r.capacity))} Khách`
-      : 'Đang cập nhật');
+      ? `1 - ${Math.max(...p.rooms.map(r => r.capacity))} ${isEn ? 'Guests' : 'Khách'}`
+      : (isEn ? 'Updating' : 'Đang cập nhật'));
 
     // Parse amenities
-    const amenitiesList = p.amenities ? (p.amenities as {name: string, icon: string}[]) : [
-      { name: "Wifi Tốc Độ Cao", icon: "wifi" },
-      { name: "Điều Hòa 2 Chiều", icon: "wind" },
-      { name: "Smart TV", icon: "tv" },
-      { name: "Tự Check-in", icon: "key" },
-    ];
+    const amenitiesList = p.amenities ? (p.amenities as {name: string, icon: string}[]) : (
+      isEn ? [
+        { name: "High Speed Wifi", icon: "wifi" },
+        { name: "2-way AC", icon: "wind" },
+        { name: "Smart TV", icon: "tv" },
+        { name: "Self Check-in", icon: "key" },
+      ] : [
+        { name: "Wifi Tốc Độ Cao", icon: "wifi" },
+        { name: "Điều Hòa 2 Chiều", icon: "wind" },
+        { name: "Smart TV", icon: "tv" },
+        { name: "Tự Check-in", icon: "key" },
+      ]
+    );
 
     // Parse nearby
-    const nearby = p.nearby && p.nearby.length > 0 ? p.nearby : ["Trung tâm thành phố", "Gần khu ăn uống, mua sắm"];
+    const nearby = p.nearby && p.nearby.length > 0 ? p.nearby : (
+      isEn ? ["City center", "Near dining & shopping areas"] : ["Trung tâm thành phố", "Gần khu ăn uống, mua sắm"]
+    );
+
+    const defaultDescEn = 'A great place to stay in Hanoi.';
+    const defaultDescVi = 'Không gian nghỉ dưỡng tuyệt vời giữa lòng thủ đô.';
 
     return {
       id: p.slug || p.id,
-      name: p.name,
-      district: p.address.split(',').pop()?.trim() || 'Hà Nội', // Rough extraction
+      name: isEn && p.nameEn ? p.nameEn : p.name,
+      district: p.address.split(',').pop()?.trim() || (isEn ? 'Hanoi' : 'Hà Nội'),
       address: p.address,
-      addressShort: p.name,
-      tagline: p.description?.substring(0, 50) || 'Tiện nghi và thoải mái',
-      description: p.description || 'Không gian nghỉ dưỡng tuyệt vời giữa lòng thủ đô.',
+      addressShort: isEn && p.nameEn ? p.nameEn : p.name,
+      tagline: isEn && p.descriptionEn ? p.descriptionEn.substring(0, 50) : (p.description?.substring(0, 50) || (isEn ? 'Comfortable and convenient' : 'Tiện nghi và thoải mái')),
+      description: isEn && p.descriptionEn ? p.descriptionEn : (p.description || (isEn ? defaultDescEn : defaultDescVi)),
       image: p.coverImage || galleryImages[0],
       galleryImages: galleryImages,
       roomTypes: roomTypes,
       capacity: maxCapacity,
       area: p.area || '25 - 50 m²', 
-      badge: p.badge || 'Cơ sở mới',
+      badge: p.badge ? p.badge : (isEn ? 'New' : 'Cơ sở mới'),
       price: minPrice,
       amenitiesList: amenitiesList,
       nearby: nearby
