@@ -19,6 +19,47 @@ export default async function SearchPage({ searchParams }: Props) {
   const checkOut = params.checkOut as string | undefined;
   const adults = params.adults as string | undefined;
   const children = params.children as string | undefined;
+  const bookingType = (params.bookingType as string) || 'DAILY';
+  const checkInTime = params.checkInTime as string | undefined;
+
+  // Xử lý ngày mặc định
+  const todayDate = new Date();
+  const defaultCheckIn = todayDate.toISOString().split('T')[0];
+  
+  const tomorrowDate = new Date(todayDate);
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const defaultCheckOut = tomorrowDate.toISOString().split('T')[0];
+
+  const finalCheckIn = checkIn || defaultCheckIn;
+  const finalCheckOut = checkOut || defaultCheckOut;
+
+  let displayCheckIn = finalCheckIn;
+  let displayCheckOut = finalCheckOut;
+  
+  if (bookingType === '2_HOURS' || bookingType === '4_HOURS') {
+      displayCheckIn = `${finalCheckIn} ${checkInTime || '14:00'}`;
+      displayCheckOut = 'Tự động tính';
+  } else if (bookingType === 'DAYTIME') {
+      displayCheckIn = `${finalCheckIn} 11:00`;
+      displayCheckOut = `${finalCheckIn} 20:00`;
+  } else if (bookingType === 'OVERNIGHT') {
+      displayCheckIn = `${finalCheckIn} 22:00`;
+      
+      const outDate = new Date(finalCheckIn);
+      outDate.setDate(outDate.getDate() + 1);
+      displayCheckOut = `${outDate.toISOString().split('T')[0]} 10:00`;
+  } else {
+      displayCheckIn = finalCheckIn;
+      displayCheckOut = finalCheckOut;
+  }
+  
+  function getPackagePrice(room: any) {
+    if (bookingType === '2_HOURS') return room.price2h || room.price * 0.4;
+    if (bookingType === '4_HOURS') return room.price4h || room.price * 0.6;
+    if (bookingType === 'DAYTIME') return room.priceDaytime || room.price * 0.7;
+    if (bookingType === 'OVERNIGHT') return room.priceOvernight || room.price * 0.8;
+    return room.price;
+  }
 
   const whereClause: any = {};
   if (locationId && locationId !== 'all') {
@@ -42,17 +83,24 @@ export default async function SearchPage({ searchParams }: Props) {
     <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16">
       <BookingProgress currentStep={1} />
       <div className="container mx-auto px-4 md:px-8">
-        <h1 className="text-2xl md:text-4xl font-heading text-text-dark mb-4 uppercase tracking-wider">
-          {t('title')}
-        </h1>
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 gap-4">
+          <h1 className="text-2xl md:text-4xl font-heading text-text-dark uppercase tracking-wider">
+            {t('title')}
+          </h1>
+          <Link href="/" className="px-6 py-2 border border-primary-gold text-primary-gold hover:bg-primary-gold hover:text-white transition-colors duration-300 text-sm uppercase tracking-widest font-semibold rounded">
+            {t('backToHome')}
+          </Link>
+        </div>
         
         <div className="mb-10 text-sm text-gray-600 flex flex-wrap gap-4 items-center bg-white p-4 rounded shadow-sm border border-gray-100">
           <div>
-            <span className="font-semibold text-primary-gold">{t('checkIn')}</span> {checkIn || t('today')}
+            <span className="font-semibold text-primary-gold">{t('checkIn')}</span> {displayCheckIn}
           </div>
-          <div>
-            <span className="font-semibold text-primary-gold">{t('checkOut')}</span> {checkOut || t('tomorrow')}
-          </div>
+          {bookingType !== '2_HOURS' && bookingType !== '4_HOURS' && (
+            <div>
+              <span className="font-semibold text-primary-gold">{t('checkOut')}</span> {displayCheckOut}
+            </div>
+          )}
           <div>
             <span className="font-semibold text-primary-gold">{t('guests')}</span> {adults || '2'} {t('adults')}, {children || '0'} {t('children')}
           </div>
@@ -92,13 +140,15 @@ export default async function SearchPage({ searchParams }: Props) {
                   
                   <div className="flex items-end justify-between border-t border-gray-100 pt-4">
                     <div>
-                      <span className="text-xs text-gray-500 block uppercase tracking-wider mb-1">{t('pricePerNight')}</span>
+                      <span className="text-xs text-gray-500 block uppercase tracking-wider mb-1">
+                        {bookingType === 'DAILY' ? t('pricePerNight') : t('packagePrice')}
+                      </span>
                       <span className="text-lg md:text-xl font-bold text-primary-gold">
-                        {room.price.toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : '₫'}
+                        {getPackagePrice(room).toLocaleString(isEn ? 'en-US' : 'vi-VN')} {isEn ? 'VND' : '₫'}
                       </span>
                     </div>
                     <Link 
-                      href={`/checkout?roomId=${room.id}&checkIn=${checkIn}&checkOut=${checkOut}`}
+                      href={`/checkout?roomId=${room.id}&bookingType=${bookingType}&checkInTime=${checkInTime || ''}&checkIn=${finalCheckIn}&checkOut=${finalCheckOut}`}
                       className="px-6 py-2.5 bg-text-dark text-white text-xs font-semibold uppercase tracking-widest hover:bg-primary-gold transition-colors duration-300"
                     >
                       {t('bookNow')}

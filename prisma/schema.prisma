@@ -65,6 +65,11 @@ model Room {
   status      String   @default("AVAILABLE") // AVAILABLE, OCCUPIED, CLEANING, MAINTENANCE
   roomType    String   @default("STANDARD")
   
+  price2h        Float?
+  price4h        Float?
+  priceDaytime   Float?
+  priceOvernight Float?
+  
   area        String?
   bedType     String?
   bedTypeEn   String?
@@ -78,6 +83,7 @@ model Booking {
   id            String   @id @default(cuid())
   roomId        String
   guestId       String
+  bookingType   String   @default("DAILY") // 2_HOURS, 4_HOURS, DAYTIME, OVERNIGHT, DAILY
   marketingOptIn Boolean @default(false)
   checkIn       DateTime
   checkOut      DateTime

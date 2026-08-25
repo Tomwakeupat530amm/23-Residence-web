@@ -14,18 +14,11 @@ export async function createBooking(formData: FormData) {
   const customerCountry = formData.get('customerCountry') as string;
   const specialReq = formData.get('specialReq') as string | null;
   const marketingOptIn = formData.get('marketingOptIn') === 'on';
+  const bookingType = formData.get('bookingType') as string || 'DAILY';
+  const checkInTime = formData.get('checkInTime') as string;
 
   if (!roomId || !checkInStr || !checkOutStr || !customerFirstName || !customerLastName || !customerPhone || !customerEmail || !customerCountry) {
     throw new Error('Missing required fields');
-  }
-
-  // Calculate total price based on dates
-  const checkIn = new Date(checkInStr);
-  const checkOut = new Date(checkOutStr);
-  const nights = Math.max(1, Math.ceil((checkOut.getTime() - checkIn.getTime()) / (1000 * 3600 * 24)));
-  
-  if (nights <= 0) {
-    throw new Error('Invalid dates');
   }
 
   const room = await prisma.room.findUnique({
@@ -36,7 +29,41 @@ export async function createBooking(formData: FormData) {
     throw new Error('Room not found');
   }
 
-  const totalPrice = room.price * nights;
+  let finalCheckIn = new Date(checkInStr);
+  let finalCheckOut = new Date(checkOutStr || checkInStr);
+  let totalPrice = room.price;
+  
+  if (bookingType === '2_HOURS') {
+      totalPrice = room.price2h || room.price * 0.4;
+      const [hours, minutes] = (checkInTime || '14:00').split(':').map(Number);
+      finalCheckIn.setHours(hours, minutes, 0, 0);
+      finalCheckOut = new Date(finalCheckIn);
+      finalCheckOut.setHours(finalCheckOut.getHours() + 3);
+  } else if (bookingType === '4_HOURS') {
+      totalPrice = room.price4h || room.price * 0.6;
+      const [hours, minutes] = (checkInTime || '14:00').split(':').map(Number);
+      finalCheckIn.setHours(hours, minutes, 0, 0);
+      finalCheckOut = new Date(finalCheckIn);
+      finalCheckOut.setHours(finalCheckOut.getHours() + 4);
+  } else if (bookingType === 'DAYTIME') {
+      totalPrice = room.priceDaytime || room.price * 0.7;
+      finalCheckIn.setHours(11, 0, 0, 0);
+      finalCheckOut = new Date(finalCheckIn);
+      finalCheckOut.setHours(20, 0, 0, 0);
+  } else if (bookingType === 'OVERNIGHT') {
+      totalPrice = room.priceOvernight || room.price * 0.8;
+      finalCheckIn.setHours(22, 0, 0, 0);
+      finalCheckOut = new Date(finalCheckIn);
+      finalCheckOut.setDate(finalCheckOut.getDate() + 1);
+      finalCheckOut.setHours(10, 0, 0, 0);
+  } else {
+      finalCheckIn.setHours(14, 0, 0, 0);
+      finalCheckOut = new Date(checkOutStr);
+      finalCheckOut.setHours(11, 0, 0, 0);
+      const nights = Math.max(1, Math.ceil((finalCheckOut.getTime() - finalCheckIn.getTime()) / (1000 * 3600 * 24)));
+      if (nights <= 0) throw new Error('Invalid dates');
+      totalPrice = room.price * nights;
+  }
 
   let newBookingId = '';
 
@@ -47,8 +74,8 @@ export async function createBooking(formData: FormData) {
         where: {
           roomId: roomId,
           status: { notIn: ['CANCELLED', 'NO_SHOW'] },
-          checkIn: { lt: checkOut },
-          checkOut: { gt: checkIn }
+          checkIn: { lt: finalCheckOut },
+          checkOut: { gt: finalCheckIn }
         }
       });
 
@@ -79,9 +106,10 @@ export async function createBooking(formData: FormData) {
         data: {
           roomId,
           guestId: guest.id,
+          bookingType,
           marketingOptIn,
-          checkIn,
-          checkOut,
+          checkIn: finalCheckIn,
+          checkOut: finalCheckOut,
           totalPrice,
           status: 'PENDING',
           specialReq,

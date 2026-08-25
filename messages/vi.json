@@ -22,6 +22,15 @@
     "doiCan": "Đội Cấn",
     "checkIn": "Nhận Phòng",
     "checkOut": "Trả Phòng",
+    "bookingType": "Hình thức thuê",
+    "types": {
+      "DAILY": "Ngày đêm (14:00 - 11:00)",
+      "2_HOURS": "2 giờ (Tặng 1 giờ)",
+      "4_HOURS": "4 giờ",
+      "DAYTIME": "Trong ngày (11:00 - 20:00)",
+      "OVERNIGHT": "Qua đêm (22:00 - 10:00)"
+    },
+    "checkInTime": "Giờ nhận",
     "adults": "Số Khách",
     "children": "Số Trẻ Em",
     "check": "Kiểm Tra",
@@ -119,7 +128,9 @@
     "max": "Tối đa:",
     "guestsMax": "Khách",
     "pricePerNight": "Giá mỗi đêm",
-    "bookNow": "Đặt Ngay"
+    "packagePrice": "Giá gói",
+    "bookNow": "Đặt Ngay",
+    "backToHome": "Trở về Trang Chủ"
   },
   "Checkout": {
     "title": "Hoàn Tất Đặt Phòng",
@@ -147,9 +158,12 @@
     "room": "Phòng",
     "checkIn": "Nhận phòng:",
     "checkOut": "Trả phòng:",
+    "package": "Gói:",
     "totalNights": "Tổng số đêm:",
     "pricePerNight": "Giá mỗi đêm:",
-    "totalAmount": "Tổng cộng:"
+    "packagePrice": "Giá gói:",
+    "totalAmount": "Tổng cộng:",
+    "goBack": "Quay lại"
   },
   "ThankYou": {
     "notFound": "Không tìm thấy đơn hàng",

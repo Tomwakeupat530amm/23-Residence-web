@@ -13,10 +13,16 @@ export function BookingBar() {
   const tomorrow = tomorrowDate.toISOString().split('T')[0];
 
   const [location, setLocation] = useState('all');
+  const [bookingType, setBookingType] = useState('DAILY');
+  const [checkInTime, setCheckInTime] = useState('14:00');
   const [checkIn, setCheckIn] = useState(today);
   const [checkOut, setCheckOut] = useState(tomorrow);
   const [adults, setAdults] = useState('2');
   const [children, setChildren] = useState('0');
+
+  const timeOptions = Array.from({ length: 13 }, (_, i) => {
+    return (i + 8).toString().padStart(2, '0') + ':00';
+  });
 
   const router = useRouter();
   const t = useTranslations('BookingBar');
@@ -26,8 +32,10 @@ export function BookingBar() {
     
     const searchParams = new URLSearchParams({
       location,
+      bookingType,
+      checkInTime: bookingType === '2_HOURS' || bookingType === '4_HOURS' ? checkInTime : '',
       checkIn,
-      checkOut,
+      checkOut: bookingType === 'DAILY' ? checkOut : '',
       adults,
       children
     });
@@ -73,11 +81,32 @@ export function BookingBar() {
               </div>
             </div>
 
+            {/* Booking Type */}
+            <div className="col-span-2 md:col-span-1 flex-1 min-w-[130px]">
+              <label className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1">
+                {t('bookingType')}
+              </label>
+              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
+                <select
+                  value={bookingType}
+                  onChange={(e) => setBookingType(e.target.value)}
+                  className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-5"
+                >
+                  <option value="DAILY">{t('types.DAILY')}</option>
+                  <option value="2_HOURS">{t('types.2_HOURS')}</option>
+                  <option value="4_HOURS">{t('types.4_HOURS')}</option>
+                  <option value="DAYTIME">{t('types.DAYTIME')}</option>
+                  <option value="OVERNIGHT">{t('types.OVERNIGHT')}</option>
+                </select>
+                <ChevronDown size={14} className="absolute right-0 top-1 text-gray-400 pointer-events-none" />
+              </div>
+            </div>
+
             {/* Divider */}
             <div className="hidden lg:block w-[1px] h-9 bg-gray-200 mx-1" />
 
             {/* Check-in */}
-            <div className="flex-1 min-w-[120px]">
+            <div className="flex-1 min-w-[110px]">
               <label className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1">
                 {t('checkIn')}
               </label>
@@ -92,27 +121,55 @@ export function BookingBar() {
               </div>
             </div>
 
-            {/* Arrow Separator for desktop */}
-            <div className="hidden lg:flex items-center justify-center text-gray-300 pt-3">
-              <span className="text-sm">→</span>
-            </div>
+            {/* Check-in Time (only for 2H/4H) */}
+            {(bookingType === '2_HOURS' || bookingType === '4_HOURS') && (
+              <>
+                <div className="hidden lg:flex items-center justify-center text-gray-300 pt-3">
+                  <span className="text-sm">→</span>
+                </div>
+                <div className="flex-1 min-w-[90px]">
+                  <label className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1">
+                    {t('checkInTime')}
+                  </label>
+                  <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
+                    <select
+                      value={checkInTime}
+                      onChange={(e) => setCheckInTime(e.target.value)}
+                      className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-5"
+                    >
+                      {timeOptions.map((time) => (
+                        <option key={time} value={time}>{time}</option>
+                      ))}
+                    </select>
+                    <ChevronDown size={14} className="absolute right-0 top-1 text-gray-400 pointer-events-none" />
+                  </div>
+                </div>
+              </>
+            )}
 
-            {/* Check-out */}
-            <div className="flex-1 min-w-[120px]">
-              <label className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1">
-                {t('checkOut')}
-              </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
-                <input
-                  type="date"
-                  value={checkOut}
-                  min={checkIn}
-                  onChange={(e) => setCheckOut(e.target.value)}
-                  className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none cursor-pointer"
-                  required
-                />
-              </div>
-            </div>
+            {/* Check-out (only for DAILY) */}
+            {bookingType === 'DAILY' && (
+              <>
+                <div className="hidden lg:flex items-center justify-center text-gray-300 pt-3">
+                  <span className="text-sm">→</span>
+                </div>
+                <div className="flex-1 min-w-[110px]">
+                  <label className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1">
+                    {t('checkOut')}
+                  </label>
+                  <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
+                    <input
+                      type="date"
+                      value={checkOut}
+                      min={checkIn}
+                      onChange={(e) => setCheckOut(e.target.value)}
+                      className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none cursor-pointer"
+                      required
+                    />
+                  </div>
+                </div>
+              </>
+            )}
 
             {/* Divider */}
             <div className="hidden lg:block w-[1px] h-9 bg-gray-200 mx-1" />

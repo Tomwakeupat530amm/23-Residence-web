@@ -55,9 +55,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
             </svg>
           </div>
 
-          <h1 className="text-2xl md:text-3xl font-heading text-text-dark mb-2 uppercase tracking-widest">
-            {t('successTitle')}
-          </h1>
+          <div className="flex flex-col md:flex-row justify-between items-center mb-2 gap-4">
+            <h1 className="text-2xl md:text-3xl font-heading text-text-dark uppercase tracking-widest text-center md:text-left">
+              {t('successTitle')}
+            </h1>
+            <Link href="/" className="px-6 py-2 border border-primary-gold text-primary-gold hover:bg-primary-gold hover:text-white transition-colors duration-300 text-sm uppercase tracking-widest font-semibold rounded">
+              {t('backToHome')}
+            </Link>
+          </div>
           <p className="text-gray-500 mb-8 text-sm">
             {t('successDesc')}
           </p>

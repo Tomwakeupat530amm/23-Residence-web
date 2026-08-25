@@ -178,14 +178,15 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
             <ChevronRight size={24} />
           </button>
 
-          <div className="max-w-5xl max-h-[85vh] flex flex-col items-center">
-            <div className="relative w-full max-w-[90vw] md:max-w-4xl h-[70vh]">
+          <div className="w-full h-full max-w-[95vw] max-h-[90vh] flex flex-col items-center justify-center">
+            <div className="relative w-full h-[85vh] md:h-[90vh]">
               <Image 
                 src={images[lightboxIndex].url} 
                 alt={images[lightboxIndex].title || 'Gallery image'}
                 fill
+                sizes="100vw"
                 className="object-contain rounded-sm shadow-2xl select-none"
-                quality={85}
+                quality={100}
               />
             </div>
             

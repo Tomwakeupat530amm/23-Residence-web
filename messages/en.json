@@ -22,6 +22,15 @@
     "doiCan": "Doi Can",
     "checkIn": "Check-In",
     "checkOut": "Check-Out",
+    "bookingType": "Booking Type",
+    "types": {
+      "DAILY": "Daily (14:00 - 11:00)",
+      "2_HOURS": "2 Hours (+1 Free)",
+      "4_HOURS": "4 Hours",
+      "DAYTIME": "Daytime (11:00 - 20:00)",
+      "OVERNIGHT": "Overnight (22:00 - 10:00)"
+    },
+    "checkInTime": "Time",
     "adults": "Guests",
     "children": "Children",
     "check": "Check",
@@ -119,7 +128,9 @@
     "max": "Max:",
     "guestsMax": "Guests",
     "pricePerNight": "Price per night",
-    "bookNow": "Book Now"
+    "packagePrice": "Package price",
+    "bookNow": "Book Now",
+    "backToHome": "Back to Home"
   },
   "Checkout": {
     "title": "Complete Your Booking",
@@ -147,9 +158,12 @@
     "room": "Room",
     "checkIn": "Check-in:",
     "checkOut": "Check-out:",
+    "package": "Package:",
     "totalNights": "Total Nights:",
     "pricePerNight": "Price per night:",
-    "totalAmount": "Total Amount:"
+    "packagePrice": "Package price:",
+    "totalAmount": "Total Amount:",
+    "goBack": "Go Back"
   },
   "ThankYou": {
     "notFound": "Booking not found",
