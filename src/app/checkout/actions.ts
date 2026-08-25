@@ -33,6 +33,9 @@ export async function createBooking(formData: FormData) {
   let finalCheckOut = new Date(checkOutStr || checkInStr);
   let totalPrice = room.price;
   
+  const isWeekend = finalCheckIn.getDay() === 0 || finalCheckIn.getDay() === 6;
+  const priceMultiplier = isWeekend ? ((room as any).weekendMultiplier || 1.0) : 1.0;
+  
   if (bookingType === '2_HOURS') {
       totalPrice = room.price2h || room.price * 0.4;
       const [hours, minutes] = (checkInTime || '14:00').split(':').map(Number);
@@ -64,6 +67,8 @@ export async function createBooking(formData: FormData) {
       if (nights <= 0) throw new Error('Invalid dates');
       totalPrice = room.price * nights;
   }
+  
+  totalPrice = Math.round(totalPrice * priceMultiplier);
 
   let newBookingId = '';
 

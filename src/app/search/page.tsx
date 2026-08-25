@@ -15,8 +15,12 @@ export default async function SearchPage({ searchParams }: Props) {
   const t = await getTranslations('Search');
   const params = await searchParams;
   const locationId = params.location as string | undefined;
-  const checkIn = params.checkIn as string | undefined;
-  const checkOut = params.checkOut as string | undefined;
+  const checkInRaw = params.checkIn as string | undefined;
+  const checkOutRaw = params.checkOut as string | undefined;
+  
+  const checkIn = checkInRaw === 'undefined' ? undefined : checkInRaw;
+  const checkOut = checkOutRaw === 'undefined' ? undefined : checkOutRaw;
+  
   const adults = params.adults as string | undefined;
   const children = params.children as string | undefined;
   const bookingType = (params.bookingType as string) || 'DAILY';
@@ -53,12 +57,20 @@ export default async function SearchPage({ searchParams }: Props) {
       displayCheckOut = finalCheckOut;
   }
   
+  const checkInDate = new Date(finalCheckIn);
+  const isWeekend = checkInDate.getDay() === 0 || checkInDate.getDay() === 6;
+
   function getPackagePrice(room: any) {
-    if (bookingType === '2_HOURS') return room.price2h || room.price * 0.4;
-    if (bookingType === '4_HOURS') return room.price4h || room.price * 0.6;
-    if (bookingType === 'DAYTIME') return room.priceDaytime || room.price * 0.7;
-    if (bookingType === 'OVERNIGHT') return room.priceOvernight || room.price * 0.8;
-    return room.price;
+    const weekendMultiplier = room.weekendMultiplier || 1.0;
+    const priceMultiplier = isWeekend ? weekendMultiplier : 1.0;
+
+    let basePrice = room.price;
+    if (bookingType === '2_HOURS') basePrice = room.price2h || room.price * 0.4;
+    else if (bookingType === '4_HOURS') basePrice = room.price4h || room.price * 0.6;
+    else if (bookingType === 'DAYTIME') basePrice = room.priceDaytime || room.price * 0.7;
+    else if (bookingType === 'OVERNIGHT') basePrice = room.priceOvernight || room.price * 0.8;
+    
+    return Math.round(basePrice * priceMultiplier);
   }
 
   const whereClause: any = {};

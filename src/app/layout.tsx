@@ -15,8 +15,16 @@ const playfair = Playfair_Display({
 });
 
 export const metadata: Metadata = {
-  title: "23 Residence | Khách sạn boutique tân cổ điển",
-  description: "23 Residence - Khách sạn boutique tân cổ điển",
+  title: '23 Residence - Khách sạn hiện đại tại trung tâm',
+  description: 'Trải nghiệm không gian nghỉ dưỡng tuyệt vời tại 23 Residence. Đặt phòng ngay để nhận ưu đãi tốt nhất.',
+  openGraph: {
+    title: '23 Residence - Nâng tầm trải nghiệm lưu trú',
+    description: 'Hệ thống phòng nghỉ hiện đại, đầy đủ tiện nghi với dịch vụ 24/7.',
+    url: 'https://23residence.com',
+    siteName: '23 Residence',
+    locale: 'vi_VN',
+    type: 'website',
+  },
 };
 
 export default async function RootLayout({

@@ -39,6 +39,12 @@ export default function AdminDashboardLayout({
           <Link href="/admin/gallery" className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-text-dark">
             🖼️ Thư viện ảnh
           </Link>
+          <Link href="/admin/housekeeping" className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-text-dark">
+            🧹 Buồng phòng
+          </Link>
+          <Link href="/admin/messages" className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-text-dark">
+            ✉️ Hộp thư
+          </Link>
           <Link href="/admin/settings" className="block px-3 py-2 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-100 hover:text-text-dark">
             ⚙️ Cài đặt
           </Link>

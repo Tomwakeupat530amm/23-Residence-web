@@ -49,6 +49,10 @@ export default async function CheckoutPage({ searchParams }: Props) {
   let nights = 1;
   let packageTypeName = bookingType;
   
+  const checkInDateObj = new Date(checkInStr);
+  const isWeekend = checkInDateObj.getDay() === 0 || checkInDateObj.getDay() === 6;
+  const priceMultiplier = isWeekend ? (room.weekendMultiplier || 1.0) : 1.0;
+  
   if (bookingType === '2_HOURS') {
       totalPrice = room.price2h || room.price * 0.4;
       displayCheckIn = `${checkInStr} ${checkInTime || '14:00'}`;
@@ -79,6 +83,9 @@ export default async function CheckoutPage({ searchParams }: Props) {
       totalPrice = room.price * nights;
       packageTypeName = isEn ? 'Daily' : 'Ngày đêm';
   }
+
+  // Áp dụng hệ số cuối tuần cho tất cả các gói
+  totalPrice = Math.round(totalPrice * priceMultiplier);
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">

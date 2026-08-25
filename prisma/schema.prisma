@@ -74,6 +74,8 @@ model Room {
   bedType     String?
   bedTypeEn   String?
   amenities   Json?
+  weekendMultiplier Float @default(1.0)
+
 
   property    Property @relation(fields: [propertyId], references: [id])
   bookings    Booking[]
@@ -103,5 +105,15 @@ model GalleryImage {
   url       String
   title     String?
   order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String?
+  email     String
+  message   String
+  status    String   @default("UNREAD") // UNREAD, READ, REPLIED
   createdAt DateTime @default(now())
 }
