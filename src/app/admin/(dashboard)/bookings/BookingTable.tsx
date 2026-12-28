@@ -3,13 +3,20 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { updateBookingStatus, updatePaymentStatus } from '../../actions';
-import { format } from 'date-fns';
+import {
+  formatVietnamDateTime,
+  getPackageLabel,
+  getVietnamDateParts,
+  isHoldExpired,
+} from '@/lib/booking';
 
 type BookingWithRelations = {
   id: string;
   createdAt: Date;
   status: string;
   paymentStatus: string;
+  bookingType?: string;
+  expiresAt?: Date | string | null;
   totalPrice: number;
   checkIn: Date;
   checkOut: Date;
@@ -27,6 +34,30 @@ type BookingWithRelations = {
       name: string;
     }
   };
+};
+
+function formatHoldTime(expiresAt: Date | string): string {
+  const parts = getVietnamDateParts(new Date(expiresAt));
+  return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
+}
+
+const renderHoldBadge = (booking: { status: string; expiresAt?: Date | string | null }) => {
+  if (booking.status !== 'PENDING') return null;
+  if (isHoldExpired(booking)) {
+    return (
+      <span className="inline-block px-2 py-0.5 text-[11px] rounded-full font-medium bg-red-50 text-red-700 border border-red-200">
+        Hết hạn giữ chỗ
+      </span>
+    );
+  }
+  if (booking.expiresAt) {
+    return (
+      <span className="inline-block px-2 py-0.5 text-[11px] rounded-full font-medium bg-amber-50 text-amber-800 border border-amber-200">
+        Giữ đến {formatHoldTime(booking.expiresAt)}
+      </span>
+    );
+  }
+  return null;
 };
 
 type Props = {
@@ -74,7 +105,11 @@ export default function BookingTable({ initialBookings, properties, currentStatu
   };
 
   const handleStatusChange = async (bookingId: string, newStatus: string) => {
-    if (!confirm(`Bạn có chắc chắn muốn chuyển sang trạng thái: ${newStatus}?`)) return;
+    const confirmMsg =
+      newStatus === 'CHECKED_OUT'
+        ? 'Xác nhận Check-out? Phòng sẽ tự động chuyển sang trạng thái Đang dọn dẹp (Housekeeping).'
+        : `Bạn có chắc chắn muốn chuyển sang trạng thái: ${newStatus}?`;
+    if (!confirm(confirmMsg)) return;
     
     setIsUpdating(bookingId);
     try {
@@ -173,7 +208,7 @@ export default function BookingTable({ initialBookings, properties, currentStatu
                 <tr key={b.id} className="hover:bg-gray-50 cursor-pointer" onClick={() => setSelectedBooking(b)}>
                   <td className="px-6 py-4">
                     <div className="font-mono text-gray-900 font-medium">{b.id.slice(0, 8)}</div>
-                    <div className="text-gray-500 text-xs">{format(new Date(b.createdAt), 'dd/MM/yyyy HH:mm')}</div>
+                    <div className="text-gray-500 text-xs">{formatVietnamDateTime(new Date(b.createdAt), 'vi')}</div>
                   </td>
                   <td className="px-6 py-4">
                     <div className="font-medium text-gray-900">{b.guest.lastName} {b.guest.firstName}</div>
@@ -184,7 +219,15 @@ export default function BookingTable({ initialBookings, properties, currentStatu
                     <div className="text-gray-500 text-xs">{b.room.property.name}</div>
                   </td>
                   <td className="px-6 py-4">
-                    <div className="font-medium">{format(new Date(b.checkIn), 'dd/MM')} ➔ {format(new Date(b.checkOut), 'dd/MM')}</div>
+                    <div className="text-xs font-medium text-gray-900">
+                      {formatVietnamDateTime(new Date(b.checkIn), 'vi')}
+                    </div>
+                    <div className="text-xs text-gray-500">
+                      ➔ {formatVietnamDateTime(new Date(b.checkOut), 'vi')}
+                    </div>
+                    <span className="inline-block mt-1 px-2 py-0.5 text-[11px] rounded bg-amber-50 text-amber-900 border border-amber-200/70 font-medium">
+                      {getPackageLabel(b.bookingType || 'DAILY', 'vi')}
+                    </span>
                   </td>
                   <td className="px-6 py-4 font-bold text-primary-gold">
                     {b.totalPrice.toLocaleString('vi-VN')} ₫
@@ -193,7 +236,10 @@ export default function BookingTable({ initialBookings, properties, currentStatu
                     {renderPaymentStatus(b.paymentStatus)}
                   </td>
                   <td className="px-6 py-4">
-                    {renderStatus(b.status)}
+                    <div className="flex flex-col items-start gap-1">
+                      {renderStatus(b.status)}
+                      {renderHoldBadge(b)}
+                    </div>
                   </td>
                   <td className="px-6 py-4 text-right">
                     <button 
@@ -210,7 +256,7 @@ export default function BookingTable({ initialBookings, properties, currentStatu
               ))}
               {initialBookings.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
                     Không tìm thấy đơn đặt phòng nào phù hợp.
                   </td>
                 </tr>
@@ -252,16 +298,25 @@ export default function BookingTable({ initialBookings, properties, currentStatu
                   <div className="space-y-2 text-sm">
                     <p><span className="text-gray-500 w-24 inline-block">Cơ sở:</span> <span className="font-medium text-gray-900">{selectedBooking.room.property.name}</span></p>
                     <p><span className="text-gray-500 w-24 inline-block">Phòng:</span> <span className="font-medium text-gray-900">{selectedBooking.room.name}</span></p>
-                    <p><span className="text-gray-500 w-24 inline-block">Check-in:</span> <span className="font-medium text-gray-900">{format(new Date(selectedBooking.checkIn), 'dd/MM/yyyy')}</span></p>
-                    <p><span className="text-gray-500 w-24 inline-block">Check-out:</span> <span className="font-medium text-gray-900">{format(new Date(selectedBooking.checkOut), 'dd/MM/yyyy')}</span></p>
+                    <p>
+                      <span className="text-gray-500 w-24 inline-block">Gói:</span>
+                      <span className="inline-block px-2 py-0.5 text-xs rounded bg-amber-50 text-amber-900 border border-amber-200/70 font-medium">
+                        {getPackageLabel(selectedBooking.bookingType || 'DAILY', 'vi')}
+                      </span>
+                    </p>
+                    <p><span className="text-gray-500 w-24 inline-block">Check-in:</span> <span className="font-medium text-gray-900">{formatVietnamDateTime(new Date(selectedBooking.checkIn), 'vi')}</span></p>
+                    <p><span className="text-gray-500 w-24 inline-block">Check-out:</span> <span className="font-medium text-gray-900">{formatVietnamDateTime(new Date(selectedBooking.checkOut), 'vi')}</span></p>
                   </div>
                 </div>
               </div>
 
               <div className="bg-gray-50 p-4 rounded-lg mb-8">
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-2 flex-wrap">
                   <span className="text-gray-600 font-medium">Trạng thái hiện tại:</span>
-                  {renderStatus(selectedBooking.status)}
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {renderStatus(selectedBooking.status)}
+                    {renderHoldBadge(selectedBooking)}
+                  </div>
                 </div>
                 <div className="flex justify-between items-center mt-3">
                   <span className="text-gray-600 font-medium">Tổng tiền phòng:</span>
@@ -296,7 +351,7 @@ export default function BookingTable({ initialBookings, properties, currentStatu
                 {selectedBooking.specialReq && (
                   <div className="mt-4 pt-4 border-t border-gray-200">
                     <span className="text-gray-600 font-medium block mb-1">Ghi chú của khách:</span>
-                    <p className="text-sm text-gray-800 italic">"{selectedBooking.specialReq}"</p>
+                    <p className="text-sm text-gray-800 italic">&ldquo;{selectedBooking.specialReq}&rdquo;</p>
                   </div>
                 )}
               </div>
@@ -348,13 +403,19 @@ export default function BookingTable({ initialBookings, properties, currentStatu
                 )}
 
                 {selectedBooking.status === 'CHECKED_IN' && (
-                  <button 
-                    onClick={() => handleStatusChange(selectedBooking.id, 'CHECKED_OUT')}
-                    disabled={isUpdating === selectedBooking.id}
-                    className="px-4 py-2 bg-gray-800 text-white rounded-lg text-sm font-semibold hover:bg-gray-900"
-                  >
-                    Check-out
-                  </button>
+                  <div className="w-full flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                      Check-out sẽ tự động chuyển phòng sang trạng thái <strong>Đang dọn dẹp (Housekeeping)</strong>.
+                    </p>
+                    <button 
+                      onClick={() => handleStatusChange(selectedBooking.id, 'CHECKED_OUT')}
+                      disabled={isUpdating === selectedBooking.id}
+                      title="Check-out và chuyển phòng sang trạng thái Đang dọn dẹp (CLEANING / Housekeeping)"
+                      className="px-4 py-2 bg-gray-800 text-white rounded-lg text-sm font-semibold hover:bg-gray-900"
+                    >
+                      Check-out
+                    </button>
+                  </div>
                 )}
 
                 {(selectedBooking.status === 'CANCELLED' || selectedBooking.status === 'CHECKED_OUT' || selectedBooking.status === 'NO_SHOW') && (

@@ -22,8 +22,8 @@ export default function AddRoomModal({ properties }: { properties: PropertyOptio
     try {
       await createRoom(formData);
       setIsOpen(false);
-    } catch (err: any) {
-      setError(err.message || 'Đã có lỗi xảy ra');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Đã có lỗi xảy ra');
     } finally {
       setIsLoading(false);
     }
@@ -40,7 +40,7 @@ export default function AddRoomModal({ properties }: { properties: PropertyOptio
 
       {isOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden flex flex-col max-h-[90vh]">
+          <div className="bg-white rounded-xl shadow-xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
               <h2 className="text-xl font-bold text-gray-900 font-playfair">Thêm phòng mới</h2>
               <button
@@ -137,6 +137,89 @@ export default function AddRoomModal({ properties }: { properties: PropertyOptio
                     className="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold focus:border-transparent outline-none transition-all"
                     placeholder="VD: 500000"
                   />
+                </div>
+
+                {/* Package & Weekend Pricing */}
+                <div className="pt-4 border-t border-gray-100 space-y-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-gray-900">Giá theo gói & Cuối tuần</h3>
+                    <p className="text-xs text-gray-500 mt-0.5">Để trống để hệ thống tự tính theo tỷ lệ mặc định từ giá đêm.</p>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="price2h" className="block text-xs font-medium text-gray-700 mb-1">
+                        Gói 2 giờ (VNĐ)
+                      </label>
+                      <input
+                        type="number"
+                        id="price2h"
+                        name="price2h"
+                        min="0"
+                        step="1000"
+                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold focus:border-transparent outline-none transition-all"
+                        placeholder="Mặc định 40% giá đêm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="price4h" className="block text-xs font-medium text-gray-700 mb-1">
+                        Gói 4 giờ (VNĐ)
+                      </label>
+                      <input
+                        type="number"
+                        id="price4h"
+                        name="price4h"
+                        min="0"
+                        step="1000"
+                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold focus:border-transparent outline-none transition-all"
+                        placeholder="Mặc định 60% giá đêm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="priceDaytime" className="block text-xs font-medium text-gray-700 mb-1">
+                        Trong ngày (VNĐ)
+                      </label>
+                      <input
+                        type="number"
+                        id="priceDaytime"
+                        name="priceDaytime"
+                        min="0"
+                        step="1000"
+                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold focus:border-transparent outline-none transition-all"
+                        placeholder="Mặc định 70% giá đêm"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="priceOvernight" className="block text-xs font-medium text-gray-700 mb-1">
+                        Qua đêm (VNĐ)
+                      </label>
+                      <input
+                        type="number"
+                        id="priceOvernight"
+                        name="priceOvernight"
+                        min="0"
+                        step="1000"
+                        className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold focus:border-transparent outline-none transition-all"
+                        placeholder="Mặc định 80% giá đêm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="weekendMultiplier" className="block text-xs font-medium text-gray-700 mb-1">
+                      Hệ số cuối tuần
+                    </label>
+                    <input
+                      type="number"
+                      id="weekendMultiplier"
+                      name="weekendMultiplier"
+                      min="1"
+                      step="0.05"
+                      defaultValue="1.0"
+                      className="w-full px-3 py-2 text-sm border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-gold focus:border-transparent outline-none transition-all"
+                    />
+                    <p className="text-[11px] text-gray-500 mt-1">vd: 1.2 = +20% T7/CN</p>
+                  </div>
                 </div>
 
                 <div>

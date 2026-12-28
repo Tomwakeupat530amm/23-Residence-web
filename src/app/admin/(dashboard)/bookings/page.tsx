@@ -1,4 +1,5 @@
 import React from 'react';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import BookingTable from './BookingTable';
 import AddBookingModal from './AddBookingModal';
@@ -15,7 +16,7 @@ export default async function BookingsPage({ searchParams }: Props) {
   const timeFilter = params.time as string | undefined; // 'THIS_MONTH', 'LAST_MONTH', 'ALL'
 
   // Build prisma query
-  const whereClause: any = {};
+  const whereClause: Prisma.BookingWhereInput = {};
   
   if (statusFilter && statusFilter !== 'ALL') {
     whereClause.status = statusFilter;
@@ -50,6 +51,12 @@ export default async function BookingsPage({ searchParams }: Props) {
     select: {
       id: true,
       name: true,
+      price: true,
+      price2h: true,
+      price4h: true,
+      priceDaytime: true,
+      priceOvernight: true,
+      weekendMultiplier: true,
       property: {
         select: { name: true }
       }

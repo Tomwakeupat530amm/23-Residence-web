@@ -3,6 +3,32 @@ import React from 'react';
 import AddRoomModal from './AddRoomModal';
 import EditRoomModal from './EditRoomModal';
 
+function formatCompactVnd(amount: number): string {
+  if (amount >= 1000 && amount % 1000 === 0) {
+    return `${(amount / 1000).toLocaleString('vi-VN')}k`;
+  }
+  return `${amount.toLocaleString('vi-VN')}₫`;
+}
+
+function getPricingSubline(room: {
+  price2h?: number | null;
+  price4h?: number | null;
+  priceDaytime?: number | null;
+  priceOvernight?: number | null;
+  weekendMultiplier?: number | null;
+}): string[] {
+  const parts: string[] = [];
+  if (room.price2h != null) parts.push(`2h: ${formatCompactVnd(room.price2h)}`);
+  if (room.price4h != null) parts.push(`4h: ${formatCompactVnd(room.price4h)}`);
+  if (room.priceDaytime != null) parts.push(`Ngày: ${formatCompactVnd(room.priceDaytime)}`);
+  if (room.priceOvernight != null) parts.push(`Qua đêm: ${formatCompactVnd(room.priceOvernight)}`);
+  if (room.weekendMultiplier != null && room.weekendMultiplier > 1) {
+    const pct = Math.round((room.weekendMultiplier - 1) * 100);
+    parts.push(`Cuối tuần +${pct}%`);
+  }
+  return parts;
+}
+
 export default async function RoomsPage() {
   const rooms = await prisma.room.findMany({
     include: {
@@ -45,14 +71,23 @@ export default async function RoomsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-200">
-              {rooms.map((r) => (
+              {rooms.map((r) => {
+                const pricingParts = getPricingSubline(r);
+                return (
                 <tr key={r.id} className="hover:bg-gray-50">
                   <td className="px-6 py-4 font-medium text-gray-900">{r.name}</td>
                   <td className="px-6 py-4 text-gray-500">{r.property.name}</td>
                   <td className="px-6 py-4 text-gray-500">
                     {r.roomType === 'STANDARD' ? 'Tiêu chuẩn' : r.roomType}
                   </td>
-                  <td className="px-6 py-4 font-medium text-primary-gold">{r.price.toLocaleString('vi-VN')} ₫</td>
+                  <td className="px-6 py-4">
+                    <div className="font-medium text-primary-gold">{r.price.toLocaleString('vi-VN')} ₫</div>
+                    {pricingParts.length > 0 && (
+                      <div className="text-xs text-gray-500 mt-0.5">
+                        {pricingParts.join(' · ')}
+                      </div>
+                    )}
+                  </td>
                   <td className="px-6 py-4 text-gray-500">{r.capacity} người</td>
                   <td className="px-6 py-4">
                     <span className={`px-2 py-1 text-xs rounded-full font-medium 
@@ -71,7 +106,8 @@ export default async function RoomsPage() {
                     <EditRoomModal room={r} properties={properties} />
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {rooms.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center text-gray-500">Chưa có phòng nào.</td>
