@@ -2,10 +2,11 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { MapPin, Phone, Mail, Clock } from 'lucide-react';
+import { MapPin, Phone, Mail, Clock, MessageCircle } from 'lucide-react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
+import { buildZaloUrl, DEFAULT_HOTLINE } from '@/lib/booking';
 
 export function Footer() {
   const t = useTranslations('Footer');
@@ -33,14 +34,31 @@ export function Footer() {
               {t('desc')}
             </p>
             <div className="flex gap-4 mt-2">
-              <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
-                <Image src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/facebook-app-symbol.png" alt="Facebook" width={16} height={16} className="w-4 h-4 invert opacity-70" />
+              <a
+                href={buildZaloUrl(DEFAULT_HOTLINE)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Zalo 23 Residence"
+                title="Zalo"
+                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+              >
+                <MessageCircle size={18} />
               </a>
-              <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
-                <Image src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/tik-tok.png" alt="TikTok" width={16} height={16} className="w-4 h-4 invert opacity-70" />
+              <a
+                href={`tel:${DEFAULT_HOTLINE}`}
+                aria-label={`Hotline ${DEFAULT_HOTLINE}`}
+                title={DEFAULT_HOTLINE}
+                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+              >
+                <Phone size={18} />
               </a>
-              <a href="#" className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300">
-                <Image src="https://23 Residencehotel.com/wp-content/themes/d-elittehotel/assets/images/google.png" alt="Google" width={16} height={16} className="w-4 h-4 invert opacity-70" />
+              <a
+                href="mailto:23residence.business@gmail.com"
+                aria-label="Email 23 Residence"
+                title="23residence.business@gmail.com"
+                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+              >
+                <Mail size={18} />
               </a>
             </div>
           </div>
@@ -66,15 +84,15 @@ export function Footer() {
             <ul className="flex flex-col gap-4">
               <li className="flex items-start gap-3 text-sm">
                 <MapPin className="text-primary-gold shrink-0 mt-1" size={18} />
-                <span>Số 92, Đào Tấn, Cầu Giấy, Hà Nội</span>
+                <span>Số 92, Đào Tấn, Ba Đình, Hà Nội</span>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Phone className="text-primary-gold shrink-0" size={18} />
-                <a href="tel:0987654321" className="hover:text-primary-gold transition-colors">0363883051</a>
+                <a href={`tel:${DEFAULT_HOTLINE}`} className="hover:text-primary-gold transition-colors">{DEFAULT_HOTLINE}</a>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Mail className="text-primary-gold shrink-0" size={18} />
-                <a href="mailto:info@23 Residencehotel.com" className="hover:text-primary-gold transition-colors">23residence.business@gmail.com</a>
+                <a href="mailto:23residence.business@gmail.com" className="hover:text-primary-gold transition-colors">23residence.business@gmail.com</a>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Clock className="text-primary-gold shrink-0" size={18} />
