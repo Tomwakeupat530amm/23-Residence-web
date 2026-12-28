@@ -115,7 +115,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
 
   const handleBookNow = () => {
     if (selectedBranch) {
-      router.push(`/search?location=${selectedBranch.id}`);
+      router.push(`/search?location=${encodeURIComponent(selectedBranch.id)}`);
       setSelectedBranch(null);
     }
   };
@@ -212,7 +212,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                   </div>
 
                   <Link 
-                    href={`/search?location=${branch.id}`} 
+                    href={`/search?location=${encodeURIComponent(branch.id)}`} 
                     className="px-6 py-2.5 bg-primary-gold hover:bg-[#b09349] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-sm hover:shadow-md cursor-pointer"
                   >
                     {t('bookNow')}

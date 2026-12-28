@@ -106,7 +106,13 @@ export default async function Home() {
       <Navbar />
       
       <HeroSection />
-      <BookingBar />
+      <BookingBar
+        properties={properties.map((p) => ({
+          slug: p.slug,
+          name: p.name,
+          nameEn: p.nameEn,
+        }))}
+      />
       <AboutSection />
       <RoomsSection branches={branches} />
       <GallerySection images={globalGalleryImages} />
