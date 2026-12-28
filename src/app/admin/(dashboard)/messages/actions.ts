@@ -2,8 +2,11 @@
 
 import { revalidatePath } from 'next/cache';
 import { prisma } from '@/lib/prisma';
+import { requireAdmin } from '@/lib/auth';
 
 export async function markAsRead(id: string) {
+  await requireAdmin();
+
   try {
     await prisma.contactMessage.update({
       where: { id },
@@ -18,6 +21,8 @@ export async function markAsRead(id: string) {
 }
 
 export async function deleteMessage(id: string) {
+  await requireAdmin();
+
   try {
     await prisma.contactMessage.delete({
       where: { id },

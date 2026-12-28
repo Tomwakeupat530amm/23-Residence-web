@@ -3,18 +3,31 @@
 import { supabaseAdmin } from '@/lib/supabase';
 import { prisma } from '@/lib/prisma';
 import { revalidatePath } from 'next/cache';
+import { requireAdmin } from '@/lib/auth';
+import { STORAGE_BUCKET, extractStorageObjectPath } from '@/lib/storage';
 
-const BUCKET_NAME = 'gallery';
+const LEGACY_GALLERY_BUCKET = 'gallery';
 
 async function ensureBucketExists() {
   const { data: buckets } = await supabaseAdmin.storage.listBuckets();
-  const bucketExists = buckets?.find((b) => b.name === BUCKET_NAME);
+  const bucketExists = buckets?.some((b) => b.name === STORAGE_BUCKET);
   if (!bucketExists) {
-    await supabaseAdmin.storage.createBucket(BUCKET_NAME, { public: true });
+    const { error } = await supabaseAdmin.storage.createBucket(STORAGE_BUCKET, {
+      public: true,
+    });
+    if (
+      error &&
+      !error.message?.toLowerCase().includes('already exists') &&
+      !error.message?.toLowerCase().includes('duplicate')
+    ) {
+      console.error('Lỗi tạo bucket Supabase:', error);
+    }
   }
 }
 
 export async function uploadGalleryImages(formData: FormData) {
+  await requireAdmin();
+
   try {
     await ensureBucketExists();
 
@@ -26,22 +39,22 @@ export async function uploadGalleryImages(formData: FormData) {
     // Process uploads sequentially in batches of 5 to avoid Rate Limit/Hanging
     const validResults: { url: string; title: string }[] = [];
     const BATCH_SIZE = 5;
-    
+
     for (let i = 0; i < files.length; i += BATCH_SIZE) {
       const batch = files.slice(i, i + BATCH_SIZE);
       const batchPromises = batch.map(async (file) => {
         const fileExt = file.name.split('.').pop() || 'jpg';
         const fileName = `${Date.now()}-${Math.random().toString(36).substring(2)}.${fileExt}`;
-        const filePath = `images/${fileName}`;
+        const filePath = `gallery/${fileName}`;
 
         const arrayBuffer = await file.arrayBuffer();
         const buffer = Buffer.from(arrayBuffer);
 
         const { error: uploadError } = await supabaseAdmin.storage
-          .from(BUCKET_NAME)
+          .from(STORAGE_BUCKET)
           .upload(filePath, buffer, {
             contentType: file.type || 'image/jpeg',
-            upsert: false
+            upsert: false,
           });
 
         if (uploadError) {
@@ -49,18 +62,21 @@ export async function uploadGalleryImages(formData: FormData) {
           return null;
         }
 
-        const { data: { publicUrl } } = supabaseAdmin.storage
-          .from(BUCKET_NAME)
-          .getPublicUrl(filePath);
+        const {
+          data: { publicUrl },
+        } = supabaseAdmin.storage.from(STORAGE_BUCKET).getPublicUrl(filePath);
 
         return {
           url: publicUrl,
-          title: file.name
+          title: file.name,
         };
       });
 
       const results = await Promise.all(batchPromises);
-      const successful = results.filter((res) => res !== null) as { url: string; title: string }[];
+      const successful = results.filter((res) => res !== null) as {
+        url: string;
+        title: string;
+      }[];
       validResults.push(...successful);
     }
 
@@ -70,7 +86,7 @@ export async function uploadGalleryImages(formData: FormData) {
 
     // Find the current max order
     const maxOrderRes = await prisma.galleryImage.findFirst({
-      orderBy: { order: 'desc' }
+      orderBy: { order: 'desc' },
     });
     let currentOrder = maxOrderRes?.order ?? 0;
 
@@ -81,8 +97,8 @@ export async function uploadGalleryImages(formData: FormData) {
         data: {
           url: res.url,
           title: res.title,
-          order: currentOrder
-        }
+          order: currentOrder,
+        },
       });
     });
 
@@ -99,20 +115,28 @@ export async function uploadGalleryImages(formData: FormData) {
 }
 
 export async function deleteGalleryImage(id: string, url: string) {
+  await requireAdmin();
+
   try {
-    const pathSegments = url.split(`/${BUCKET_NAME}/`);
-    if (pathSegments.length > 1) {
-      const filePath = pathSegments[1];
-      await supabaseAdmin.storage.from(BUCKET_NAME).remove([filePath]);
+    const primaryPath = extractStorageObjectPath(url, STORAGE_BUCKET);
+    if (primaryPath) {
+      await supabaseAdmin.storage.from(STORAGE_BUCKET).remove([primaryPath]);
+    } else if (LEGACY_GALLERY_BUCKET !== STORAGE_BUCKET) {
+      const legacyPath = extractStorageObjectPath(url, LEGACY_GALLERY_BUCKET);
+      if (legacyPath) {
+        await supabaseAdmin.storage
+          .from(LEGACY_GALLERY_BUCKET)
+          .remove([legacyPath]);
+      }
     }
 
     await prisma.galleryImage.delete({
-      where: { id }
+      where: { id },
     });
 
     revalidatePath('/');
     revalidatePath('/admin/gallery');
-    
+
     return { success: true };
   } catch (error) {
     console.error('Delete Error:', error);
@@ -120,16 +144,20 @@ export async function deleteGalleryImage(id: string, url: string) {
   }
 }
 
-export async function updateGalleryOrder(items: { id: string, order: number }[]) {
+export async function updateGalleryOrder(
+  items: { id: string; order: number }[]
+) {
+  await requireAdmin();
+
   try {
-    const updatePromises = items.map(item => 
+    const updatePromises = items.map((item) =>
       prisma.galleryImage.update({
         where: { id: item.id },
-        data: { order: item.order }
+        data: { order: item.order },
       })
     );
     await prisma.$transaction(updatePromises);
-    
+
     revalidatePath('/');
     revalidatePath('/admin/gallery');
     return { success: true };
