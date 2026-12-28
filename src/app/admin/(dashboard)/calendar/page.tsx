@@ -3,6 +3,7 @@ import CalendarGrid from './CalendarGrid';
 import { addDays, startOfDay, subDays } from 'date-fns';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { buildActiveBookingOverlapWhere } from '@/lib/booking';
 
 export default async function CalendarPage({
   searchParams,
@@ -28,11 +29,7 @@ export default async function CalendarPage({
       rooms: {
         include: {
           bookings: {
-            where: {
-              status: { notIn: ['CANCELLED', 'NO_SHOW'] },
-              checkIn: { lt: endDate },
-              checkOut: { gt: startDate }
-            },
+            where: buildActiveBookingOverlapWhere(startDate, endDate),
             include: { guest: true }
           }
         }

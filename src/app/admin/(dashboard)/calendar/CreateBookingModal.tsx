@@ -1,14 +1,33 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { format, differenceInDays, addDays, startOfDay } from 'date-fns';
+import React, { useState, useMemo } from 'react';
+import { format, addDays } from 'date-fns';
 import { X, Calendar, User, Phone, Mail, CreditCard, Loader2 } from 'lucide-react';
 import { createManualBooking } from '../../actions';
+import {
+  type BookingType,
+  type BookingWindow,
+  type BookingPriceBreakdown,
+  calculateBookingPrice,
+  getPackageLabel,
+  resolveBookingWindow,
+} from '@/lib/booking';
+
+type RoomProp = {
+  id: string;
+  name: string;
+  price: number;
+  price2h?: number | null;
+  price4h?: number | null;
+  priceDaytime?: number | null;
+  priceOvernight?: number | null;
+  weekendMultiplier?: number | null;
+};
 
 type Props = {
   isOpen: boolean;
   onClose: () => void;
-  room: { id: string; name: string; price: number } | null;
+  room: RoomProp | null;
   checkInDate: Date | null;
 };
 
@@ -20,53 +39,86 @@ const SOURCES = [
   { value: 'MANUAL', label: 'Khác' },
 ];
 
-export default function CreateBookingModal({ isOpen, onClose, room, checkInDate }: Props) {
-  const [checkOut, setCheckOut] = useState<string>('');
-  const [totalPrice, setTotalPrice] = useState<number>(0);
-  const [isManualPrice, setIsManualPrice] = useState(false);
+const BOOKING_TYPES: BookingType[] = [
+  'DAILY',
+  '2_HOURS',
+  '4_HOURS',
+  'DAYTIME',
+  'OVERNIGHT',
+];
+
+function CreateBookingModalContent({
+  onClose,
+  room,
+  checkInDate,
+}: {
+  onClose: () => void;
+  room: RoomProp;
+  checkInDate: Date;
+}) {
+  const [bookingType, setBookingType] = useState<BookingType>('DAILY');
+  const [checkOut, setCheckOut] = useState<string>(() =>
+    format(addDays(checkInDate, 1), 'yyyy-MM-dd')
+  );
+  const [checkInTime, setCheckInTime] = useState<string>('14:00');
+  const [manualPrice, setManualPrice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Reset form when opened
-  useEffect(() => {
-    if (isOpen && checkInDate) {
-      const nextDay = addDays(checkInDate, 1);
-      setCheckOut(format(nextDay, 'yyyy-MM-dd'));
-      setIsManualPrice(false);
-      setError('');
-    }
-  }, [isOpen, checkInDate]);
+  const checkInDateStr = useMemo(
+    () => format(checkInDate, 'yyyy-MM-dd'),
+    [checkInDate]
+  );
 
-  // Auto calculate price
-  useEffect(() => {
-    if (!isManualPrice && checkInDate && checkOut && room) {
-      const outDate = new Date(checkOut);
-      const nights = differenceInDays(startOfDay(outDate), startOfDay(checkInDate));
-      if (nights > 0) {
-        setTotalPrice(nights * room.price);
-      } else {
-        setTotalPrice(0);
-      }
+  const resolvedWindow = useMemo<BookingWindow | null>(() => {
+    try {
+      return resolveBookingWindow({
+        checkIn: checkInDateStr,
+        checkOut: bookingType === 'DAILY' ? checkOut : undefined,
+        bookingType,
+        checkInTime,
+        allowPast: true,
+      });
+    } catch {
+      return null;
     }
-  }, [checkOut, checkInDate, room, isManualPrice]);
+  }, [checkInDateStr, checkOut, bookingType, checkInTime]);
 
-  if (!isOpen || !room || !checkInDate) return null;
+  const priceSuggestion = useMemo<BookingPriceBreakdown | null>(() => {
+    if (!resolvedWindow) return null;
+    return calculateBookingPrice(room, resolvedWindow);
+  }, [room, resolvedWindow]);
+
+  const totalPriceStr =
+    manualPrice !== null
+      ? manualPrice
+      : priceSuggestion
+        ? String(priceSuggestion.totalPrice)
+        : '0';
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError('');
 
+    if (!resolvedWindow) {
+      setError('Khoảng thời gian đặt phòng không hợp lệ');
+      setLoading(false);
+      return;
+    }
+
     const formData = new FormData(e.currentTarget);
-    formData.append('roomId', room!.id);
-    formData.append('checkIn', checkInDate!.toISOString());
-    formData.append('totalPrice', totalPrice.toString());
+    formData.set('roomId', room.id);
+    formData.set('bookingType', bookingType);
+    formData.set('checkIn', resolvedWindow.checkIn.toISOString());
+    formData.set('checkOut', resolvedWindow.checkOut.toISOString());
+    formData.set('totalPrice', totalPriceStr);
 
     try {
       await createManualBooking(formData);
       onClose();
-    } catch (err: any) {
-      setError(err.message || 'Có lỗi xảy ra khi tạo đơn');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Có lỗi xảy ra khi tạo đơn');
     } finally {
       setLoading(false);
     }
@@ -80,7 +132,7 @@ export default function CreateBookingModal({ isOpen, onClose, room, checkInDate 
             <h2 className="text-xl font-bold text-gray-900">Tạo đơn đặt phòng</h2>
             <p className="text-sm text-gray-500 mt-1">Phòng: <span className="font-semibold text-gray-900">{room.name}</span></p>
           </div>
-          <button 
+          <button
             onClick={onClose}
             className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
           >
@@ -134,22 +186,72 @@ export default function CreateBookingModal({ isOpen, onClose, room, checkInDate 
               Thông tin lưu trú
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-medium text-gray-700 mb-1">Gói lưu trú</label>
+                <select
+                  name="bookingType"
+                  value={bookingType}
+                  onChange={(e) => {
+                    setBookingType(e.target.value as BookingType);
+                    setManualPrice(null);
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm bg-white"
+                >
+                  {BOOKING_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {getPackageLabel(type, 'vi')}
+                    </option>
+                  ))}
+                </select>
+              </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Ngày Check-in</label>
                 <input type="text" value={format(checkInDate, 'dd/MM/yyyy')} disabled className="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-500" />
               </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-700 mb-1">Ngày Check-out</label>
-                <input 
-                  type="date" 
-                  name="checkOut" 
-                  required 
-                  value={checkOut}
-                  onChange={(e) => setCheckOut(e.target.value)}
-                  min={format(addDays(checkInDate, 1), 'yyyy-MM-dd')}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm" 
-                />
-              </div>
+              {bookingType === 'DAILY' ? (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Ngày Check-out</label>
+                  <input
+                    type="date"
+                    name="checkOut"
+                    required
+                    value={checkOut}
+                    onChange={(e) => setCheckOut(e.target.value)}
+                    min={format(addDays(checkInDate, 1), 'yyyy-MM-dd')}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm"
+                  />
+                </div>
+              ) : bookingType === '2_HOURS' || bookingType === '4_HOURS' ? (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Giờ nhận phòng</label>
+                  <input
+                    type="time"
+                    value={checkInTime}
+                    onChange={(e) => setCheckInTime(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm"
+                  />
+                  {resolvedWindow && (
+                    <p className="text-[11px] text-gray-500 mt-1">
+                      Trả phòng: {resolvedWindow.displayCheckOut}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div>
+                  <label className="block text-xs font-medium text-gray-700 mb-1">Khung giờ gói</label>
+                  <input
+                    type="text"
+                    disabled
+                    value={
+                      resolvedWindow
+                        ? `${resolvedWindow.displayCheckIn.slice(11)} → ${resolvedWindow.displayCheckOut}`
+                        : ''
+                    }
+                    className="w-full px-3 py-2 border border-gray-200 bg-gray-50 rounded-lg text-sm text-gray-500"
+                  />
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <label className="block text-xs font-medium text-gray-700 mb-1">Yêu cầu đặc biệt (Ghi chú)</label>
                 <textarea name="specialReq" rows={2} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 text-sm" placeholder="Ghi chú về khách hàng, bữa ăn..." />
@@ -182,16 +284,32 @@ export default function CreateBookingModal({ isOpen, onClose, room, checkInDate 
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-700 mb-1">Tổng tiền (VNĐ)</label>
-                <input 
-                  type="number" 
-                  required 
-                  value={totalPrice}
-                  onChange={(e) => {
-                    setTotalPrice(Number(e.target.value));
-                    setIsManualPrice(true);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm font-medium text-emerald-700" 
+                <input
+                  type="number"
+                  required
+                  min="0"
+                  step="1000"
+                  value={totalPriceStr}
+                  onChange={(e) => setManualPrice(e.target.value)}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 text-sm font-medium text-emerald-700"
                 />
+                {priceSuggestion && (
+                  <div className="mt-1 flex items-center justify-between gap-1 text-[11px] text-gray-500">
+                    <span>
+                      Gợi ý: {priceSuggestion.totalPrice.toLocaleString('vi-VN')} ₫
+                      {priceSuggestion.weekendMultiplier > 1 && ` (×${priceSuggestion.weekendMultiplier})`}
+                    </span>
+                    {manualPrice !== null && String(priceSuggestion.totalPrice) !== totalPriceStr && (
+                      <button
+                        type="button"
+                        onClick={() => setManualPrice(null)}
+                        className="text-blue-600 hover:underline font-medium shrink-0"
+                      >
+                        Áp dụng
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -217,5 +335,18 @@ export default function CreateBookingModal({ isOpen, onClose, room, checkInDate 
         </form>
       </div>
     </div>
+  );
+}
+
+export default function CreateBookingModal({ isOpen, onClose, room, checkInDate }: Props) {
+  if (!isOpen || !room || !checkInDate) return null;
+
+  return (
+    <CreateBookingModalContent
+      key={`${room.id}-${checkInDate.getTime()}`}
+      onClose={onClose}
+      room={room}
+      checkInDate={checkInDate}
+    />
   );
 }

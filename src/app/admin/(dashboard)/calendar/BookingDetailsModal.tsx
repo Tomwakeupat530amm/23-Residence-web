@@ -1,8 +1,15 @@
 'use client';
 
 import React from 'react';
-import { format, differenceInDays, startOfDay } from 'date-fns';
-import { X, Calendar, User, CreditCard, Activity, CheckCircle, Info } from 'lucide-react';
+import { differenceInDays, startOfDay } from 'date-fns';
+import { X, Calendar, User, CreditCard, Activity, CheckCircle, Info, Clock } from 'lucide-react';
+import {
+  formatVietnamDateTime,
+  getPackageLabel,
+  getVietnamDateParts,
+  isHoldExpired,
+  normalizeBookingType,
+} from '@/lib/booking';
 
 type Guest = {
   firstName: string;
@@ -23,6 +30,8 @@ type Booking = {
   paymentStatus: string;
   source: string;
   totalPrice: number;
+  bookingType?: string | null;
+  expiresAt?: Date | string | null;
   guest: Guest;
   createdAt?: Date | string;
   updatedAt?: Date | string;
@@ -65,16 +74,24 @@ const PAYMENT_COLORS: Record<string, string> = {
   UNPAID: 'bg-red-100 text-red-800 border-red-200',
 };
 
+function formatHoldTime(expiresAt: Date | string): string {
+  const parts = getVietnamDateParts(new Date(expiresAt));
+  return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
+}
+
 export default function BookingDetailsModal({ isOpen, onClose, booking, room }: Props) {
   if (!isOpen || !booking || !room) return null;
 
   const checkIn = new Date(booking.checkIn);
   const checkOut = new Date(booking.checkOut);
-  const nights = differenceInDays(startOfDay(checkOut), startOfDay(checkIn)) || 1;
+  const bookingType = normalizeBookingType(booking.bookingType);
+  const packageLabel = getPackageLabel(bookingType, 'vi');
+  const nights = Math.max(1, differenceInDays(startOfDay(checkOut), startOfDay(checkIn)));
+  const expired = isHoldExpired(booking);
 
   const statusText = STATUS_LABELS[booking.status] || booking.status;
   const paymentText = PAYMENT_LABELS[booking.paymentStatus] || booking.paymentStatus;
-  
+
   const statusColor = STATUS_COLORS[booking.status] || 'bg-gray-100 text-gray-700';
   const paymentColor = PAYMENT_COLORS[booking.paymentStatus] || 'bg-gray-100 text-gray-800 border-gray-200';
 
@@ -95,10 +112,25 @@ export default function BookingDetailsModal({ isOpen, onClose, booking, room }: 
         <div className="overflow-y-auto flex-1 p-5 space-y-6">
           {/* Status Header */}
           <div className="flex flex-col gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center flex-wrap gap-2">
               <span className={`px-2.5 py-1 text-xs font-semibold rounded-full flex items-center gap-1 ${statusColor}`}>
                 <CheckCircle className="w-3.5 h-3.5" />
                 {statusText}
+              </span>
+              {booking.status === 'PENDING' && expired && (
+                <span className="px-2.5 py-1 text-xs font-semibold rounded-full flex items-center gap-1 bg-red-50 text-red-700 border border-red-200">
+                  <Clock className="w-3.5 h-3.5" />
+                  Hết hạn giữ chỗ
+                </span>
+              )}
+              {booking.status === 'PENDING' && !expired && booking.expiresAt && (
+                <span className="px-2.5 py-1 text-xs font-semibold rounded-full flex items-center gap-1 bg-amber-50 text-amber-800 border border-amber-200">
+                  <Clock className="w-3.5 h-3.5" />
+                  Giữ đến {formatHoldTime(booking.expiresAt)}
+                </span>
+              )}
+              <span className="px-2 py-0.5 text-xs font-medium rounded bg-amber-50 text-amber-900 border border-amber-200/70">
+                {packageLabel}
               </span>
               <span className="text-xs font-medium text-gray-500 uppercase">
                 #{booking.id.slice(-8)}
@@ -110,22 +142,27 @@ export default function BookingDetailsModal({ isOpen, onClose, booking, room }: 
           {/* Stay Time */}
           <div className="bg-gray-50 rounded-lg p-4 border border-gray-100">
             <h4 className="text-xs font-bold text-gray-500 uppercase mb-3 flex items-center gap-1.5">
-              <Calendar className="w-4 h-4" /> THỜI GIAN LƯU TRÚ
+              <Calendar className="w-4 h-4" /> THỜI GIAN LƯU TRÚ (GIỜ VN)
             </h4>
             <div className="grid grid-cols-2 gap-4 relative">
               <div>
-                <p className="text-sm text-gray-500">Check-in (14:00)</p>
-                <p className="font-semibold text-gray-900">{format(checkIn, 'dd/MM/yyyy')}</p>
+                <p className="text-sm text-gray-500">Check-in</p>
+                <p className="font-semibold text-gray-900 text-sm">{formatVietnamDateTime(checkIn, 'vi')}</p>
               </div>
               <div>
-                <p className="text-sm text-gray-500">Check-out (11:00)</p>
-                <p className="font-semibold text-gray-900">{format(checkOut, 'dd/MM/yyyy')}</p>
+                <p className="text-sm text-gray-500">Check-out</p>
+                <p className="font-semibold text-gray-900 text-sm">{formatVietnamDateTime(checkOut, 'vi')}</p>
               </div>
             </div>
-            <div className="mt-3 pt-3 border-t border-gray-200">
-              <p className="text-sm font-medium text-gray-700">
-                Tổng thời gian: <span className="text-indigo-600 font-bold">{nights} đêm</span>
+            <div className="mt-3 pt-3 border-t border-gray-200 flex items-center justify-between gap-2 text-sm">
+              <p className="font-medium text-gray-700">
+                Gói: <span className="text-gray-900 font-semibold">{packageLabel}</span>
               </p>
+              {bookingType === 'DAILY' && (
+                <p className="font-medium text-gray-700">
+                  <span className="text-indigo-600 font-bold">{nights} đêm</span>
+                </p>
+              )}
             </div>
           </div>
 
@@ -175,8 +212,8 @@ export default function BookingDetailsModal({ isOpen, onClose, booking, room }: 
               <Activity className="w-4 h-4" /> LỊCH SỬ CẬP NHẬT
             </h4>
             <div className="space-y-1.5 text-xs text-gray-500">
-              <p>Khởi tạo: {booking.createdAt ? format(new Date(booking.createdAt), 'dd/MM/yyyy HH:mm') : 'N/A'}</p>
-              <p>Lần cuối: {booking.updatedAt ? format(new Date(booking.updatedAt), 'dd/MM/yyyy HH:mm') : 'N/A'}</p>
+              <p>Khởi tạo: {booking.createdAt ? formatVietnamDateTime(new Date(booking.createdAt), 'vi') : 'N/A'}</p>
+              <p>Lần cuối: {booking.updatedAt ? formatVietnamDateTime(new Date(booking.updatedAt), 'vi') : 'N/A'}</p>
             </div>
           </div>
         </div>
