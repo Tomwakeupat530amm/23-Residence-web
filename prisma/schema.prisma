@@ -94,10 +94,13 @@ model Booking {
   paymentStatus String   @default("UNPAID") // UNPAID, PARTIAL, PAID
   status        String   @default("PENDING") // PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, NO_SHOW
   source        String   @default("WEBSITE") // WEBSITE, MANUAL
+  expiresAt     DateTime?
   createdAt     DateTime @default(now())
   
   room          Room     @relation(fields: [roomId], references: [id])
   guest         Guest    @relation(fields: [guestId], references: [id])
+
+  @@index([roomId, status, checkIn, checkOut])
 }
 
 model GalleryImage {
