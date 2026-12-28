@@ -8,7 +8,7 @@ import {
   isHoldExpired,
   maskPhone,
   resolveBookingWindow,
-} from '../booking';
+} from '../booking.ts';
 
 describe('resolveBookingWindow (Asia/Ho_Chi_Minh)', () => {
   const fixedNow = new Date('2026-12-28T03:00:00Z'); // Monday 2026-12-28 10:00 VN
