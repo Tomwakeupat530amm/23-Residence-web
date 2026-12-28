@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -84,8 +84,20 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
   const initAdults = initialValues?.adults;
   const initChildren = initialValues?.children;
 
+  const initKey = [
+    initLocation ?? '',
+    initBookingType ?? '',
+    initCheckIn ?? '',
+    initCheckOut ?? '',
+    initCheckInTime ?? '',
+    initAdults ?? '',
+    initChildren ?? '',
+  ].join('|');
+  const [prevInitKey, setPrevInitKey] = useState(initKey);
+
   // Sync state if initialValues change via route query updates (e.g. on /search)
-  useEffect(() => {
+  if (initKey !== prevInitKey) {
+    setPrevInitKey(initKey);
     const hasAnyInit =
       initLocation !== undefined ||
       initBookingType !== undefined ||
@@ -94,41 +106,33 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
       initCheckInTime !== undefined ||
       initAdults !== undefined ||
       initChildren !== undefined;
-    if (!hasAnyInit) return;
-
-    const currentToday = getVietnamTodayStr();
-    const nextCheckIn = resolveInitialCheckIn(initCheckIn, currentToday);
-    const nextCheckOut = resolveInitialCheckOut(initCheckOut, nextCheckIn);
-    if (initLocation !== undefined) {
-      setLocation(initLocation || 'all');
+    if (hasAnyInit) {
+      const currentToday = getVietnamTodayStr();
+      const nextCheckIn = resolveInitialCheckIn(initCheckIn, currentToday);
+      const nextCheckOut = resolveInitialCheckOut(initCheckOut, nextCheckIn);
+      if (initLocation !== undefined) {
+        setLocation(initLocation || 'all');
+      }
+      if (initBookingType !== undefined) {
+        setBookingType(initBookingType || 'DAILY');
+      }
+      if (initCheckIn !== undefined) {
+        setCheckIn(nextCheckIn);
+      }
+      if (initCheckOut !== undefined || initCheckIn !== undefined) {
+        setCheckOut(nextCheckOut);
+      }
+      if (initCheckInTime && ALL_TIME_OPTIONS.includes(initCheckInTime)) {
+        setCheckInTime(initCheckInTime);
+      }
+      if (initAdults !== undefined) {
+        setAdults(initAdults || '2');
+      }
+      if (initChildren !== undefined) {
+        setChildren(initChildren || '0');
+      }
     }
-    if (initBookingType !== undefined) {
-      setBookingType(initBookingType || 'DAILY');
-    }
-    if (initCheckIn !== undefined) {
-      setCheckIn(nextCheckIn);
-    }
-    if (initCheckOut !== undefined || initCheckIn !== undefined) {
-      setCheckOut(nextCheckOut);
-    }
-    if (initCheckInTime && ALL_TIME_OPTIONS.includes(initCheckInTime)) {
-      setCheckInTime(initCheckInTime);
-    }
-    if (initAdults !== undefined) {
-      setAdults(initAdults || '2');
-    }
-    if (initChildren !== undefined) {
-      setChildren(initChildren || '0');
-    }
-  }, [
-    initLocation,
-    initBookingType,
-    initCheckIn,
-    initCheckOut,
-    initCheckInTime,
-    initAdults,
-    initChildren,
-  ]);
+  }
 
   const router = useRouter();
   const locale = useLocale();
@@ -162,16 +166,6 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
     if (availableTimeOptions.length === 0) return '';
     if (availableTimeOptions.includes(checkInTime)) return checkInTime;
     return availableTimeOptions[0];
-  }, [isHourly, availableTimeOptions, checkInTime]);
-
-  useEffect(() => {
-    if (
-      isHourly &&
-      availableTimeOptions.length > 0 &&
-      !availableTimeOptions.includes(checkInTime)
-    ) {
-      setCheckInTime(availableTimeOptions[0]);
-    }
   }, [isHourly, availableTimeOptions, checkInTime]);
 
   const handleCheckInChange = (newCheckIn: string) => {

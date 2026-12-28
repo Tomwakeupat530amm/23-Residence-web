@@ -122,7 +122,10 @@ function revalidateBookingRelatedPaths() {
   revalidatePath('/');
 }
 
-export async function login(prevState: any, formData: FormData) {
+export async function login(
+  prevState: { error?: string } | null,
+  formData: FormData
+) {
   const email = formData.get('email') as string;
   const password = formData.get('password') as string;
 
@@ -729,8 +732,8 @@ export async function createManualBooking(formData: FormData) {
       },
       { isolationLevel: 'Serializable' }
     );
-  } catch (err: any) {
-    if (err?.code === 'P2034') {
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code === 'P2034') {
       throw new Error(
         'Phòng vừa có giao dịch đặt khác cùng lúc, vui lòng thử lại!'
       );

@@ -73,11 +73,6 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
 
-  // Reset slide index when changing branch
-  useEffect(() => {
-    setCurrentImageIndex(0);
-  }, [selectedBranch]);
-
   // Lock body scroll when drawer is open
   useEffect(() => {
     if (selectedBranch) {
@@ -154,7 +149,10 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
             >
               {/* Image Container with Center Action on Hover */}
               <div 
-                onClick={() => setSelectedBranch(branch)}
+                onClick={() => {
+                  setCurrentImageIndex(0);
+                  setSelectedBranch(branch);
+                }}
                 className="relative h-64 sm:h-72 overflow-hidden bg-black/10 cursor-pointer"
               >
                 <Image 
@@ -180,6 +178,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
+                      setCurrentImageIndex(0);
                       setSelectedBranch(branch);
                     }}
                     className="pointer-events-auto opacity-0 translate-y-2 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-300 ease-out px-5 py-2 md:px-6 md:py-2.5 bg-[#cba858] hover:bg-[#b5923b] text-[#1c1813] font-semibold text-[11px] md:text-xs tracking-[0.2em] uppercase rounded-none shadow-lg hover:shadow-xl cursor-pointer border border-[#f3de9e]/50"
