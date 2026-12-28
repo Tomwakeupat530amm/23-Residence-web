@@ -1,6 +1,7 @@
 "use server"
 
 import { prisma } from "@/lib/prisma"
+import { escapeTelegramHtml, sendTelegramMessage } from "@/lib/notify"
 
 export async function submitContactForm(formData: FormData) {
   try {
@@ -23,27 +24,19 @@ export async function submitContactForm(formData: FormData) {
       },
     });
 
-    // Send Telegram Notification asynchronously
-    const botToken = process.env.TELEGRAM_BOT_TOKEN;
-    const chatId = process.env.TELEGRAM_CHAT_ID;
+    // Send Telegram Notification safely with HTML escaping
+    const htmlText = [
+      '🔔 <b>LIÊN HỆ MỚI</b> 🔔',
+      '',
+      `👤 <b>Khách hàng:</b> ${escapeTelegramHtml(name)}`,
+      `📞 <b>SĐT:</b> ${escapeTelegramHtml(phone || 'Không có')}`,
+      `📧 <b>Email:</b> ${escapeTelegramHtml(email)}`,
+      '',
+      '📝 <b>Lời nhắn:</b>',
+      escapeTelegramHtml(message),
+    ].join('\n');
 
-    if (botToken && chatId) {
-      const text = `🔔 *LIÊN HỆ MỚI* 🔔\n\n👤 *Khách hàng:* ${name}\n📞 *SĐT:* ${phone || "Không có"}\n📧 *Email:* ${email}\n\n📝 *Lời nhắn:*\n${message}`;
-      const url = `https://api.telegram.org/bot${botToken}/sendMessage`;
-      
-      // Fire and forget, no await
-      fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          chat_id: chatId,
-          text: text,
-          parse_mode: "Markdown",
-        }),
-      }).catch((err) => {
-        console.error("Failed to send telegram message", err);
-      });
-    }
+    await sendTelegramMessage(htmlText);
 
     return { success: true };
   } catch (error) {
