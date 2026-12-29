@@ -6,24 +6,76 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  FileText,
   MessageCircle,
   Phone,
+  Sparkles,
 } from 'lucide-react';
 import { BookingProgress } from '@/components/ui/BookingProgress';
 import { CopyButton } from '@/components/ui/CopyButton';
 import {
   buildVietQrUrl,
   buildZaloUrl,
-  DEFAULT_HOTLINE,
   formatVietnamDateTime,
   getPackageLabel,
+  getVietnamDateParts,
   isHoldExpired,
   maskPhone,
 } from '@/lib/booking';
+import { getSiteSettings } from '@/lib/settings';
+import type { ComboSegment } from '@/lib/combo-engine';
+
+export const dynamic = 'force-dynamic';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function formatVnHm(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return '--:--';
+  const p = getVietnamDateParts(d);
+  return `${pad2(p.hour)}:${pad2(p.minute)}`;
+}
+
+function parseComboBreakdown(raw: unknown): ComboSegment[] {
+  if (!Array.isArray(raw)) return [];
+  const result: ComboSegment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.label !== 'string' || typeof obj.price !== 'number') {
+      continue;
+    }
+    result.push({
+      type: obj.type === 'HOURLY' ? 'HOURLY' : 'COMBO',
+      comboId: typeof obj.comboId === 'string' ? obj.comboId : undefined,
+      comboCode: typeof obj.comboCode === 'string' ? obj.comboCode : undefined,
+      label: obj.label,
+      labelEn: typeof obj.labelEn === 'string' ? obj.labelEn : obj.label,
+      startAt: typeof obj.startAt === 'string' ? obj.startAt : '',
+      endAt: typeof obj.endAt === 'string' ? obj.endAt : '',
+      displayStart:
+        typeof obj.displayStart === 'string' ? obj.displayStart : '',
+      displayEnd: typeof obj.displayEnd === 'string' ? obj.displayEnd : '',
+      isWeekend: Boolean(obj.isWeekend),
+      basePrice:
+        typeof obj.basePrice === 'number' ? obj.basePrice : obj.price,
+      specialMultiplier:
+        typeof obj.specialMultiplier === 'number' ? obj.specialMultiplier : 1,
+      specialRuleName:
+        typeof obj.specialRuleName === 'string'
+          ? obj.specialRuleName
+          : undefined,
+      price: obj.price,
+    });
+  }
+  return result;
+}
 
 export default async function ThankYouPage({ searchParams }: Props) {
   const locale = await getLocale();
@@ -49,15 +101,18 @@ export default async function ThankYouPage({ searchParams }: Props) {
     );
   }
 
-  const booking = await prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: {
-      room: {
-        include: { property: true },
+  const [booking, settings] = await Promise.all([
+    prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        room: {
+          include: { property: true },
+        },
+        guest: true,
       },
-      guest: true,
-    },
-  });
+    }),
+    getSiteSettings(),
+  ]);
 
   if (!booking) {
     return (
@@ -78,15 +133,16 @@ export default async function ThankYouPage({ searchParams }: Props) {
   const isPaid = booking.paymentStatus === 'PAID';
   const holdExpired = !isPaid && isHoldExpired(booking);
 
-  const hotline = process.env.NEXT_PUBLIC_ZALO_PHONE || DEFAULT_HOTLINE;
+  const hotline = settings.hotline;
+  const zaloPhone = settings.zaloPhone || settings.hotline;
   const zaloPrefill = isEn
     ? `Hello 23 Residence, I would like to confirm booking #${booking.id}`
     : `Chào 23 Residence, mình muốn xác nhận đơn đặt phòng #${booking.id}`;
-  const zaloUrl = buildZaloUrl(hotline, zaloPrefill);
+  const zaloUrl = buildZaloUrl(zaloPhone, zaloPrefill);
 
-  const bankId = process.env.VIETQR_BANK_ID?.trim() || '';
-  const accountNo = process.env.VIETQR_ACCOUNT_NO?.trim() || '';
-  const accountName = process.env.VIETQR_ACCOUNT_NAME?.trim() || '';
+  const bankId = settings.vietqrBankId?.trim() || '';
+  const accountNo = settings.vietqrAccountNo?.trim() || '';
+  const accountName = settings.vietqrAccountName?.trim() || '';
 
   const vietQrUrl = buildVietQrUrl({
     bankId,
@@ -96,16 +152,36 @@ export default async function ThankYouPage({ searchParams }: Props) {
     addInfo: booking.id,
   });
 
+  const cancellationPolicy = isEn
+    ? settings.cancellationPolicyEn || settings.cancellationPolicy
+    : settings.cancellationPolicy || settings.cancellationPolicyEn;
+
+  const comboSegments = parseComboBreakdown(booking.comboBreakdown);
+
   const formattedCheckIn = formatVietnamDateTime(booking.checkIn, locale);
   const formattedCheckOut = formatVietnamDateTime(booking.checkOut, locale);
-  const packageLabel = getPackageLabel(booking.bookingType, locale);
+  const packageLabel =
+    comboSegments.length > 1
+      ? isEn
+        ? `Auto-Optimal Combo (${comboSegments.length} segments)`
+        : `Combo tối ưu (${comboSegments.length} chặng)`
+      : comboSegments.length === 1
+        ? isEn
+          ? comboSegments[0].labelEn
+          : comboSegments[0].label
+        : getPackageLabel(booking.bookingType, locale);
+
   const maskedPhone = maskPhone(booking.guest.phone);
   const formattedExpiresAt = booking.expiresAt
     ? formatVietnamDateTime(booking.expiresAt, locale)
     : null;
 
   const roundedAmount = Math.round(booking.totalPrice);
-  const formattedAmount = `${roundedAmount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} ${isEn ? 'VND' : '₫'}`;
+  const formatVnd = (amount: number) =>
+    isEn
+      ? `${Math.round(amount).toLocaleString('en-US')} VND`
+      : `${Math.round(amount).toLocaleString('vi-VN')}₫`;
+  const formattedAmount = formatVnd(roundedAmount);
   const rawAmount = String(roundedAmount);
   const cleanAccountNo = accountNo.replace(/\s+/g, '');
 
@@ -123,10 +199,10 @@ export default async function ThankYouPage({ searchParams }: Props) {
     <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">
       <BookingProgress currentStep={3} />
       <div className="container mx-auto px-4 max-w-2xl text-center">
-        <div className="bg-white p-8 md:p-12 shadow-lg border-t-4 border-primary-gold relative overflow-hidden">
+        <div className="bg-white p-8 md:p-12 shadow-lg border-t-4 border-[#cba858] relative overflow-hidden">
           {/* Decorative Elements */}
-          <div className="absolute top-0 left-0 w-16 h-16 border-t border-l border-primary-gold opacity-20 m-2" />
-          <div className="absolute top-0 right-0 w-16 h-16 border-t border-r border-primary-gold opacity-20 m-2" />
+          <div className="absolute top-0 left-0 w-16 h-16 border-t border-l border-[#cba858] opacity-25 m-2" />
+          <div className="absolute top-0 right-0 w-16 h-16 border-t border-r border-[#cba858] opacity-25 m-2" />
 
           <div
             className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${
@@ -145,12 +221,12 @@ export default async function ThankYouPage({ searchParams }: Props) {
           </div>
 
           <div className="flex flex-col md:flex-row justify-between items-center mb-2 gap-4">
-            <h1 className="text-2xl md:text-3xl font-heading text-text-dark uppercase tracking-widest text-center md:text-left">
+            <h1 className="text-2xl md:text-3xl font-heading text-[#171310] uppercase tracking-widest text-center md:text-left">
               {holdExpired ? t('expiredTitle') : t('successTitle')}
             </h1>
             <Link
               href="/"
-              className="px-6 py-2 border border-primary-gold text-primary-gold hover:bg-primary-gold hover:text-white transition-colors duration-300 text-sm uppercase tracking-widest font-semibold rounded shrink-0"
+              className="px-6 py-2 border border-[#cba858] text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-300 text-xs uppercase tracking-widest font-semibold rounded-sm shrink-0"
             >
               {t('backToHome')}
             </Link>
@@ -188,13 +264,13 @@ export default async function ThankYouPage({ searchParams }: Props) {
           </div>
 
           {/* Booking Summary */}
-          <div className="bg-gray-50 p-6 rounded text-left mb-8 space-y-4">
+          <div className="bg-[#FDFBF7] border border-[#cba858]/25 p-6 rounded-sm text-left mb-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">
                   {t('bookingId')}
                 </p>
-                <p className="text-lg font-mono text-primary-gold break-all">
+                <p className="text-lg font-mono text-[#8a6d29] break-all">
                   {booking.id}
                 </p>
               </div>
@@ -210,7 +286,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">
                   {t('guest')}
                 </p>
-                <p className="font-semibold text-text-dark">
+                <p className="font-semibold text-[#171310]">
                   {booking.guest.lastName} {booking.guest.firstName}
                 </p>
                 <p className="text-sm text-gray-600 font-mono">{maskedPhone}</p>
@@ -219,7 +295,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">
                   {t('totalPrice')}
                 </p>
-                <p className="font-bold text-primary-gold text-lg">
+                <p className="font-bold text-[#8a6d29] text-lg">
                   {formattedAmount}
                 </p>
                 <p
@@ -240,30 +316,100 @@ export default async function ThankYouPage({ searchParams }: Props) {
               </div>
             </div>
 
-            <div className="border-t border-gray-200 pt-4 mt-2 space-y-1.5">
+            <div className="border-t border-[#cba858]/20 pt-4 mt-2 space-y-1.5">
               <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">
                 {t('roomDetails')}
               </p>
-              <p className="font-semibold text-text-dark">
-                {roomName} - {propertyName}
+              <p className="font-heading text-base font-semibold text-[#171310]">
+                {roomName} — {propertyName}
               </p>
               <p className="text-xs text-gray-500">
                 <span className="font-semibold uppercase tracking-wider">
                   {t('package')}:
                 </span>{' '}
-                <span className="text-text-dark font-medium">
+                <span className="text-[#171310] font-medium">
                   {packageLabel}
                 </span>
               </p>
-              <p className="text-sm text-gray-600 font-medium">
+              <p className="text-sm text-gray-700 font-medium">
                 {formattedCheckIn} ➔ {formattedCheckOut}
               </p>
             </div>
+
+            {/* Combo Breakdown (Dark-Gold Boutique Card when comboBreakdown exists) */}
+            {comboSegments.length > 0 && (
+              <div className="mt-4 bg-[#171310] text-[#FDFBF7] border border-[#cba858]/40 rounded-sm p-4 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-[#cba858]/25 pb-2">
+                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#e6c88a] font-semibold inline-flex items-center gap-1.5">
+                    <Sparkles size={12} className="text-[#cba858]" />
+                    {isEn ? 'Combo Price Breakdown' : 'Chi tiết gói Combo áp dụng'}
+                  </span>
+                  <span className="text-[10px] text-[#FDFBF7]/60">
+                    {comboSegments.length}{' '}
+                    {isEn
+                      ? comboSegments.length > 1
+                        ? 'segments'
+                        : 'segment'
+                      : 'chặng'}
+                  </span>
+                </div>
+
+                <div className="divide-y divide-[#cba858]/15">
+                  {comboSegments.map((seg, idx) => {
+                    const timeRange =
+                      seg.startAt && seg.endAt
+                        ? `${formatVnHm(seg.startAt)}–${formatVnHm(seg.endAt)}`
+                        : seg.displayStart && seg.displayEnd
+                          ? `${seg.displayStart} → ${seg.displayEnd}`
+                          : '';
+                    return (
+                      <div
+                        key={`${seg.label}-${idx}`}
+                        className="py-2 flex items-center justify-between gap-3 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-[#FDFBF7]">
+                              {isEn ? seg.labelEn : seg.label}
+                            </span>
+                            {seg.specialRuleName && (
+                              <span className="px-1.5 py-0.5 text-[10px] rounded-[2px] bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold">
+                                {seg.specialRuleName} ×{seg.specialMultiplier}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#FDFBF7]/60 mt-0.5">
+                            {timeRange ? `${timeRange} • ` : ''}
+                            {seg.isWeekend
+                              ? isEn
+                                ? 'Fri–Sun'
+                                : 'Thứ 6–CN'
+                              : isEn
+                                ? 'Mon–Thu'
+                                : 'Thứ 2–T5'}
+                          </p>
+                        </div>
+                        <span className="font-semibold text-[#e6c88a] whitespace-nowrap">
+                          {formatVnd(seg.price)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {booking.discountAmount > 0 && (
+                  <div className="pt-2 border-t border-[#cba858]/25 flex justify-between text-xs text-emerald-300">
+                    <span>{isEn ? 'Discount' : 'Giảm giá'}</span>
+                    <span>-{formatVnd(booking.discountAmount)}</span>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Payment / Status Action Block */}
           {isPaid ? (
-            <div className="bg-green-50 p-6 rounded text-left mb-8 border border-green-200">
+            <div className="bg-green-50 p-6 rounded-sm text-left mb-8 border border-green-200">
               <div className="flex items-start gap-3">
                 <CheckCircle2
                   className="text-green-600 shrink-0 mt-0.5"
@@ -280,7 +426,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
               </div>
             </div>
           ) : holdExpired ? (
-            <div className="bg-red-50 p-6 rounded text-left mb-8 border border-red-200 space-y-4">
+            <div className="bg-red-50 p-6 rounded-sm text-left mb-8 border border-red-200 space-y-4">
               <div className="flex items-start gap-3">
                 <AlertTriangle
                   className="text-red-600 shrink-0 mt-0.5"
@@ -295,22 +441,22 @@ export default async function ThankYouPage({ searchParams }: Props) {
               </div>
               <div className="flex flex-wrap gap-3 pt-1">
                 <Link
-                  href="/#rooms"
-                  className="inline-flex items-center justify-center px-5 py-2.5 bg-text-dark text-white text-xs uppercase tracking-widest font-semibold rounded hover:bg-primary-gold transition-colors"
+                  href="/search"
+                  className="inline-flex items-center justify-center px-5 py-2.5 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors"
                 >
                   {t('rebookNow')}
                 </Link>
               </div>
             </div>
           ) : vietQrUrl ? (
-            <div className="bg-[#fcf8ec] p-6 rounded text-left mb-8 border border-[#e6d093]">
-              <h3 className="font-heading text-lg text-primary-gold mb-2 uppercase tracking-wider">
+            <div className="bg-[#fcf8ec] p-6 rounded-sm text-left mb-8 border border-[#e6d093]">
+              <h3 className="font-heading text-lg text-[#8a6d29] mb-2 uppercase tracking-wider">
                 {t('paymentInstructions')}
               </h3>
               <p className="text-sm text-gray-700 mb-4">{t('paymentDesc')}</p>
 
               {formattedExpiresAt && (
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-100/70 border border-amber-300/80 rounded px-3 py-2 mb-5">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-100/70 border border-amber-300/80 rounded-sm px-3 py-2 mb-5">
                   <Clock size={14} className="shrink-0" />
                   <span>{t('holdUntil', { time: formattedExpiresAt })}</span>
                 </div>
@@ -364,7 +510,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     {t('accountNo')}:
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-primary-gold tracking-wider font-mono">
+                    <span className="font-bold text-[#8a6d29] tracking-wider font-mono">
                       {accountNo}
                     </span>
                     <CopyButton
@@ -409,8 +555,8 @@ export default async function ThankYouPage({ searchParams }: Props) {
               </div>
             </div>
           ) : (
-            <div className="bg-[#fcf8ec] p-6 rounded text-left mb-8 border border-[#e6d093] space-y-4">
-              <h3 className="font-heading text-lg text-primary-gold uppercase tracking-wider">
+            <div className="bg-[#fcf8ec] p-6 rounded-sm text-left mb-8 border border-[#e6d093] space-y-4">
+              <h3 className="font-heading text-lg text-[#8a6d29] uppercase tracking-wider">
                 {t('contactToConfirmTitle')}
               </h3>
               <p className="text-sm text-gray-700">
@@ -418,7 +564,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
               </p>
 
               {formattedExpiresAt && (
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-100/70 border border-amber-300/80 rounded px-3 py-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-100/70 border border-amber-300/80 rounded-sm px-3 py-2">
                   <Clock size={14} className="shrink-0" />
                   <span>{t('holdUntil', { time: formattedExpiresAt })}</span>
                 </div>
@@ -459,6 +605,19 @@ export default async function ThankYouPage({ searchParams }: Props) {
             </div>
           )}
 
+          {/* Cancellation Policy (from SiteSetting if configured) */}
+          {cancellationPolicy && (
+            <div className="bg-[#FDFBF7] border border-[#cba858]/30 rounded-sm p-4 text-left mb-8">
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8a6d29] mb-1.5 inline-flex items-center gap-1.5">
+                <FileText size={13} />
+                {isEn ? 'Cancellation Policy' : 'Chính sách hủy & đổi lịch'}
+              </h3>
+              <p className="text-xs text-gray-600 whitespace-pre-line leading-relaxed">
+                {cancellationPolicy}
+              </p>
+            </div>
+          )}
+
           {/* Hotline & Zalo CTA */}
           <div className="border-t border-gray-200 pt-6 mb-6">
             <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-3">
@@ -469,14 +628,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 href={zaloUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0068FF] text-white text-xs uppercase tracking-widest font-semibold rounded hover:opacity-90 transition-opacity"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0068FF] text-white text-xs uppercase tracking-widest font-semibold rounded-sm hover:opacity-90 transition-opacity"
               >
                 <MessageCircle size={16} />
                 <span>{t('chatZalo')}</span>
               </a>
               <a
                 href={`tel:${hotline}`}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-primary-gold text-white text-xs uppercase tracking-widest font-semibold rounded hover:opacity-90 transition-opacity"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#cba858] text-[#171310] text-xs uppercase tracking-widest font-bold rounded-sm hover:bg-[#d8b76a] transition-colors"
               >
                 <Phone size={16} />
                 <span>
@@ -488,7 +647,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
           <Link
             href="/"
-            className="inline-block px-8 py-4 bg-text-dark text-white uppercase text-xs tracking-widest font-semibold hover:bg-primary-gold transition-colors duration-300"
+            className="inline-block px-8 py-4 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
           >
             {t('backToHome')}
           </Link>

@@ -7,17 +7,107 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
   buildZaloUrl,
-  calculateBookingPrice,
+  formatVietnamDateTime,
   getPackageLabel,
+  getVietnamDateParts,
   normalizeBookingType,
   resolveBookingWindow,
-  type BookingWindow,
+  type BookingType,
 } from '@/lib/booking';
-import { MessageCircle } from 'lucide-react';
+import {
+  calculateOptimalComboQuote,
+  DEFAULT_WEEKEND_DAYS,
+  type ComboDefinition,
+  type RoomComboOverride,
+  type SpecialDateRuleInput,
+} from '@/lib/combo-engine';
+import { getSiteSettings } from '@/lib/settings';
+import { Clock, MessageCircle, Sparkles } from 'lucide-react';
+
+export const dynamic = 'force-dynamic';
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
+
+const DEFAULT_FALLBACK_COMBOS: ComboDefinition[] = [
+  {
+    id: 'default-2h',
+    code: '2_HOURS',
+    name: '2 giờ tặng 1 giờ',
+    nameEn: '2 Hours (+1 Free)',
+    kind: 'FIXED_DURATION',
+    durationMinutes: 180,
+    crossDay: false,
+    weekdayMultiplier: 0.44,
+    weekendMultiplier: 0.5,
+    isActive: true,
+    sortOrder: 1,
+  },
+  {
+    id: 'default-4h',
+    code: '4_HOURS',
+    name: 'Combo 4 giờ',
+    nameEn: '4 Hours Combo',
+    kind: 'FIXED_DURATION',
+    durationMinutes: 240,
+    crossDay: false,
+    weekdayMultiplier: 0.52,
+    weekendMultiplier: 0.58,
+    isActive: true,
+    sortOrder: 2,
+  },
+  {
+    id: 'default-daytime',
+    code: 'DAYTIME',
+    name: 'Trong ngày (11h-20h)',
+    nameEn: 'Daytime (11:00-20:00)',
+    kind: 'FIXED_WINDOW',
+    startTime: '11:00',
+    endTime: '20:00',
+    crossDay: false,
+    weekdayMultiplier: 0.78,
+    weekendMultiplier: 0.9,
+    isActive: true,
+    sortOrder: 3,
+  },
+  {
+    id: 'default-overnight',
+    code: 'OVERNIGHT',
+    name: 'Qua đêm (22h-10h)',
+    nameEn: 'Overnight (22:00-10:00)',
+    kind: 'FIXED_WINDOW',
+    startTime: '22:00',
+    endTime: '10:00',
+    crossDay: true,
+    weekdayMultiplier: 0.75,
+    weekendMultiplier: 0.88,
+    isActive: true,
+    sortOrder: 4,
+  },
+  {
+    id: 'default-daily',
+    code: 'DAILY',
+    name: 'Ngày đêm (14h-11h)',
+    nameEn: 'Daily (14:00-11:00)',
+    kind: 'FIXED_WINDOW',
+    startTime: '14:00',
+    endTime: '11:00',
+    crossDay: true,
+    weekdayMultiplier: 1.0,
+    weekendMultiplier: 1.1,
+    isActive: true,
+    sortOrder: 5,
+  },
+];
+
+const LEGACY_BOOKING_TYPES: BookingType[] = [
+  'DAILY',
+  '2_HOURS',
+  '4_HOURS',
+  'DAYTIME',
+  'OVERNIGHT',
+];
 
 function getSingleParam(
   value: string | string[] | undefined
@@ -25,6 +115,36 @@ function getSingleParam(
   const raw = Array.isArray(value) ? value[0] : value;
   if (!raw || raw === 'undefined' || raw === 'null') return undefined;
   return raw;
+}
+
+function pad2(n: number): string {
+  return String(n).padStart(2, '0');
+}
+
+function formatVnHm(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return '--:--';
+  const p = getVietnamDateParts(d);
+  return `${pad2(p.hour)}:${pad2(p.minute)}`;
+}
+
+function formatDurationHuman(minutes: number, isEn: boolean): string {
+  if (minutes <= 0) return isEn ? '0h' : '0 giờ';
+  const totalHours = minutes / 60;
+  if (totalHours >= 24) {
+    const days = Math.floor(totalHours / 24);
+    const remHours = Math.round((totalHours - days * 24) * 10) / 10;
+    if (remHours <= 0) {
+      return isEn
+        ? `${days} ${days > 1 ? 'days' : 'day'}`
+        : `${days} ngày`;
+    }
+    return isEn ? `${days}d ${remHours}h` : `${days} ngày ${remHours} giờ`;
+  }
+  const rounded = Number.isInteger(totalHours)
+    ? String(totalHours)
+    : totalHours.toFixed(1);
+  return isEn ? `${rounded}h` : `${rounded} giờ`;
 }
 
 export default async function CheckoutPage({ searchParams }: Props) {
@@ -35,9 +155,12 @@ export default async function CheckoutPage({ searchParams }: Props) {
 
   const roomId = getSingleParam(params.roomId);
   const location = getSingleParam(params.location) || 'all';
+  const startAtParam = getSingleParam(params.startAt);
+  const endAtParam = getSingleParam(params.endAt);
   const checkInStr = getSingleParam(params.checkIn);
   const checkOutStr = getSingleParam(params.checkOut);
-  const bookingType = normalizeBookingType(getSingleParam(params.bookingType));
+  const bookingTypeRaw = getSingleParam(params.bookingType);
+  const bookingType = normalizeBookingType(bookingTypeRaw);
   const checkInTime = getSingleParam(params.checkInTime) || '';
   const adultsRaw = getSingleParam(params.adults) || '2';
   const childrenRaw = getSingleParam(params.children) || '0';
@@ -47,32 +170,101 @@ export default async function CheckoutPage({ searchParams }: Props) {
   const childrenNum = Math.max(0, parseInt(childrenRaw, 10) || 0);
   const totalGuests = adultsNum + childrenNum;
 
+  const now = new Date();
+  let startDate: Date | null = null;
+  let endDate: Date | null = null;
+  let detectedDateError: string | undefined;
+  let isCustomIsoRange = false;
+
+  if (startAtParam && endAtParam) {
+    isCustomIsoRange = true;
+    const s = new Date(startAtParam);
+    const e = new Date(endAtParam);
+    if (
+      Number.isNaN(s.getTime()) ||
+      Number.isNaN(e.getTime()) ||
+      e.getTime() <= s.getTime()
+    ) {
+      detectedDateError = 'invalid_date';
+    } else {
+      startDate = s;
+      endDate = e;
+      if (s.getTime() < now.getTime() - 5 * 60_000) {
+        detectedDateError = 'past_time';
+      }
+    }
+  } else if (checkInStr) {
+    try {
+      const win = resolveBookingWindow({
+        checkIn: checkInStr,
+        checkOut: checkOutStr || undefined,
+        bookingType,
+        checkInTime: checkInTime || undefined,
+        now,
+        allowPast: false,
+      });
+      startDate = win.checkIn;
+      endDate = win.checkOut;
+    } catch (err) {
+      const code = err instanceof Error ? err.message : 'INVALID_DATE';
+      if (code === 'PAST_DATE' || code === 'PAST_TIME') {
+        detectedDateError = code === 'PAST_DATE' ? 'past_date' : 'past_time';
+        try {
+          const fallbackWin = resolveBookingWindow({
+            checkIn: checkInStr,
+            checkOut: checkOutStr || undefined,
+            bookingType,
+            checkInTime: checkInTime || undefined,
+            now,
+            allowPast: true,
+          });
+          startDate = fallbackWin.checkIn;
+          endDate = fallbackWin.checkOut;
+        } catch {
+          startDate = null;
+          endDate = null;
+        }
+      } else {
+        detectedDateError = 'invalid_date';
+      }
+    }
+  }
+
+  // Build "Quay lại" URL preserving all relevant params
   const searchBackParams = new URLSearchParams({
     location,
-    bookingType,
-    checkInTime,
-    checkIn: checkInStr || '',
-    checkOut: checkOutStr || '',
     adults: String(adultsNum),
     children: String(childrenNum),
   });
+  if (roomId) searchBackParams.set('roomId', roomId);
+  if (startDate && endDate) {
+    searchBackParams.set('startAt', startDate.toISOString());
+    searchBackParams.set('endAt', endDate.toISOString());
+    searchBackParams.set('date', getVietnamDateParts(startDate).dateStr);
+  } else if (checkInStr) {
+    searchBackParams.set('date', checkInStr);
+    searchBackParams.set('checkIn', checkInStr);
+    if (checkOutStr) searchBackParams.set('checkOut', checkOutStr);
+    if (bookingTypeRaw) searchBackParams.set('bookingType', bookingType);
+    if (checkInTime) searchBackParams.set('checkInTime', checkInTime);
+  }
   const searchBackUrl = `/search?${searchBackParams.toString()}`;
 
-  if (!roomId || !checkInStr) {
+  if (!roomId || (!startAtParam && !checkInStr)) {
     return (
       <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-gray-100 rounded">
+        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
           <h1 className="text-2xl font-heading text-text-dark mb-3">
             {isEn ? 'Missing booking information' : 'Thiếu thông tin đặt phòng'}
           </h1>
           <p className="text-sm text-gray-600 mb-6">
             {isEn
-              ? 'Please select a room and valid dates from the search page.'
-              : 'Vui lòng chọn phòng và ngày lưu trú hợp lệ từ trang tìm kiếm.'}
+              ? 'Please select a room and valid time slot from the search page.'
+              : 'Vui lòng chọn phòng và khung giờ lưu trú hợp lệ từ trang tìm kiếm.'}
           </p>
           <Link
             href={searchBackUrl}
-            className="inline-block px-6 py-3 bg-primary-gold text-white uppercase text-xs tracking-widest font-semibold hover:bg-[#b09349] transition-colors"
+            className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors"
           >
             {isEn ? 'Back to Search' : 'Quay lại chọn phòng'}
           </Link>
@@ -81,41 +273,10 @@ export default async function CheckoutPage({ searchParams }: Props) {
     );
   }
 
-  let bookingWindow: BookingWindow | null = null;
-  let detectedDateError: string | undefined;
-
-  try {
-    bookingWindow = resolveBookingWindow({
-      checkIn: checkInStr,
-      checkOut: checkOutStr || undefined,
-      bookingType,
-      checkInTime: checkInTime || undefined,
-      allowPast: false,
-    });
-  } catch (err) {
-    const code = err instanceof Error ? err.message : 'INVALID_DATE';
-    if (code === 'PAST_DATE' || code === 'PAST_TIME') {
-      detectedDateError = code === 'PAST_DATE' ? 'past_date' : 'past_time';
-      try {
-        bookingWindow = resolveBookingWindow({
-          checkIn: checkInStr,
-          checkOut: checkOutStr || undefined,
-          bookingType,
-          checkInTime: checkInTime || undefined,
-          allowPast: true,
-        });
-      } catch {
-        bookingWindow = null;
-      }
-    } else {
-      detectedDateError = 'invalid_date';
-    }
-  }
-
-  if (!bookingWindow) {
+  if (!startDate || !endDate) {
     return (
       <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-gray-100 rounded">
+        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
           <h1 className="text-2xl font-heading text-text-dark mb-3">
             {isEn
               ? 'Invalid booking dates or time'
@@ -128,7 +289,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </p>
           <Link
             href={searchBackUrl}
-            className="inline-block px-6 py-3 bg-primary-gold text-white uppercase text-xs tracking-widest font-semibold hover:bg-[#b09349] transition-colors"
+            className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors"
           >
             {isEn ? 'Back to Search' : 'Quay lại tìm phòng'}
           </Link>
@@ -137,15 +298,30 @@ export default async function CheckoutPage({ searchParams }: Props) {
     );
   }
 
-  const room = await prisma.room.findUnique({
-    where: { id: roomId },
-    include: { property: true },
-  });
+  const [room, settings, dbCombos, dbOverrides, dbSpecialRules] =
+    await Promise.all([
+      prisma.room.findUnique({
+        where: { id: roomId },
+        include: { property: true },
+      }),
+      getSiteSettings(),
+      prisma.pricingCombo.findMany({
+        where: { isActive: true },
+        orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
+      }),
+      prisma.roomPricingOverride.findMany({
+        where: { roomId },
+      }),
+      prisma.specialDateRule.findMany({
+        where: { isActive: true },
+        orderBy: { startDate: 'asc' },
+      }),
+    ]);
 
   if (!room) {
     return (
       <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-gray-100 rounded">
+        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
           <h1 className="text-2xl font-heading text-text-dark mb-3">
             {isEn ? 'Room not found' : 'Không tìm thấy phòng'}
           </h1>
@@ -156,7 +332,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </p>
           <Link
             href={searchBackUrl}
-            className="inline-block px-6 py-3 bg-primary-gold text-white uppercase text-xs tracking-widest font-semibold hover:bg-[#b09349] transition-colors"
+            className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors"
           >
             {isEn ? 'Back to Search' : 'Quay lại tìm phòng'}
           </Link>
@@ -171,17 +347,117 @@ export default async function CheckoutPage({ searchParams }: Props) {
     isMaintenance ||
     isCapacityExceeded ||
     detectedDateError === 'past_date' ||
-    detectedDateError === 'past_time';
+    detectedDateError === 'past_time' ||
+    detectedDateError === 'invalid_date';
 
-  const price = calculateBookingPrice(room, bookingWindow);
-  const packageTypeName = getPackageLabel(bookingWindow.bookingType, locale);
+  const combosForQuote: ComboDefinition[] =
+    dbCombos.length > 0
+      ? dbCombos.map((c) => ({
+          id: c.id,
+          code: c.code,
+          name: c.name,
+          nameEn: c.nameEn,
+          kind: c.kind,
+          durationMinutes: c.durationMinutes,
+          startTime: c.startTime,
+          endTime: c.endTime,
+          crossDay: c.crossDay,
+          weekdayMultiplier: c.weekdayMultiplier,
+          weekendMultiplier: c.weekendMultiplier,
+          defaultWeekdayPrice: c.defaultWeekdayPrice,
+          defaultWeekendPrice: c.defaultWeekendPrice,
+          propertyId: c.propertyId,
+          roomType: c.roomType,
+          roomId: c.roomId,
+          dayMask: c.dayMask,
+          allowCombine: c.allowCombine,
+          isActive: c.isActive,
+          sortOrder: c.sortOrder,
+        }))
+      : DEFAULT_FALLBACK_COMBOS;
+
+  const overridesForQuote: RoomComboOverride[] = dbOverrides.map((o) => ({
+    roomId: o.roomId,
+    comboId: o.comboId,
+    weekdayPrice: o.weekdayPrice,
+    weekendPrice: o.weekendPrice,
+  }));
+
+  const rulesForQuote: SpecialDateRuleInput[] = dbSpecialRules.map((r) => ({
+    id: r.id,
+    name: r.name,
+    startDate: r.startDate,
+    endDate: r.endDate,
+    multiplier: r.multiplier,
+    fixedOverridePrice: r.fixedOverridePrice,
+    propertyId: r.propertyId,
+    roomType: r.roomType,
+    roomId: r.roomId,
+    isActive: r.isActive,
+  }));
+
+  const quote = calculateOptimalComboQuote({
+    room,
+    startAt: startDate,
+    endAt: endDate,
+    combos: combosForQuote,
+    overrides: overridesForQuote,
+    specialDateRules: rulesForQuote,
+    settings: {
+      slotStepMinutes: settings.slotStepMinutes,
+      weekendDays:
+        settings.weekendDays && settings.weekendDays.length > 0
+          ? settings.weekendDays
+          : DEFAULT_WEEKEND_DAYS,
+      hourlyOvertimeRate: settings.hourlyOvertimeRate,
+    },
+  });
+
+  const startParts = getVietnamDateParts(startDate);
+  const endParts = getVietnamDateParts(endDate);
+  const startTimeHm = `${pad2(startParts.hour)}:${pad2(startParts.minute)}`;
+  const displayCheckIn = formatVietnamDateTime(startDate, locale);
+  const displayCheckOut = formatVietnamDateTime(endDate, locale);
+
+  // Derive legacy-compatible bookingType for hidden form fields
+  const mappedLegacyBookingType: BookingType = LEGACY_BOOKING_TYPES.includes(
+    quote.primaryComboCode as BookingType
+  )
+    ? (quote.primaryComboCode as BookingType)
+    : !isCustomIsoRange
+      ? bookingType
+      : endParts.dateStr > startParts.dateStr
+        ? 'DAILY'
+        : '2_HOURS';
+
+  const packageTypeName =
+    quote.segments.length === 1
+      ? isEn
+        ? quote.segments[0].labelEn
+        : quote.segments[0].label
+      : isCustomIsoRange
+        ? isEn
+          ? `Auto-Optimal Combo (${quote.segments.length} parts)`
+          : `Combo tối ưu (${quote.segments.length} chặng)`
+        : getPackageLabel(bookingType, locale);
+
   const roomName = isEn && room.nameEn ? room.nameEn : room.name;
   const propertyName =
     isEn && room.property.nameEn ? room.property.nameEn : room.property.name;
-  const currency = isEn ? 'VND' : '₫';
   const formatVnd = (amount: number) =>
-    `${amount.toLocaleString(isEn ? 'en-US' : 'vi-VN')} ${currency}`;
-  const weekendPct = Math.round((price.weekendMultiplier - 1) * 100);
+    isEn
+      ? `${Math.round(amount).toLocaleString('en-US')} VND`
+      : `${Math.round(amount).toLocaleString('vi-VN')}₫`;
+
+  const hasWeekdaySeg = quote.segments.some((s) => !s.isWeekend);
+  const hasWeekendSeg = quote.segments.some((s) => s.isWeekend);
+  const holidayNames = Array.from(
+    new Set(
+      quote.segments
+        .map((s) => s.specialRuleName)
+        .filter((n): n is string => Boolean(n))
+    )
+  );
 
   const activeError =
     errorParam ||
@@ -197,6 +473,15 @@ export default async function CheckoutPage({ searchParams }: Props) {
         return {
           title: t('bookingError'),
           desc: t('bookingErrorDesc'),
+        };
+      case 'blocked':
+        return {
+          title: isEn
+            ? 'Room blocked for this time slot'
+            : 'Phòng tạm khóa trong khung giờ này',
+          desc: isEn
+            ? 'This room is blocked for maintenance or cleaning in your selected time slot. Please choose another time or room.'
+            : 'Phòng đang bảo trì hoặc trong khung giờ dọn phòng. Vui lòng quay lại chọn khung giờ hoặc phòng khác.',
         };
       case 'past_date':
         return {
@@ -225,8 +510,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
         return {
           title: isEn ? 'Invalid booking schedule' : 'Lịch đặt phòng không hợp lệ',
           desc: isEn
-            ? 'Please check your check-in and check-out dates and try again.'
-            : 'Vui lòng kiểm tra lại ngày nhận phòng và ngày trả phòng rồi thử lại.',
+            ? 'Please check your check-in and check-out schedule and try again.'
+            : 'Vui lòng kiểm tra lại giờ nhận phòng và giờ trả phòng rồi thử lại.',
         };
       case 'maintenance':
         return {
@@ -249,11 +534,12 @@ export default async function CheckoutPage({ searchParams }: Props) {
 
   const errorBanner = getErrorContent(activeError);
 
+  const zaloPhone = settings.zaloPhone || settings.hotline;
   const zaloUrl = buildZaloUrl(
-    undefined,
+    zaloPhone,
     isEn
-      ? `Hi 23 Residence, I have a quick question about booking ${roomName} (${propertyName}) - ${packageTypeName} (${bookingWindow.displayCheckIn} to ${bookingWindow.displayCheckOut}).`
-      : `Xin chào 23 Residence, tôi muốn hỏi nhanh về đặt phòng ${roomName} (${propertyName}) - gói ${packageTypeName} (${bookingWindow.displayCheckIn} đến ${bookingWindow.displayCheckOut}).`
+      ? `Hi 23 Residence, I have a quick question about booking ${roomName} (${propertyName}) - ${packageTypeName} (${displayCheckIn} to ${displayCheckOut}).`
+      : `Xin chào 23 Residence, tôi muốn hỏi nhanh về đặt phòng ${roomName} (${propertyName}) - ${packageTypeName} (${displayCheckIn} đến ${displayCheckOut}).`
   );
 
   return (
@@ -261,20 +547,20 @@ export default async function CheckoutPage({ searchParams }: Props) {
       <BookingProgress currentStep={2} />
       <div className="container mx-auto px-4 md:px-8">
         <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
-          <h1 className="text-2xl md:text-3xl font-heading text-text-dark uppercase tracking-wider text-center lg:text-left">
+          <h1 className="text-2xl md:text-3xl font-heading text-[#171310] uppercase tracking-wider text-center lg:text-left">
             {t('title')}
           </h1>
           <Link
             href={searchBackUrl}
-            className="px-6 py-2 border border-primary-gold text-primary-gold hover:bg-primary-gold hover:text-white transition-colors duration-300 text-sm uppercase tracking-widest font-semibold rounded"
+            className="px-6 py-2 border border-[#cba858] text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-300 text-xs uppercase tracking-widest font-semibold rounded-sm"
           >
             {t('goBack')}
           </Link>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 items-start">
+        <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
           {/* Form Checkout */}
-          <div className="w-full lg:w-2/3">
+          <div className="w-full lg:w-7/12">
             {errorBanner && (
               <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r">
                 <p className="font-bold mb-1">{errorBanner.title}</p>
@@ -288,8 +574,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
               </div>
             )}
 
-            <div className="bg-white p-6 md:p-8 shadow-sm border border-gray-100">
-              <h2 className="text-lg font-heading text-text-dark mb-6 border-b border-gray-100 pb-4">
+            <div className="bg-white p-6 md:p-8 shadow-sm border border-[#cba858]/25 rounded-sm">
+              <h2 className="text-lg font-heading text-[#171310] mb-6 border-b border-[#cba858]/20 pb-4">
                 {t('guestInfo')}
               </h2>
 
@@ -298,30 +584,35 @@ export default async function CheckoutPage({ searchParams }: Props) {
                 <input type="hidden" name="location" value={location} />
                 <input
                   type="hidden"
+                  name="startAt"
+                  value={startDate.toISOString()}
+                />
+                <input
+                  type="hidden"
+                  name="endAt"
+                  value={endDate.toISOString()}
+                />
+                <input
+                  type="hidden"
                   name="bookingType"
-                  value={bookingWindow.bookingType}
+                  value={mappedLegacyBookingType}
                 />
                 <input
                   type="hidden"
                   name="checkInTime"
-                  value={
-                    bookingWindow.bookingType === '2_HOURS' ||
-                    bookingWindow.bookingType === '4_HOURS'
-                      ? bookingWindow.checkInTimeStr
-                      : ''
-                  }
+                  value={startTimeHm}
                 />
                 <input
                   type="hidden"
                   name="checkIn"
-                  value={bookingWindow.checkInDateStr}
+                  value={startParts.dateStr}
                 />
                 <input
                   type="hidden"
                   name="checkOut"
                   value={
-                    bookingWindow.bookingType === 'DAILY'
-                      ? bookingWindow.checkOutDateStr
+                    endParts.dateStr > startParts.dateStr
+                      ? endParts.dateStr
                       : ''
                   }
                 />
@@ -341,7 +632,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                       type="text"
                       name="customerFirstName"
                       required
-                      className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                      className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
                     />
                   </div>
                   <div>
@@ -352,7 +643,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                       type="text"
                       name="customerLastName"
                       required
-                      className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                      className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
                     />
                   </div>
                 </div>
@@ -365,7 +656,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     type="email"
                     name="customerEmail"
                     required
-                    className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
                   />
                 </div>
 
@@ -377,7 +668,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     type="tel"
                     name="customerPhone"
                     required
-                    className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
                   />
                 </div>
 
@@ -388,7 +679,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   <select
                     name="customerCountry"
                     required
-                    className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors bg-white"
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors bg-white"
                     defaultValue=""
                   >
                     <option value="" disabled>
@@ -410,7 +701,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   <textarea
                     name="specialReq"
                     rows={4}
-                    className="w-full border border-gray-300 rounded focus:border-primary-gold focus:outline-none p-3 text-sm transition-colors"
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
                     placeholder={t('specialReqPlaceholder')}
                   />
                 </div>
@@ -420,7 +711,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     type="checkbox"
                     id="marketingOptIn"
                     name="marketingOptIn"
-                    className="w-5 h-5 border-gray-300 rounded text-primary-gold focus:ring-primary-gold"
+                    className="w-5 h-5 border-gray-300 rounded text-[#cba858] focus:ring-[#cba858]"
                   />
                   <label
                     htmlFor="marketingOptIn"
@@ -430,11 +721,11 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   </label>
                 </div>
 
-                <div className="pt-6">
+                <div className="pt-4">
                   {isBlockedOnLoad ? (
                     <Link
                       href={searchBackUrl}
-                      className="block w-full text-center px-8 py-4 bg-primary-gold text-white uppercase text-sm tracking-widest font-semibold hover:bg-[#b09349] transition-colors duration-300"
+                      className="block w-full text-center px-8 py-4 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-sm tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
                     >
                       {isEn
                         ? 'Return to Search to Update'
@@ -451,129 +742,214 @@ export default async function CheckoutPage({ searchParams }: Props) {
             </div>
           </div>
 
-          {/* Booking Summary */}
-          <div className="w-full lg:w-1/3 bg-white p-6 shadow-sm border border-gray-100">
-            <h2 className="text-lg font-heading text-text-dark mb-6 border-b border-gray-100 pb-4">
-              {t('orderSummary')}
-            </h2>
+          {/* Dark-Gold Boutique Booking Summary (Phòng 501 Aesthetic) */}
+          <div className="w-full lg:w-5/12 bg-[#171310] text-[#FDFBF7] p-6 md:p-7 shadow-xl border border-[#cba858]/40 rounded-sm">
+            <div className="flex items-center justify-between border-b border-[#cba858]/30 pb-4 mb-5">
+              <div>
+                <p className="text-[10px] uppercase tracking-[0.2em] text-[#cba858] font-semibold">
+                  ◆ 23 RESIDENCE
+                </p>
+                <h2 className="text-xl font-heading text-[#e6c88a] mt-0.5">
+                  {t('orderSummary')}
+                </h2>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-[#241e19] border border-[#cba858]/35 text-[11px] font-semibold text-[#e6c88a]">
+                <Clock size={12} />
+                {formatDurationHuman(quote.durationMinutes, isEn)}
+              </span>
+            </div>
 
-            <div className="relative w-full h-40 mb-6">
+            <div className="relative w-full h-44 mb-5 rounded-sm overflow-hidden border border-[#cba858]/30">
               <Image
                 src={room.images[0] || '/images/hero-1.jpg'}
                 alt={roomName}
                 fill
-                sizes="(max-width: 768px) 100vw, 50vw"
+                sizes="(max-width: 768px) 100vw, 42vw"
                 className="object-cover"
               />
+              <div className="absolute bottom-2.5 left-2.5 bg-[#171310]/85 backdrop-blur-sm text-[#e6c88a] border border-[#cba858]/40 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider rounded-sm">
+                {propertyName}
+              </div>
             </div>
 
-            <div className="space-y-3.5 text-sm text-gray-600">
-              <div>
-                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">
-                  {t('property')}
-                </span>
-                <span className="font-semibold text-text-dark">
-                  {propertyName}
-                </span>
-              </div>
-
-              <div>
-                <span className="block text-xs uppercase tracking-wider font-semibold text-gray-400 mb-1">
-                  {t('room')}
-                </span>
-                <span className="font-semibold text-text-dark">{roomName}</span>
-              </div>
-
-              <div className="flex justify-between gap-2">
-                <span className="font-semibold">{t('package')}</span>
-                <span className="text-primary-gold font-medium text-right">
-                  {packageTypeName}
-                </span>
-              </div>
-
-              <div className="flex justify-between gap-2">
-                <span className="font-semibold">
-                  {isEn ? 'Guests:' : 'Số khách:'}
-                </span>
-                <span className="text-right">
-                  {adultsNum} {isEn ? 'Adults' : 'Người lớn'}
-                  {childrenNum > 0
-                    ? `, ${childrenNum} ${isEn ? 'Children' : 'Trẻ em'}`
-                    : ''}
-                </span>
-              </div>
-
-              <div className="flex justify-between border-t border-gray-100 pt-3.5">
-                <span className="font-semibold">{t('checkIn')}</span>
-                <span>{bookingWindow.displayCheckIn}</span>
-              </div>
-
-              <div className="flex justify-between">
-                <span className="font-semibold">{t('checkOut')}</span>
-                <span>{bookingWindow.displayCheckOut}</span>
-              </div>
-
-              {/* Price Breakdown */}
-              <div className="border-t border-gray-100 pt-3.5 space-y-2.5">
-                <div className="flex justify-between">
-                  <span className="font-semibold">
-                    {bookingWindow.isPackage
-                      ? t('packagePrice')
-                      : t('pricePerNight')}
+            <div className="space-y-4 text-sm">
+              {/* Room & Guests */}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="block text-[10px] uppercase tracking-wider font-semibold text-[#FDFBF7]/50">
+                    {t('room')}
                   </span>
-                  <span>{formatVnd(price.baseUnitPrice)}</span>
+                  <span className="font-heading text-lg font-semibold text-[#FDFBF7]">
+                    {roomName}
+                  </span>
+                </div>
+                <div className="text-right">
+                  <span className="block text-[10px] uppercase tracking-wider font-semibold text-[#FDFBF7]/50">
+                    {isEn ? 'Guests' : 'Số khách'}
+                  </span>
+                  <span className="text-xs font-medium text-[#FDFBF7]/90">
+                    {adultsNum} {isEn ? 'Adults' : 'Người lớn'}
+                    {childrenNum > 0
+                      ? `, ${childrenNum} ${isEn ? 'Children' : 'Trẻ em'}`
+                      : ''}
+                  </span>
+                </div>
+              </div>
+
+              {/* VN Schedule Box */}
+              <div className="bg-[#201a16] border border-[#cba858]/25 rounded-sm p-3.5 space-y-2 text-xs">
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#FDFBF7]/60 font-medium">
+                    {t('checkIn')}
+                  </span>
+                  <span className="font-semibold text-[#FDFBF7]">
+                    {displayCheckIn} (VN)
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-[#FDFBF7]/60 font-medium">
+                    {t('checkOut')}
+                  </span>
+                  <span className="font-semibold text-[#FDFBF7]">
+                    {displayCheckOut} (VN)
+                  </span>
                 </div>
 
-                {!bookingWindow.isPackage && (
-                  <div className="flex justify-between">
-                    <span className="font-semibold">{t('totalNights')}</span>
-                    <span>
-                      {bookingWindow.nights}{' '}
-                      {isEn
-                        ? bookingWindow.nights > 1
-                          ? 'nights'
-                          : 'night'
-                        : 'đêm'}
+                {/* Weekday / Weekend / Holiday Badges */}
+                <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-[#cba858]/15">
+                  {hasWeekdaySeg && (
+                    <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold uppercase tracking-wider bg-[#2b241e] text-[#e6c88a] border border-[#cba858]/30">
+                      {isEn ? 'Mon–Thu' : 'Thứ 2–Thứ 5'}
                     </span>
-                  </div>
-                )}
+                  )}
+                  {hasWeekendSeg && (
+                    <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold uppercase tracking-wider bg-[#cba858]/20 text-[#f3d89b] border border-[#cba858]/50">
+                      {isEn ? 'Fri–Sun (Weekend)' : 'Thứ 6–Chủ Nhật'}
+                    </span>
+                  )}
+                  {holidayNames.map((name) => (
+                    <span
+                      key={name}
+                      className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/50"
+                    >
+                      {name}
+                    </span>
+                  ))}
+                </div>
+              </div>
 
-                <div className="flex justify-between">
-                  <span className="font-semibold">
-                    {isEn ? 'Subtotal:' : 'Tạm tính:'}
+              {/* DP Combo Breakdown Segments */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] uppercase tracking-wider font-semibold text-[#e6c88a]/85">
+                    {isEn ? 'Auto-Combo Breakdown' : 'Chi tiết gói áp dụng'}
                   </span>
-                  <span>{formatVnd(price.subtotal)}</span>
+                  <span className="text-[11px] text-[#FDFBF7]/60">
+                    {packageTypeName}
+                  </span>
                 </div>
 
-                {price.weekendSurcharge > 0 && (
-                  <div className="flex justify-between text-amber-700">
-                    <span className="font-semibold">
-                      {isEn
-                        ? `Weekend surcharge (+${weekendPct}%):`
-                        : `Phụ thu cuối tuần (+${weekendPct}%):`}
+                <div className="divide-y divide-[#cba858]/15 border border-[#cba858]/25 rounded-sm bg-[#1f1915]">
+                  {quote.segments.map((seg, idx) => (
+                    <div
+                      key={`${seg.startAt}-${idx}`}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-semibold text-[#FDFBF7]">
+                            {isEn ? seg.labelEn : seg.label}
+                          </span>
+                          {seg.specialRuleName && (
+                            <span className="px-1.5 py-0.5 text-[10px] rounded-[2px] bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold">
+                              {seg.specialRuleName} ×{seg.specialMultiplier}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#FDFBF7]/60 mt-0.5">
+                          {formatVnHm(seg.startAt)}–{formatVnHm(seg.endAt)} •{' '}
+                          {seg.isWeekend
+                            ? isEn
+                              ? 'Fri–Sun'
+                              : 'Thứ 6–CN'
+                            : isEn
+                              ? 'Mon–Thu'
+                              : 'Thứ 2–T5'}
+                        </p>
+                      </div>
+                      <span className="font-semibold text-[#e6c88a] whitespace-nowrap">
+                        {formatVnd(seg.price)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Subtotal, Surcharge, Savings */}
+              <div className="space-y-2 text-xs border-t border-[#cba858]/25 pt-3.5">
+                <div className="flex justify-between text-[#FDFBF7]/75">
+                  <span>{isEn ? 'Subtotal:' : 'Tạm tính:'}</span>
+                  <span>{formatVnd(quote.subtotal)}</span>
+                </div>
+
+                {quote.specialSurcharge > 0 && (
+                  <div className="flex justify-between text-amber-300">
+                    <span>
+                      {isEn ? 'Holiday / Special Surcharge:' : 'Phụ thu ngày lễ:'}
                     </span>
                     <span className="font-medium">
-                      +{formatVnd(price.weekendSurcharge)}
+                      +{formatVnd(quote.specialSurcharge)}
+                    </span>
+                  </div>
+                )}
+
+                {quote.savingsVsHourly > 0 && (
+                  <div className="flex items-center justify-between gap-2 bg-emerald-950/50 border border-emerald-500/35 rounded-sm px-3 py-2 text-emerald-200">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                      <Sparkles size={13} className="text-emerald-300" />
+                      {isEn
+                        ? `Save ${formatVnd(quote.savingsVsHourly)} vs hourly`
+                        : `Tiết kiệm ${formatVnd(quote.savingsVsHourly)} so với thuê lẻ`}
                     </span>
                   </div>
                 )}
               </div>
 
-              <div className="flex justify-between border-t border-gray-100 pt-4 text-base">
-                <span className="font-bold text-text-dark">
+              {/* Smart Tips */}
+              {quote.smartTips.length > 0 && (
+                <div className="space-y-1.5">
+                  {quote.smartTips.map((tip, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-start gap-2 bg-[#cba858]/12 border border-[#cba858]/40 rounded-sm px-3 py-2 text-xs text-[#f5dfa9]"
+                    >
+                      <Sparkles
+                        size={14}
+                        className="text-[#cba858] shrink-0 mt-0.5"
+                      />
+                      <span>{isEn ? tip.messageEn : tip.message}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Total */}
+              <div className="flex items-baseline justify-between border-t border-[#cba858]/35 pt-4">
+                <span className="font-semibold uppercase tracking-wider text-xs text-[#FDFBF7]/80">
                   {t('totalAmount')}
                 </span>
-                <span className="font-bold text-primary-gold">
-                  {formatVnd(price.totalPrice)}
+                <span className="font-heading text-2xl font-bold text-[#e6c88a]">
+                  {formatVnd(quote.totalPrice)}
                 </span>
               </div>
 
-              <div className="border-t border-gray-100 pt-4">
+              {/* Zalo CTA */}
+              <div className="border-t border-[#cba858]/20 pt-4">
                 <a
                   href={zaloUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-[#0068FF] text-[#0068FF] hover:bg-[#0068FF] hover:text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-colors"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-[#cba858]/50 text-[#e6c88a] hover:bg-[#cba858] hover:text-[#171310] text-xs font-semibold uppercase tracking-wider rounded-sm transition-colors"
                 >
                   <MessageCircle size={15} />
                   <span>
