@@ -34,3 +34,26 @@ export async function deleteMessage(id: string) {
     return { success: false, error: 'Không thể xóa tin nhắn' };
   }
 }
+
+export async function markAllMessagesRead(): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  await requireAdmin();
+
+  try {
+    await prisma.contactMessage.updateMany({
+      where: { status: 'UNREAD' },
+      data: { status: 'READ' },
+    });
+    revalidatePath('/admin/messages');
+    revalidatePath('/admin');
+    return { success: true };
+  } catch (error) {
+    console.error('Lỗi khi đánh dấu tất cả tin nhắn đã đọc:', error);
+    return {
+      success: false,
+      error: 'Không thể đánh dấu tất cả tin nhắn đã đọc',
+    };
+  }
+}
