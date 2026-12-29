@@ -1,14 +1,84 @@
 import React from 'react';
 import { prisma } from '@/lib/prisma';
-import HousekeepingRowActions from './HousekeepingRowActions';
+import HousekeepingClient, {
+  type HousekeepingRoomItem,
+} from './HousekeepingClient';
 
 export const dynamic = 'force-dynamic';
 
 export default async function HousekeepingPage() {
-  const roomsToClean = await prisma.room.findMany({
-    where: { status: 'CLEANING' },
-    include: { property: true },
-    orderBy: { name: 'asc' },
+  const now = new Date();
+
+  const [rooms, properties] = await Promise.all([
+    prisma.room.findMany({
+      include: {
+        property: {
+          select: {
+            id: true,
+            name: true,
+          },
+        },
+        bookings: {
+          where: {
+            checkOut: { gt: now },
+            OR: [
+              { status: { in: ['CONFIRMED', 'CHECKED_IN'] } },
+              {
+                status: 'PENDING',
+                OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+              },
+            ],
+          },
+          orderBy: { checkIn: 'asc' },
+          take: 1,
+          select: {
+            id: true,
+            checkIn: true,
+            checkOut: true,
+            status: true,
+            bookingType: true,
+            guest: {
+              select: {
+                firstName: true,
+                lastName: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ property: { name: 'asc' } }, { name: 'asc' }],
+    }),
+    prisma.property.findMany({
+      select: {
+        id: true,
+        name: true,
+      },
+      orderBy: { name: 'asc' },
+    }),
+  ]);
+
+  const roomItems: HousekeepingRoomItem[] = rooms.map((room) => {
+    const nextBooking = room.bookings[0];
+    return {
+      id: room.id,
+      name: room.name,
+      status: room.status,
+      roomType: room.roomType,
+      bedType: room.bedType,
+      area: room.area,
+      property: room.property,
+      nextBooking: nextBooking
+        ? {
+            id: nextBooking.id,
+            checkIn: nextBooking.checkIn.toISOString(),
+            checkOut: nextBooking.checkOut.toISOString(),
+            status: nextBooking.status,
+            bookingType: nextBooking.bookingType,
+            guestName:
+              `${nextBooking.guest.lastName} ${nextBooking.guest.firstName}`.trim(),
+          }
+        : null,
+    };
   });
 
   return (
@@ -19,38 +89,7 @@ export default async function HousekeepingPage() {
         </h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {roomsToClean.length === 0 ? (
-          <div className="col-span-full p-8 text-center bg-green-50 rounded-lg border border-green-200">
-            <span className="text-4xl block mb-2">🎉</span>
-            <h3 className="text-lg font-medium text-green-800">Tuyệt vời!</h3>
-            <p className="text-green-600">Hiện không có phòng nào cần dọn dẹp.</p>
-          </div>
-        ) : (
-          roomsToClean.map((room) => (
-            <div key={room.id} className="bg-white rounded-lg shadow-sm border border-red-200 p-5 flex flex-col">
-              <div className="flex justify-between items-start mb-4">
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">{room.name}</h3>
-                  <p className="text-sm text-gray-500">{room.property.name}</p>
-                </div>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-red-100 text-red-800">
-                  Cần dọn dẹp
-                </span>
-              </div>
-              
-              <div className="text-sm text-gray-600 mb-6 flex-1">
-                <p><strong>Loại phòng:</strong> {room.roomType}</p>
-                {room.bedType && <p><strong>Loại giường:</strong> {room.bedType}</p>}
-              </div>
-
-              <div className="mt-auto pt-4 border-t border-gray-100 flex justify-end">
-                <HousekeepingRowActions roomId={room.id} />
-              </div>
-            </div>
-          ))
-        )}
-      </div>
+      <HousekeepingClient rooms={roomItems} properties={properties} />
     </div>
   );
 }
