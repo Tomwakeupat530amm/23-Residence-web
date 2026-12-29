@@ -165,3 +165,29 @@ export async function updateGalleryOrder(
     return { success: false, error: 'Lỗi cập nhật vị trí' };
   }
 }
+
+export async function updateGalleryImageTitle(
+  id: string,
+  title: string
+): Promise<{ success: boolean; error?: string }> {
+  await requireAdmin();
+
+  if (!id || !id.trim()) {
+    return { success: false, error: 'Thiếu mã hình ảnh.' };
+  }
+
+  try {
+    const trimmedTitle = title.trim();
+    await prisma.galleryImage.update({
+      where: { id },
+      data: { title: trimmedTitle || null },
+    });
+
+    revalidatePath('/');
+    revalidatePath('/admin/gallery');
+    return { success: true };
+  } catch (error) {
+    console.error('Update gallery image title error:', error);
+    return { success: false, error: 'Không thể cập nhật tiêu đề ảnh.' };
+  }
+}

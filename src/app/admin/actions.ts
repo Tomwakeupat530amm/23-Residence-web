@@ -174,6 +174,79 @@ export async function logout() {
   redirect('/admin/login');
 }
 
+export async function changeAdminPassword(
+  formData: FormData
+): Promise<{ success: boolean; error?: string }> {
+  const session = await requireAdmin();
+
+  const currentPassword = (formData.get('currentPassword') as string | null) ?? '';
+  const newPassword = (formData.get('newPassword') as string | null) ?? '';
+  const confirmPassword = (formData.get('confirmPassword') as string | null) ?? '';
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    return {
+      success: false,
+      error: 'Vui lòng điền đầy đủ mật khẩu hiện tại, mật khẩu mới và xác nhận.',
+    };
+  }
+
+  if (newPassword.length < 8) {
+    return {
+      success: false,
+      error: 'Mật khẩu mới phải có ít nhất 8 ký tự.',
+    };
+  }
+
+  if (confirmPassword !== newPassword) {
+    return {
+      success: false,
+      error: 'Mật khẩu xác nhận không khớp với mật khẩu mới.',
+    };
+  }
+
+  if (newPassword === currentPassword) {
+    return {
+      success: false,
+      error: 'Mật khẩu mới phải khác mật khẩu hiện tại.',
+    };
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: session.sub },
+    });
+
+    if (!user) {
+      return {
+        success: false,
+        error: 'Không tìm thấy tài khoản quản trị.',
+      };
+    }
+
+    const isValid = await bcrypt.compare(currentPassword, user.passwordHash);
+    if (!isValid) {
+      return {
+        success: false,
+        error: 'Mật khẩu hiện tại không chính xác.',
+      };
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash },
+    });
+
+    return { success: true };
+  } catch (error) {
+    console.error('Lỗi khi đổi mật khẩu quản trị:', error);
+    return {
+      success: false,
+      error: 'Đã xảy ra lỗi khi cập nhật mật khẩu. Vui lòng thử lại.',
+    };
+  }
+}
+
 export async function updateBookingStatus(bookingId: string, status: string) {
   await requireAdmin();
 
@@ -282,6 +355,30 @@ export async function updatePropertyDetails(
     // ignore
   }
 
+  const englishFields: {
+    nameEn?: string | null;
+    descriptionEn?: string | null;
+    priceRangeEn?: string | null;
+    badgeEn?: string | null;
+  } = {};
+
+  if (formData.has('nameEn')) {
+    const val = String(formData.get('nameEn') ?? '').trim();
+    englishFields.nameEn = val || null;
+  }
+  if (formData.has('descriptionEn')) {
+    const val = String(formData.get('descriptionEn') ?? '').trim();
+    englishFields.descriptionEn = val || null;
+  }
+  if (formData.has('priceRangeEn')) {
+    const val = String(formData.get('priceRangeEn') ?? '').trim();
+    englishFields.priceRangeEn = val || null;
+  }
+  if (formData.has('badgeEn')) {
+    const val = String(formData.get('badgeEn') ?? '').trim();
+    englishFields.badgeEn = val || null;
+  }
+
   await prisma.property.update({
     where: { id: propertyId },
     data: {
@@ -295,10 +392,15 @@ export async function updatePropertyDetails(
       amenities,
       nearby,
       status: status || 'ACTIVE',
+      ...englishFields,
     },
   });
 
   revalidatePath('/admin', 'layout');
+  revalidatePath('/');
+  revalidatePath('/search');
+  revalidatePath('/admin/properties');
+  revalidatePath(`/admin/properties/${propertyId}`);
 }
 
 export async function uploadPropertyImage(formData: FormData) {
