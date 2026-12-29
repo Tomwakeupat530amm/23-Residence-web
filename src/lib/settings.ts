@@ -22,6 +22,9 @@ export interface SiteSettingsDTO {
   closeHour: number;
   cancellationPolicy: string | null;
   cancellationPolicyEn: string | null;
+  lastDayladauSyncAt?: Date | null;
+  lastDayladauSyncStatus?: string | null;
+  lastDayladauSyncSummary?: unknown;
 }
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {

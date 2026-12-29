@@ -82,11 +82,15 @@ model Room {
   sortOrder         Int     @default(0)
   allowOnlineBooking Boolean @default(true)
   cleaningBufferMinutes Int?
+  externalSource    String?
+  externalListingId String?
 
   property    Property @relation(fields: [propertyId], references: [id])
   bookings    Booking[]
   comboOverrides RoomPricingOverride[]
   blocks      RoomBlock[]
+
+  @@unique([externalSource, externalListingId])
 }
 
 model Booking {
@@ -106,12 +110,16 @@ model Booking {
   comboBreakdown Json?
   discountAmount Float   @default(0)
   note          String?
+  externalSource String?
+  externalId     String?
+  externalMeta   Json?
   createdAt     DateTime @default(now())
   
   room          Room     @relation(fields: [roomId], references: [id])
   guest         Guest    @relation(fields: [guestId], references: [id])
 
   @@index([roomId, status, checkIn, checkOut])
+  @@unique([externalSource, externalId])
 }
 
 model GalleryImage {
@@ -189,16 +197,19 @@ model SpecialDateRule {
 }
 
 model RoomBlock {
-  id        String   @id @default(cuid())
-  roomId    String
-  startAt   DateTime
-  endAt     DateTime
-  reason    String?
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  roomId         String
+  startAt        DateTime
+  endAt          DateTime
+  reason         String?
+  externalSource String?
+  externalId     String?
+  createdAt      DateTime @default(now())
 
   room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
 
   @@index([roomId, startAt, endAt])
+  @@unique([externalSource, externalId])
 }
 
 model SiteSetting {
@@ -222,5 +233,8 @@ model SiteSetting {
   closeHour             Int      @default(24)
   cancellationPolicy    String?
   cancellationPolicyEn  String?
+  lastDayladauSyncAt     DateTime?
+  lastDayladauSyncStatus String?
+  lastDayladauSyncSummary Json?
   updatedAt             DateTime @updatedAt
 }
