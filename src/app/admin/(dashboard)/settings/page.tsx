@@ -7,7 +7,9 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
+import { getSiteSettings } from '@/lib/settings';
 import ChangePasswordForm from './ChangePasswordForm';
+import SiteSettingsForm from './SiteSettingsForm';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,7 +22,8 @@ type EnvCheckItem = {
   statusLabel?: string;
 };
 
-export default function SettingsPage() {
+export default async function SettingsPage() {
+  const settings = await getSiteSettings();
   const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
 
   const rawJwtSecret = process.env.JWT_SECRET?.trim() ?? '';
@@ -108,25 +111,28 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Cài đặt Hệ thống</h1>
-          <p className="text-sm text-gray-500 mt-0.5">
-            Bảo mật tài khoản quản trị và kiểm tra trạng thái tích hợp hệ thống.
+          <h1 className="text-2xl font-bold text-[#171310]">Cài đặt Hệ thống</h1>
+          <p className="text-sm text-stone-500 mt-0.5">
+            Cấu hình thông tin thương hiệu, VietQR, quy tắc đặt phòng, bảo mật tài khoản và tích hợp máy chủ.
           </p>
         </div>
       </div>
 
+      {/* Primary Section: Site Settings Editor (DB-backed) */}
+      <SiteSettingsForm initialSettings={settings} />
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Section 1: Change Admin Password */}
-        <section className="lg:col-span-5 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center gap-2.5">
+        {/* Section 2: Change Admin Password */}
+        <section className="lg:col-span-5 bg-white rounded-xl shadow-xs border border-stone-200/80 overflow-hidden">
+          <div className="px-6 py-4 border-b border-stone-200/80 bg-[#FDFBF7] flex items-center gap-2.5">
             <div className="p-1.5 rounded-md bg-amber-50 text-primary-gold">
               <Lock className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-semibold text-gray-900">
+              <h2 className="text-base font-semibold text-[#171310]">
                 Đổi mật khẩu quản trị
               </h2>
-              <p className="text-xs text-gray-500">
+              <p className="text-xs text-stone-500">
                 Cập nhật mật khẩu đăng nhập cho tài khoản hiện tại.
               </p>
             </div>
@@ -136,23 +142,23 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Section 2: System Configuration Status */}
-        <section className="lg:col-span-7 bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
-          <div className="px-6 py-4 border-b border-gray-200 bg-gray-50 flex items-center justify-between gap-4 flex-wrap">
+        {/* Section 3: System Configuration Status */}
+        <section className="lg:col-span-7 bg-white rounded-xl shadow-xs border border-stone-200/80 overflow-hidden">
+          <div className="px-6 py-4 border-b border-stone-200/80 bg-[#FDFBF7] flex items-center justify-between gap-4 flex-wrap">
             <div className="flex items-center gap-2.5">
               <div className="p-1.5 rounded-md bg-blue-50 text-blue-600">
                 <Server className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-base font-semibold text-gray-900">
+                <h2 className="text-base font-semibold text-[#171310]">
                   Trạng thái cấu hình hệ thống
                 </h2>
-                <p className="text-xs text-gray-500">
-                  Kiểm tra biến môi trường phía máy chủ (không hiển thị giá trị bí mật).
+                <p className="text-xs text-stone-500">
+                  Kiểm tra biến môi trường phía máy chủ (dự phòng khi chưa cấu hình trong DB, không hiển thị giá trị bí mật).
                 </p>
               </div>
             </div>
-            <span className="px-2.5 py-1 text-xs font-medium rounded-full bg-white border border-gray-200 text-gray-700">
+            <span className="px-2.5 py-1 text-xs font-medium rounded-full bg-white border border-stone-200 text-stone-700">
               {configuredCount}/{envChecks.length} đã cấu hình
             </span>
           </div>

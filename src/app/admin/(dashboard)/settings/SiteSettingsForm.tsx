@@ -1,0 +1,831 @@
+'use client';
+
+import React, { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  AlertCircle,
+  Building2,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Loader2,
+  QrCode,
+  RotateCcw,
+  Save,
+} from 'lucide-react';
+import type { SiteSettingsDTO } from '@/lib/settings';
+import { updateSiteSettings } from '@/app/admin/deep.actions';
+
+export interface SiteSettingsFormProps {
+  initialSettings: SiteSettingsDTO;
+}
+
+const WEEKDAY_OPTIONS: { day: number; short: string; label: string }[] = [
+  { day: 1, short: 'T2', label: 'Thứ 2' },
+  { day: 2, short: 'T3', label: 'Thứ 3' },
+  { day: 3, short: 'T4', label: 'Thứ 4' },
+  { day: 4, short: 'T5', label: 'Thứ 5' },
+  { day: 5, short: 'T6', label: 'Thứ 6' },
+  { day: 6, short: 'T7', label: 'Thứ 7' },
+  { day: 0, short: 'CN', label: 'Chủ Nhật' },
+];
+
+const WEEKDAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function normalizeWeekendDays(days?: number[] | null): number[] {
+  if (!Array.isArray(days)) return [5, 6, 0];
+  const valid = new Set(
+    days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6)
+  );
+  return WEEKDAY_ORDER.filter((d) => valid.has(d));
+}
+
+function formatHour(hour: number): string {
+  return `${String(hour).padStart(2, '0')}:00`;
+}
+
+const inputBaseClass =
+  'w-full px-3.5 py-2 border border-stone-300 rounded-lg text-sm text-[#171310] bg-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#cba858]/35 focus:border-[#cba858] transition-colors';
+
+const labelBaseClass = 'block text-sm font-medium text-[#2C261F] mb-1.5';
+
+export default function SiteSettingsForm({
+  initialSettings,
+}: SiteSettingsFormProps) {
+  const router = useRouter();
+
+  // Section 1: Liên hệ & Thương hiệu
+  const [hotline, setHotline] = useState(initialSettings.hotline || '');
+  const [zaloPhone, setZaloPhone] = useState(initialSettings.zaloPhone || '');
+  const [email, setEmail] = useState(initialSettings.email || '');
+  const [address, setAddress] = useState(initialSettings.address || '');
+  const [facebookUrl, setFacebookUrl] = useState(
+    initialSettings.facebookUrl || ''
+  );
+  const [tiktokUrl, setTiktokUrl] = useState(initialSettings.tiktokUrl || '');
+  const [mapEmbedUrl, setMapEmbedUrl] = useState(
+    initialSettings.mapEmbedUrl || ''
+  );
+
+  // Section 2: Thanh toán VietQR
+  const [vietqrBankId, setVietqrBankId] = useState(
+    initialSettings.vietqrBankId || ''
+  );
+  const [vietqrAccountNo, setVietqrAccountNo] = useState(
+    initialSettings.vietqrAccountNo || ''
+  );
+  const [vietqrAccountName, setVietqrAccountName] = useState(
+    initialSettings.vietqrAccountName || ''
+  );
+
+  // Section 3: Quy tắc đặt phòng & Lưới giờ
+  const [slotStepMinutes, setSlotStepMinutes] = useState<number>(
+    initialSettings.slotStepMinutes === 30 ? 30 : 60
+  );
+  const [cleaningBufferMinutes, setCleaningBufferMinutes] = useState(
+    String(initialSettings.cleaningBufferMinutes ?? 60)
+  );
+  const [holdMinutes, setHoldMinutes] = useState(
+    String(initialSettings.holdMinutes ?? 30)
+  );
+  const [weekendDays, setWeekendDays] = useState<number[]>(() =>
+    normalizeWeekendDays(initialSettings.weekendDays)
+  );
+  const [hourlyOvertimeRate, setHourlyOvertimeRate] = useState(
+    String(initialSettings.hourlyOvertimeRate ?? 0.15)
+  );
+  const [openHour, setOpenHour] = useState(
+    String(initialSettings.openHour ?? 0)
+  );
+  const [closeHour, setCloseHour] = useState(
+    String(initialSettings.closeHour ?? 24)
+  );
+
+  // Section 4: Chính sách hủy (VI / EN)
+  const [cancellationPolicy, setCancellationPolicy] = useState(
+    initialSettings.cancellationPolicy || ''
+  );
+  const [cancellationPolicyEn, setCancellationPolicyEn] = useState(
+    initialSettings.cancellationPolicyEn || ''
+  );
+
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  function toggleWeekendDay(day: number) {
+    setWeekendDays((prev) => {
+      const next = prev.includes(day)
+        ? prev.filter((d) => d !== day)
+        : [...prev, day];
+      return WEEKDAY_ORDER.filter((d) => next.includes(d));
+    });
+  }
+
+  function handleReset() {
+    setHotline(initialSettings.hotline || '');
+    setZaloPhone(initialSettings.zaloPhone || '');
+    setEmail(initialSettings.email || '');
+    setAddress(initialSettings.address || '');
+    setFacebookUrl(initialSettings.facebookUrl || '');
+    setTiktokUrl(initialSettings.tiktokUrl || '');
+    setMapEmbedUrl(initialSettings.mapEmbedUrl || '');
+    setVietqrBankId(initialSettings.vietqrBankId || '');
+    setVietqrAccountNo(initialSettings.vietqrAccountNo || '');
+    setVietqrAccountName(initialSettings.vietqrAccountName || '');
+    setSlotStepMinutes(initialSettings.slotStepMinutes === 30 ? 30 : 60);
+    setCleaningBufferMinutes(
+      String(initialSettings.cleaningBufferMinutes ?? 60)
+    );
+    setHoldMinutes(String(initialSettings.holdMinutes ?? 30));
+    setWeekendDays(normalizeWeekendDays(initialSettings.weekendDays));
+    setHourlyOvertimeRate(String(initialSettings.hourlyOvertimeRate ?? 0.15));
+    setOpenHour(String(initialSettings.openHour ?? 0));
+    setCloseHour(String(initialSettings.closeHour ?? 24));
+    setCancellationPolicy(initialSettings.cancellationPolicy || '');
+    setCancellationPolicyEn(initialSettings.cancellationPolicyEn || '');
+    setError(null);
+    setSuccess(null);
+  }
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+
+    if (!hotline.trim() || !zaloPhone.trim() || !email.trim() || !address.trim()) {
+      setError(
+        'Vui lòng điền đầy đủ Hotline, Số Zalo, Email và Địa chỉ cơ sở chính.'
+      );
+      return;
+    }
+
+    const parsedCleaning = Number.parseInt(cleaningBufferMinutes, 10);
+    if (!Number.isFinite(parsedCleaning) || parsedCleaning < 0 || parsedCleaning > 360) {
+      setError('Thời gian nghỉ dọn phòng phải nằm trong khoảng 0 đến 360 phút.');
+      return;
+    }
+
+    const parsedHold = Number.parseInt(holdMinutes, 10);
+    if (!Number.isFinite(parsedHold) || parsedHold < 5 || parsedHold > 1440) {
+      setError('Thời gian giữ chỗ đơn PENDING phải từ 5 đến 1440 phút.');
+      return;
+    }
+
+    const parsedOvertime = Number.parseFloat(hourlyOvertimeRate);
+    if (!Number.isFinite(parsedOvertime) || parsedOvertime < 0 || parsedOvertime > 2) {
+      setError('Hệ số giờ lẻ mặc định phải nằm trong khoảng 0 đến 2 (vd: 0.15 = 15%).');
+      return;
+    }
+
+    const parsedOpen = Number.parseInt(openHour, 10);
+    const parsedClose = Number.parseInt(closeHour, 10);
+    if (
+      !Number.isFinite(parsedOpen) ||
+      parsedOpen < 0 ||
+      parsedOpen > 23 ||
+      !Number.isFinite(parsedClose) ||
+      parsedClose < 1 ||
+      parsedClose > 24
+    ) {
+      setError('Giờ mở cửa phải từ 0–23 và giờ đóng cửa phải từ 1–24.');
+      return;
+    }
+
+    if (parsedOpen >= parsedClose) {
+      setError('Giờ đóng cửa phải lớn hơn giờ mở cửa.');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const formData = new FormData();
+      formData.set('hotline', hotline.trim());
+      formData.set('zaloPhone', zaloPhone.trim());
+      formData.set('email', email.trim());
+      formData.set('address', address.trim());
+      formData.set('facebookUrl', facebookUrl.trim());
+      formData.set('tiktokUrl', tiktokUrl.trim());
+      formData.set('mapEmbedUrl', mapEmbedUrl.trim());
+
+      formData.set('vietqrBankId', vietqrBankId.trim().toUpperCase());
+      formData.set(
+        'vietqrAccountNo',
+        vietqrAccountNo.replace(/\s+/g, '').trim()
+      );
+      formData.set('vietqrAccountName', vietqrAccountName.trim());
+
+      formData.set('slotStepMinutes', String(slotStepMinutes));
+      formData.set('cleaningBufferMinutes', String(parsedCleaning));
+      formData.set('holdMinutes', String(parsedHold));
+      formData.set('weekendDays', weekendDays.join(','));
+      formData.set('hourlyOvertimeRate', String(parsedOvertime));
+      formData.set('openHour', String(parsedOpen));
+      formData.set('closeHour', String(parsedClose));
+
+      formData.set('cancellationPolicy', cancellationPolicy.trim());
+      formData.set('cancellationPolicyEn', cancellationPolicyEn.trim());
+
+      const res = await updateSiteSettings(formData);
+      if (!res.success) {
+        setError(res.error || 'Không thể lưu cài đặt hệ thống.');
+        return;
+      }
+
+      setSuccess(
+        'Đã lưu cài đặt thành công! Thông tin thương hiệu, VietQR và quy tắc đặt phòng đã được áp dụng ngay.'
+      );
+      router.refresh();
+    } catch (err) {
+      console.error(err);
+      setError('Đã xảy ra lỗi kết nối khi lưu cài đặt. Vui lòng thử lại.');
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  const parsedOvertimePreview = Number.parseFloat(hourlyOvertimeRate);
+  const overtimePercentLabel = Number.isFinite(parsedOvertimePreview)
+    ? `${Math.round(parsedOvertimePreview * 100)}%`
+    : '—';
+
+  const selectedWeekendLabels = WEEKDAY_OPTIONS.filter((opt) =>
+    weekendDays.includes(opt.day)
+  )
+    .map((opt) => opt.label)
+    .join(', ');
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="bg-white rounded-xl shadow-xs border border-stone-200/80 overflow-hidden"
+    >
+      {/* Top Hero Header */}
+      <div className="px-6 py-5 bg-[#171310] text-[#FDFBF7] border-b border-[#cba858]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#cba858]">
+            Cấu hình trực tiếp · Lưu CSDL
+          </span>
+          <h2 className="text-lg font-heading font-semibold tracking-wide text-white mt-0.5">
+            Thiết lập Thương hiệu, VietQR & Quy tắc Đặt phòng
+          </h2>
+          <p className="text-xs text-stone-300 mt-1">
+            Mọi thay đổi được lưu trực tiếp vào cơ sở dữ liệu và đồng bộ ngay ra
+            website, nút Zalo/Hotline, bảng giá và luồng đặt phòng.
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="inline-flex items-center justify-center gap-2 shrink-0 px-5 py-2.5 rounded-lg text-sm font-semibold bg-[#cba858] text-[#171310] hover:bg-[#d8b86a] disabled:opacity-60 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
+        >
+          {isSaving ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Đang lưu...</span>
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4" />
+              <span>Lưu tất cả cài đặt</span>
+            </>
+          )}
+        </button>
+      </div>
+
+      {/* Feedback Banners */}
+      {(error || success) && (
+        <div className="px-6 pt-5 space-y-3">
+          {error && (
+            <div
+              role="alert"
+              className="flex items-start gap-2.5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-sm text-red-700"
+            >
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+          {success && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 text-sm text-emerald-800"
+            >
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>{success}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="divide-y divide-stone-200/80">
+        {/* Section 1: Liên hệ & Thương hiệu */}
+        <section className="p-6 space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-[#cba858]/15 text-[#8c6f2b] ring-1 ring-[#cba858]/30">
+              <Building2 className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#171310]">
+                Liên hệ & Thương hiệu
+              </h3>
+              <p className="text-xs text-stone-500">
+                Hiển thị đồng bộ tại chân trang (Footer), nút nổi Zalo/Hotline và
+                trang xác nhận đặt phòng.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="site-hotline" className={labelBaseClass}>
+                Hotline chính <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="site-hotline"
+                name="hotline"
+                type="tel"
+                required
+                value={hotline}
+                onChange={(e) => setHotline(e.target.value)}
+                placeholder="0363883051"
+                className={inputBaseClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="site-zalo" className={labelBaseClass}>
+                Số Zalo tư vấn <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="site-zalo"
+                name="zaloPhone"
+                type="tel"
+                required
+                value={zaloPhone}
+                onChange={(e) => setZaloPhone(e.target.value)}
+                placeholder="0363883051"
+                className={inputBaseClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="site-email" className={labelBaseClass}>
+                Email liên hệ <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="site-email"
+                name="email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="23residence.business@gmail.com"
+                className={inputBaseClass}
+              />
+            </div>
+
+            <div className="md:col-span-2 lg:col-span-3">
+              <label htmlFor="site-address" className={labelBaseClass}>
+                Địa chỉ cơ sở chính <span className="text-rose-500">*</span>
+              </label>
+              <input
+                id="site-address"
+                name="address"
+                type="text"
+                required
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Số 92, Đào Tấn, Ba Đình, Hà Nội"
+                className={inputBaseClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="site-facebook" className={labelBaseClass}>
+                Facebook URL
+              </label>
+              <input
+                id="site-facebook"
+                name="facebookUrl"
+                type="url"
+                value={facebookUrl}
+                onChange={(e) => setFacebookUrl(e.target.value)}
+                placeholder="https://facebook.com/23residence"
+                className={inputBaseClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="site-tiktok" className={labelBaseClass}>
+                TikTok URL
+              </label>
+              <input
+                id="site-tiktok"
+                name="tiktokUrl"
+                type="url"
+                value={tiktokUrl}
+                onChange={(e) => setTiktokUrl(e.target.value)}
+                placeholder="https://tiktok.com/@23residence"
+                className={inputBaseClass}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="site-map" className={labelBaseClass}>
+                Google Maps Embed URL
+              </label>
+              <input
+                id="site-map"
+                name="mapEmbedUrl"
+                type="url"
+                value={mapEmbedUrl}
+                onChange={(e) => setMapEmbedUrl(e.target.value)}
+                placeholder="https://www.google.com/maps/embed?..."
+                className={inputBaseClass}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Section 2: Thanh toán VietQR */}
+        <section className="p-6 space-y-5 bg-[#FDFBF7]/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-[#171310] text-[#cba858] ring-1 ring-[#cba858]/30">
+                <QrCode className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-[#171310]">
+                  Thanh toán VietQR
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Miễn phí, lưu trực tiếp vào DB và áp dụng ngay cho mã QR chuyển
+                  khoản (ưu tiên hơn biến môi trường).
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+              Miễn phí · Áp dụng ngay
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label htmlFor="vietqr-bank" className={labelBaseClass}>
+                Mã ngân hàng (Bank ID)
+              </label>
+              <input
+                id="vietqr-bank"
+                name="vietqrBankId"
+                type="text"
+                value={vietqrBankId}
+                onChange={(e) => setVietqrBankId(e.target.value.toUpperCase())}
+                placeholder="VCB, MB, TCB, ACB..."
+                className={`${inputBaseClass} font-mono uppercase`}
+              />
+              <p className="text-[11px] text-stone-500 mt-1">
+                Ví dụ: VCB, MB, TCB, ACB, BIDV, VPB, TPB...
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="vietqr-acc-no" className={labelBaseClass}>
+                Số tài khoản nhận tiền
+              </label>
+              <input
+                id="vietqr-acc-no"
+                name="vietqrAccountNo"
+                type="text"
+                value={vietqrAccountNo}
+                onChange={(e) => setVietqrAccountNo(e.target.value)}
+                placeholder="0123456789"
+                className={`${inputBaseClass} font-mono`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="vietqr-acc-name" className={labelBaseClass}>
+                Tên chủ tài khoản
+              </label>
+              <input
+                id="vietqr-acc-name"
+                name="vietqrAccountName"
+                type="text"
+                value={vietqrAccountName}
+                onChange={(e) => setVietqrAccountName(e.target.value)}
+                placeholder="NGUYEN VAN A"
+                className={inputBaseClass}
+              />
+              <p className="text-[11px] text-stone-500 mt-1">
+                Khuyến nghị in hoa, không dấu giống tên trên ngân hàng.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 3: Quy tắc đặt phòng & Lưới giờ */}
+        <section className="p-6 space-y-5">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-[#cba858]/15 text-[#8c6f2b] ring-1 ring-[#cba858]/30">
+              <Clock className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#171310]">
+                Quy tắc đặt phòng & Lưới giờ
+              </h3>
+              <p className="text-xs text-stone-500">
+                Kiểm soát bước nhảy giờ đặt, thời gian dọn phòng, thời hạn giữ chỗ
+                và ngày áp dụng giá cuối tuần.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* slotStepMinutes */}
+            <div>
+              <label htmlFor="site-slot-step" className={labelBaseClass}>
+                Bước lưới giờ (Slot Step)
+              </label>
+              <select
+                id="site-slot-step"
+                name="slotStepMinutes"
+                value={slotStepMinutes}
+                onChange={(e) =>
+                  setSlotStepMinutes(Number(e.target.value) === 30 ? 30 : 60)
+                }
+                className={inputBaseClass}
+              >
+                <option value={60}>60 phút / bước (Mặc định)</option>
+                <option value={30}>30 phút / bước</option>
+              </select>
+              <p className="text-[11px] text-stone-500 mt-1">
+                Độ chia khung giờ chọn check-in / check-out trên lịch đặt.
+              </p>
+            </div>
+
+            {/* cleaningBufferMinutes */}
+            <div>
+              <label htmlFor="site-cleaning-buffer" className={labelBaseClass}>
+                Phút nghỉ dọn phòng (Cleaning Buffer)
+              </label>
+              <div className="relative">
+                <input
+                  id="site-cleaning-buffer"
+                  name="cleaningBufferMinutes"
+                  type="number"
+                  min={0}
+                  max={360}
+                  step={5}
+                  required
+                  value={cleaningBufferMinutes}
+                  onChange={(e) => setCleaningBufferMinutes(e.target.value)}
+                  className={`${inputBaseClass} pr-14`}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">
+                  phút
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500 mt-1">
+                Khoảng đệm dọn phòng giữa 2 lượt khách (mặc định 60 phút).
+              </p>
+            </div>
+
+            {/* holdMinutes */}
+            <div>
+              <label htmlFor="site-hold-minutes" className={labelBaseClass}>
+                Thời gian giữ chỗ đơn PENDING
+              </label>
+              <div className="relative">
+                <input
+                  id="site-hold-minutes"
+                  name="holdMinutes"
+                  type="number"
+                  min={5}
+                  max={1440}
+                  step={5}
+                  required
+                  value={holdMinutes}
+                  onChange={(e) => setHoldMinutes(e.target.value)}
+                  className={`${inputBaseClass} pr-14`}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">
+                  phút
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500 mt-1">
+                Sau thời gian này đơn chưa thanh toán tự hết hạn giữ chỗ (mặc định
+                30 phút).
+              </p>
+            </div>
+
+            {/* hourlyOvertimeRate */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label
+                  htmlFor="site-overtime-rate"
+                  className="text-sm font-medium text-[#2C261F]"
+                >
+                  Hệ số giờ lẻ mặc định
+                </label>
+                <span className="text-[11px] font-semibold text-[#8c6f2b] bg-[#cba858]/15 px-2 py-0.5 rounded-full">
+                  = {overtimePercentLabel} / giờ
+                </span>
+              </div>
+              <input
+                id="site-overtime-rate"
+                name="hourlyOvertimeRate"
+                type="number"
+                min={0}
+                max={2}
+                step={0.01}
+                required
+                value={hourlyOvertimeRate}
+                onChange={(e) => setHourlyOvertimeRate(e.target.value)}
+                placeholder="0.15"
+                className={inputBaseClass}
+              />
+              <p className="text-[11px] text-stone-500 mt-1">
+                Vd: <code className="font-mono">0.15</code> = 15% giá đêm / giờ lẻ
+                nếu phòng chưa cấu hình giá giờ lẻ riêng.
+              </p>
+            </div>
+
+            {/* openHour */}
+            <div>
+              <label htmlFor="site-open-hour" className={labelBaseClass}>
+                Giờ mở cửa (0–23)
+              </label>
+              <select
+                id="site-open-hour"
+                name="openHour"
+                value={openHour}
+                onChange={(e) => setOpenHour(e.target.value)}
+                className={inputBaseClass}
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <option key={h} value={String(h)}>
+                    {formatHour(h)} ({h}h)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* closeHour */}
+            <div>
+              <label htmlFor="site-close-hour" className={labelBaseClass}>
+                Giờ đóng cửa (1–24)
+              </label>
+              <select
+                id="site-close-hour"
+                name="closeHour"
+                value={closeHour}
+                onChange={(e) => setCloseHour(e.target.value)}
+                className={inputBaseClass}
+              >
+                {Array.from({ length: 24 }, (_, idx) => {
+                  const h = idx + 1;
+                  return (
+                    <option key={h} value={String(h)}>
+                      {formatHour(h)} ({h}h)
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          {/* weekendDays checkboxes */}
+          <div className="pt-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <span className="text-sm font-medium text-[#2C261F]">
+                Ngày áp dụng giá Cuối tuần (Weekend Days)
+              </span>
+              <span className="text-xs text-stone-500">
+                {selectedWeekendLabels
+                  ? `Đang chọn: ${selectedWeekendLabels}`
+                  : 'Chưa chọn ngày cuối tuần'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+              {WEEKDAY_OPTIONS.map((opt) => {
+                const checked = weekendDays.includes(opt.day);
+                return (
+                  <label
+                    key={opt.day}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-sm font-medium cursor-pointer select-none transition-all ${
+                      checked
+                        ? 'bg-[#171310] text-[#FDFBF7] border-[#171310] ring-1 ring-[#cba858]/50 shadow-xs'
+                        : 'bg-[#FDFBF7] text-stone-700 border-stone-200 hover:border-[#cba858]/60'
+                    }`}
+                  >
+                    <span className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleWeekendDay(opt.day)}
+                        className="h-4 w-4 rounded accent-[#cba858] cursor-pointer"
+                      />
+                      <span>{opt.label}</span>
+                    </span>
+                    <span
+                      className={`text-[11px] font-mono ${
+                        checked ? 'text-[#cba858]' : 'text-stone-400'
+                      }`}
+                    >
+                      {opt.short}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-stone-500 mt-1.5">
+              Mặc định áp dụng Thứ 6, Thứ 7 và Chủ Nhật (<code className="font-mono">5,6,0</code>).
+            </p>
+          </div>
+        </section>
+
+        {/* Section 4: Chính sách hủy (VI / EN) */}
+        <section className="p-6 space-y-5 bg-[#FDFBF7]/60">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-[#cba858]/15 text-[#8c6f2b] ring-1 ring-[#cba858]/30">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-base font-semibold text-[#171310]">
+                Chính sách hủy & đổi lịch (VI / EN)
+              </h3>
+              <p className="text-xs text-stone-500">
+                Nội dung hiển thị cho khách hàng trước khi xác nhận đặt phòng.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div>
+              <label htmlFor="site-cancel-vi" className={labelBaseClass}>
+                Chính sách hủy (Tiếng Việt)
+              </label>
+              <textarea
+                id="site-cancel-vi"
+                name="cancellationPolicy"
+                rows={4}
+                value={cancellationPolicy}
+                onChange={(e) => setCancellationPolicy(e.target.value)}
+                placeholder="Vd: Miễn phí đổi lịch trước giờ nhận phòng 24 giờ. Hủy sát giờ không hoàn cọc..."
+                className={`${inputBaseClass} resize-y`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="site-cancel-en" className={labelBaseClass}>
+                Cancellation Policy (English)
+              </label>
+              <textarea
+                id="site-cancel-en"
+                name="cancellationPolicyEn"
+                rows={4}
+                value={cancellationPolicyEn}
+                onChange={(e) => setCancellationPolicyEn(e.target.value)}
+                placeholder="E.g. Free rescheduling up to 24 hours before check-in. Deposits are non-refundable for late cancellations..."
+                className={`${inputBaseClass} resize-y`}
+              />
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Bottom Action Bar */}
+      <div className="px-6 py-4 bg-[#FDFBF7] border-t border-stone-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <button
+          type="button"
+          onClick={handleReset}
+          disabled={isSaving}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-stone-600 bg-white border border-stone-300 hover:bg-stone-50 hover:text-[#171310] disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          <RotateCcw className="w-4 h-4" />
+          <span>Khôi phục giá trị đã lưu</span>
+        </button>
+
+        <button
+          type="submit"
+          disabled={isSaving}
+          className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg text-sm font-semibold bg-[#171310] text-[#FDFBF7] hover:bg-[#2C261F] ring-1 ring-[#cba858]/40 disabled:opacity-60 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer"
+        >
+          {isSaving ? (
+            <>
+              <Loader2 className="w-4 h-4 text-[#cba858] animate-spin" />
+              <span>Đang lưu cài đặt...</span>
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4 text-[#cba858]" />
+              <span>Lưu thay đổi</span>
+            </>
+          )}
+        </button>
+      </div>
+    </form>
+  );
+}
