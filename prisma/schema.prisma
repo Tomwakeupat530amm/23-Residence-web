@@ -48,6 +48,8 @@ model Property {
   badgeEn       String?
   amenities     Json?
   nearby        String[]
+  mapEmbedUrl   String?
+  cleaningBufferMinutes Int?
 
   rooms         Room[]
 }
@@ -75,10 +77,16 @@ model Room {
   bedTypeEn   String?
   amenities   Json?
   weekendMultiplier Float @default(1.0)
-
+  hourlyRate        Float?
+  weekendHourlyRate Float?
+  sortOrder         Int     @default(0)
+  allowOnlineBooking Boolean @default(true)
+  cleaningBufferMinutes Int?
 
   property    Property @relation(fields: [propertyId], references: [id])
   bookings    Booking[]
+  comboOverrides RoomPricingOverride[]
+  blocks      RoomBlock[]
 }
 
 model Booking {
@@ -95,6 +103,9 @@ model Booking {
   status        String   @default("PENDING") // PENDING, CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED, NO_SHOW
   source        String   @default("WEBSITE") // WEBSITE, MANUAL
   expiresAt     DateTime?
+  comboBreakdown Json?
+  discountAmount Float   @default(0)
+  note          String?
   createdAt     DateTime @default(now())
   
   room          Room     @relation(fields: [roomId], references: [id])
@@ -119,4 +130,97 @@ model ContactMessage {
   message   String
   status    String   @default("UNREAD") // UNREAD, READ, REPLIED
   createdAt DateTime @default(now())
+}
+
+model PricingCombo {
+  id                  String   @id @default(cuid())
+  code                String   @unique
+  name                String
+  nameEn              String?
+  kind                String   @default("FIXED_DURATION") // FIXED_DURATION | FIXED_WINDOW
+  durationMinutes     Int?
+  startTime           String?
+  endTime             String?
+  crossDay            Boolean  @default(false)
+  weekdayMultiplier   Float?
+  weekendMultiplier   Float?
+  defaultWeekdayPrice Float?
+  defaultWeekendPrice Float?
+  propertyId          String?
+  roomType            String?
+  roomId              String?
+  dayMask             Int[]    @default([])
+  allowCombine        Boolean  @default(true)
+  isActive            Boolean  @default(true)
+  sortOrder           Int      @default(0)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  overrides           RoomPricingOverride[]
+}
+
+model RoomPricingOverride {
+  id           String       @id @default(cuid())
+  roomId       String
+  comboId      String
+  weekdayPrice Float
+  weekendPrice Float
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  room         Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  combo        PricingCombo @relation(fields: [comboId], references: [id], onDelete: Cascade)
+
+  @@unique([roomId, comboId])
+}
+
+model SpecialDateRule {
+  id                 String   @id @default(cuid())
+  name               String
+  startDate          DateTime
+  endDate            DateTime
+  multiplier         Float    @default(1.0)
+  fixedOverridePrice Float?
+  propertyId         String?
+  roomType           String?
+  roomId             String?
+  isActive           Boolean  @default(true)
+  createdAt          DateTime @default(now())
+}
+
+model RoomBlock {
+  id        String   @id @default(cuid())
+  roomId    String
+  startAt   DateTime
+  endAt     DateTime
+  reason    String?
+  createdAt DateTime @default(now())
+
+  room      Room     @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, startAt, endAt])
+}
+
+model SiteSetting {
+  id                    String   @id @default("default")
+  hotline               String   @default("0363883051")
+  zaloPhone             String   @default("0363883051")
+  email                 String   @default("23residence.business@gmail.com")
+  address               String   @default("Số 92, Đào Tấn, Ba Đình, Hà Nội")
+  facebookUrl           String?
+  tiktokUrl             String?
+  mapEmbedUrl           String?
+  vietqrBankId          String?
+  vietqrAccountNo       String?
+  vietqrAccountName     String?
+  holdMinutes           Int      @default(30)
+  cleaningBufferMinutes Int      @default(60)
+  slotStepMinutes       Int      @default(60)
+  weekendDays           Int[]    @default([5, 6, 0])
+  hourlyOvertimeRate    Float    @default(0.15)
+  openHour              Int      @default(0)
+  closeHour             Int      @default(24)
+  cancellationPolicy    String?
+  cancellationPolicyEn  String?
+  updatedAt             DateTime @updatedAt
 }
