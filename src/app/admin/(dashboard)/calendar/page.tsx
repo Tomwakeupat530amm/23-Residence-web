@@ -1,5 +1,9 @@
 import { prisma } from '@/lib/prisma';
 import CalendarGrid from './CalendarGrid';
+import RoomBlocksPanel, {
+  type RoomBlockItem,
+  type RoomBlockRoomOption,
+} from '@/components/admin/RoomBlocksPanel';
 import Link from 'next/link';
 import {
   addDaysToDateStr,
@@ -7,7 +11,13 @@ import {
   getVietnamTodayStr,
   parseVietnamDateTime,
 } from '@/lib/booking';
-import { Building2, CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  Building2,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Lock,
+} from 'lucide-react';
 
 function formatDisplayDate(dateStr: string): string {
   const [y, m, d] = dateStr.split('-');
@@ -33,7 +43,9 @@ export default async function CalendarPage({
   const rawDays = Array.isArray(daysParam) ? daysParam[0] : daysParam;
 
   const daysCount: 15 | 30 = rawDays === '30' ? 30 : 15;
-  const todayDate = getVietnamTodayStr();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const todayDate = getVietnamTodayStr(now);
 
   let activeStartStr = todayDate;
   if (startDateStrParam && /^\d{4}-\d{2}-\d{2}$/.test(startDateStrParam)) {
@@ -65,25 +77,84 @@ export default async function CalendarPage({
       ? rawPropertyId
       : undefined;
 
-  const properties = await prisma.property.findMany({
-    where: selectedPropertyId ? { id: selectedPropertyId } : undefined,
-    orderBy: {
-      name: 'asc',
-    },
-    include: {
-      rooms: {
-        orderBy: {
-          name: 'asc',
-        },
-        include: {
-          bookings: {
-            where: buildActiveBookingOverlapWhere(startDate, endDate),
-            include: { guest: true },
+  const [properties, roomBlocksRaw] = await Promise.all([
+    prisma.property.findMany({
+      where: selectedPropertyId ? { id: selectedPropertyId } : undefined,
+      orderBy: {
+        name: 'asc',
+      },
+      include: {
+        rooms: {
+          orderBy: {
+            name: 'asc',
+          },
+          include: {
+            bookings: {
+              where: buildActiveBookingOverlapWhere(startDate, endDate),
+              include: { guest: true },
+            },
           },
         },
       },
+    }),
+    prisma.roomBlock.findMany({
+      where: {
+        endAt: { gte: startDate },
+        ...(selectedPropertyId
+          ? { room: { propertyId: selectedPropertyId } }
+          : {}),
+      },
+      include: {
+        room: {
+          select: {
+            id: true,
+            name: true,
+            property: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: {
+        startAt: 'asc',
+      },
+    }),
+  ]);
+
+  const serializedRoomBlocks: RoomBlockItem[] = roomBlocksRaw.map((block) => ({
+    id: block.id,
+    roomId: block.roomId,
+    startAt: block.startAt.toISOString(),
+    endAt: block.endAt.toISOString(),
+    reason: block.reason,
+    createdAt: block.createdAt.toISOString(),
+    room: {
+      id: block.room.id,
+      name: block.room.name,
+      property: {
+        id: block.room.property.id,
+        name: block.room.property.name,
+      },
     },
-  });
+  }));
+
+  const activeRoomsForBlocks: RoomBlockRoomOption[] = properties.flatMap(
+    (prop) =>
+      prop.rooms
+        .filter((room) => room.status !== 'MAINTENANCE')
+        .map((room) => ({
+          id: room.id,
+          name: room.name,
+          status: room.status,
+          property: {
+            id: prop.id,
+            name: prop.name,
+          },
+        }))
+  );
 
   const totalRoomsShown = properties.reduce(
     (sum, prop) => sum + prop.rooms.length,
@@ -146,6 +217,17 @@ export default async function CalendarPage({
                 phòng đang hoạt động ({properties.length} cơ sở)
               </span>
             </span>
+            <a
+              href="#room-blocks"
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+                serializedRoomBlocks.length > 0
+                  ? 'bg-[#171310] text-[#e3c882] ring-1 ring-[#cba858]/40 hover:bg-[#2C261F]'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              <Lock className="w-3 h-3" />
+              <span>{serializedRoomBlocks.length} khóa giờ</span>
+            </a>
           </div>
         </div>
 
@@ -246,6 +328,13 @@ export default async function CalendarPage({
         properties={properties}
         startDate={startDate}
         daysCount={daysCount}
+      />
+
+      {/* Maintenance / Manual Hour-level Room Blocks */}
+      <RoomBlocksPanel
+        blocks={serializedRoomBlocks}
+        rooms={activeRoomsForBlocks}
+        nowIso={nowIso}
       />
     </div>
   );
