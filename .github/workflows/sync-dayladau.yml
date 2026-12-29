@@ -1,0 +1,27 @@
+name: Sync Dayladau Calendar
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Trigger Dayladau sync endpoint
+        env:
+          SYNC_ENDPOINT_URL: ${{ secrets.SYNC_ENDPOINT_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "${SYNC_ENDPOINT_URL}" ] || [ -z "${CRON_SECRET}" ]; then
+            echo "::notice::Dayladau sync skipped: SYNC_ENDPOINT_URL or CRON_SECRET is not configured yet."
+            exit 0
+          fi
+
+          curl -fsS --max-time 30 \
+            -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            "${SYNC_ENDPOINT_URL}"
+          echo ""

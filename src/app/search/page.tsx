@@ -2,6 +2,7 @@ import React from 'react';
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
+import { ensureDayladauFresh } from '@/lib/dayladau';
 import { getSiteSettings } from '@/lib/settings';
 import { BookingProgress } from '@/components/ui/BookingProgress';
 import {
@@ -110,6 +111,7 @@ export default async function SearchPage({ searchParams }: Props) {
     }
   }
 
+  await ensureDayladauFresh();
   const settings = await getSiteSettings();
   const openHour = Math.max(0, Math.min(23, settings.openHour ?? 0));
   const windowStart = parseVietnamDateTime(

@@ -18,6 +18,7 @@ import {
   type ComboSegment,
 } from '@/lib/combo-engine';
 import { getSiteSettings } from '@/lib/settings';
+import { ensureDayladauFresh } from '@/lib/dayladau';
 import { escapeTelegramHtml, sendTelegramMessage } from '@/lib/notify';
 
 const NAIVE_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
@@ -252,6 +253,8 @@ export async function createBooking(formData: FormData) {
 
   let newBookingId = '';
   let doubleBookingDetected = false;
+
+  await ensureDayladauFresh();
 
   const MAX_RETRIES = 2;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
