@@ -6,6 +6,7 @@ import {
   getVietnamTodayStr,
   parseVietnamDateTime,
 } from '@/lib/booking';
+import { ensureDayladauFresh } from '@/lib/dayladau';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,6 +74,7 @@ export async function GET(request: Request) {
     }
 
     const windowEnd = new Date(windowStart.getTime() + hours * 60 * 60 * 1000);
+    await ensureDayladauFresh();
     const settings = await getSiteSettings();
 
     // Look back by the maximum possible cleaning buffer so trailing BUFFER intervals
