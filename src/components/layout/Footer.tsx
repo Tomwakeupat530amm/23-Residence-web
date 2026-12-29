@@ -7,9 +7,34 @@ import Image from 'next/image';
 import { motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
 import { buildZaloUrl, DEFAULT_HOTLINE } from '@/lib/booking';
+import type { SiteSettingsDTO } from '@/lib/settings';
 
-export function Footer() {
+const DEFAULT_EMAIL = '23residence.business@gmail.com';
+const DEFAULT_ADDRESS = 'Số 92, Đào Tấn, Ba Đình, Hà Nội';
+
+export interface FooterProps {
+  settings?: Partial<SiteSettingsDTO>;
+}
+
+function normalizeExternalUrl(raw?: string | null): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return null;
+  if (trimmed.includes('.')) return `https://${trimmed}`;
+  return null;
+}
+
+export function Footer({ settings }: FooterProps = {}) {
   const t = useTranslations('Footer');
+
+  const hotline = settings?.hotline?.trim() || DEFAULT_HOTLINE;
+  const zaloPhone = settings?.zaloPhone?.trim() || hotline;
+  const email = settings?.email?.trim() || DEFAULT_EMAIL;
+  const address = settings?.address?.trim() || DEFAULT_ADDRESS;
+  const facebookUrl = normalizeExternalUrl(settings?.facebookUrl);
+  const tiktokUrl = normalizeExternalUrl(settings?.tiktokUrl);
+
   return (
     <motion.footer 
       initial={{ opacity: 0, y: 30 }}
@@ -33,9 +58,9 @@ export function Footer() {
             <p className="text-sm leading-relaxed">
               {t('desc')}
             </p>
-            <div className="flex gap-4 mt-2">
+            <div className="flex flex-wrap gap-3 mt-2">
               <a
-                href={buildZaloUrl(DEFAULT_HOTLINE)}
+                href={buildZaloUrl(zaloPhone)}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Zalo 23 Residence"
@@ -45,21 +70,59 @@ export function Footer() {
                 <MessageCircle size={18} />
               </a>
               <a
-                href={`tel:${DEFAULT_HOTLINE}`}
-                aria-label={`Hotline ${DEFAULT_HOTLINE}`}
-                title={DEFAULT_HOTLINE}
+                href={`tel:${hotline}`}
+                aria-label={`Hotline ${hotline}`}
+                title={hotline}
                 className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
               >
                 <Phone size={18} />
               </a>
               <a
-                href="mailto:23residence.business@gmail.com"
+                href={`mailto:${email}`}
                 aria-label="Email 23 Residence"
-                title="23residence.business@gmail.com"
+                title={email}
                 className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
               >
                 <Mail size={18} />
               </a>
+              {facebookUrl && (
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Facebook 23 Residence"
+                  title="Facebook"
+                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="w-[18px] h-[18px]"
+                  >
+                    <path d="M13.5 21v-7.5h2.5l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.7 1.3-3.7 3.8v2.4H8v3h2.6V21h2.9Z" />
+                  </svg>
+                </a>
+              )}
+              {tiktokUrl && (
+                <a
+                  href={tiktokUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="TikTok 23 Residence"
+                  title="TikTok"
+                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                    className="w-[18px] h-[18px]"
+                  >
+                    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64 2.93 2.93 0 0 1 .88.13V9.4a6.84 6.84 0 0 0-1-.05A6.33 6.33 0 0 0 5 20.1a6.34 6.34 0 0 0 10.86-4.43v-7a8.16 8.16 0 0 0 4.77 1.52v-3.4a4.85 4.85 0 0 1-1-.1Z" />
+                  </svg>
+                </a>
+              )}
             </div>
           </div>
 
@@ -84,15 +147,15 @@ export function Footer() {
             <ul className="flex flex-col gap-4">
               <li className="flex items-start gap-3 text-sm">
                 <MapPin className="text-primary-gold shrink-0 mt-1" size={18} />
-                <span>Số 92, Đào Tấn, Ba Đình, Hà Nội</span>
+                <span>{address}</span>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Phone className="text-primary-gold shrink-0" size={18} />
-                <a href={`tel:${DEFAULT_HOTLINE}`} className="hover:text-primary-gold transition-colors">{DEFAULT_HOTLINE}</a>
+                <a href={`tel:${hotline}`} className="hover:text-primary-gold transition-colors">{hotline}</a>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Mail className="text-primary-gold shrink-0" size={18} />
-                <a href="mailto:23residence.business@gmail.com" className="hover:text-primary-gold transition-colors">23residence.business@gmail.com</a>
+                <a href={`mailto:${email}`} className="hover:text-primary-gold transition-colors">{email}</a>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Clock className="text-primary-gold shrink-0" size={18} />

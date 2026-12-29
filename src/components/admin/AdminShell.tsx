@@ -9,6 +9,7 @@ import {
   CalendarRange,
   Building2,
   BedDouble,
+  BadgeDollarSign,
   Users,
   Images,
   Sparkles,
@@ -76,6 +77,11 @@ const NAV_ITEMS: NavItem[] = [
     icon: BedDouble,
   },
   {
+    href: '/admin/pricing',
+    label: 'Bảng giá & Combo',
+    icon: BadgeDollarSign,
+  },
+  {
     href: '/admin/guests',
     label: 'Khách hàng',
     icon: Users,
@@ -113,11 +119,11 @@ function getBadgeClasses(
   if (isActive) {
     switch (tone) {
       case 'amber':
-        return 'bg-amber-400/25 text-amber-200 ring-1 ring-amber-300/30';
+        return 'bg-[#cba858]/25 text-[#f3dca0] ring-1 ring-[#cba858]/40';
       case 'rose':
-        return 'bg-rose-400/25 text-rose-200 ring-1 ring-rose-300/30';
+        return 'bg-rose-400/25 text-rose-200 ring-1 ring-rose-300/35';
       case 'blue':
-        return 'bg-sky-400/25 text-sky-200 ring-1 ring-sky-300/30';
+        return 'bg-sky-400/25 text-sky-200 ring-1 ring-sky-300/35';
       default:
         return 'bg-white/15 text-white';
     }
@@ -170,20 +176,20 @@ export default function AdminShell({
   const renderSidebarContent = (onNavigate?: () => void) => (
     <div className="flex h-full flex-col bg-white">
       {/* Brand header */}
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-stone-200/80 px-5">
+      <div className="flex h-16 shrink-0 items-center justify-between bg-[#171310] border-b border-[#cba858]/25 px-5">
         <Link
           href="/admin"
           onClick={onNavigate}
           className="flex items-center gap-2.5 group"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#2C261F] text-xs font-heading font-semibold tracking-wider text-[#cba858] shadow-xs">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#cba858]/15 text-xs font-heading font-semibold tracking-wider text-[#cba858] ring-1 ring-[#cba858]/40 shadow-xs">
             23
           </span>
           <div className="leading-tight">
-            <span className="block text-sm font-heading font-semibold tracking-[0.16em] uppercase text-[#2C261F] group-hover:text-[#cba858] transition-colors">
+            <span className="block text-sm font-heading font-semibold tracking-[0.16em] uppercase text-[#FDFBF7] group-hover:text-[#cba858] transition-colors">
               23 Residence
             </span>
-            <span className="block text-[10px] font-medium tracking-[0.2em] uppercase text-stone-400">
+            <span className="block text-[10px] font-medium tracking-[0.2em] uppercase text-[#cba858]/75">
               CMS Quản trị
             </span>
           </div>
@@ -194,7 +200,7 @@ export default function AdminShell({
             type="button"
             onClick={onNavigate}
             aria-label="Đóng menu điều hướng"
-            className="rounded-lg p-1.5 text-stone-500 hover:bg-stone-100 hover:text-[#2C261F] transition-colors lg:hidden"
+            className="rounded-lg p-1.5 text-stone-300 hover:bg-white/10 hover:text-white transition-colors lg:hidden"
           >
             <X className="h-5 w-5" />
           </button>
@@ -217,18 +223,24 @@ export default function AdminShell({
               href={item.href}
               onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
-              className={`group flex items-center justify-between gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
+              className={`group relative flex items-center justify-between gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-all ${
                 active
-                  ? 'bg-[#2C261F] text-white shadow-xs'
-                  : 'text-stone-600 hover:bg-[#FDFBF7] hover:text-[#2C261F]'
+                  ? 'bg-[#171310] text-[#FDFBF7] shadow-sm ring-1 ring-[#cba858]/35'
+                  : 'text-stone-600 hover:bg-[#F7F2E8] hover:text-[#171310]'
               }`}
             >
+              {active && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 h-5 w-1 rounded-r-full bg-[#cba858]"
+                />
+              )}
               <span className="flex min-w-0 items-center gap-3">
                 <Icon
                   className={`h-4 w-4 shrink-0 transition-colors ${
                     active
                       ? 'text-[#cba858]'
-                      : 'text-stone-400 group-hover:text-[#cba858]'
+                      : 'text-stone-400 group-hover:text-[#b6923f]'
                   }`}
                 />
                 <span className="truncate">{item.label}</span>
@@ -349,7 +361,7 @@ export default function AdminShell({
 
             <Link
               href="/admin/bookings"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#2C261F] px-3 py-1.5 text-xs sm:text-sm font-medium text-white shadow-xs hover:bg-[#cba858] transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#171310] px-3 py-1.5 text-xs sm:text-sm font-medium text-[#FDFBF7] ring-1 ring-[#cba858]/30 shadow-xs hover:bg-[#cba858] hover:text-[#171310] transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Đặt phòng</span>

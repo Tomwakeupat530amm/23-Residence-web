@@ -3,6 +3,7 @@ import { Montserrat, Playfair_Display } from "next/font/google";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 import { FloatingContact } from '@/components/ui/FloatingContact';
+import { getSiteSettings } from '@/lib/settings';
 import "./globals.css";
 
 const montserrat = Montserrat({
@@ -33,8 +34,11 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getLocale();
-  const messages = await getMessages();
+  const [locale, messages, settings] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getSiteSettings(),
+  ]);
 
   return (
     <html
@@ -44,7 +48,10 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider messages={messages} locale={locale}>
           {children}
-          <FloatingContact />
+          <FloatingContact
+            zaloPhone={settings.zaloPhone}
+            hotline={settings.hotline}
+          />
         </NextIntlClientProvider>
       </body>
     </html>
