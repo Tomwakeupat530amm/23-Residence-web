@@ -13,7 +13,6 @@ import {
   AlertTriangle,
   ArrowRight,
   Calendar,
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -172,6 +171,11 @@ interface RoomCardData {
   collision: CollisionInfo | null;
   unavailableBadge: string | null;
   quote: QuoteResult | null;
+  upsell4h: {
+    diff: number;
+    combo: ComboDefinition;
+    endAt4h: Date;
+  } | null;
   miniSlots: {
     slot: TimeSlotColumn;
     evalResult: SlotEvaluation;
@@ -260,6 +264,41 @@ function formatShortDate(dateStr: string): string {
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
   return `${parts[2]}/${parts[1]}`;
+}
+
+function formatFullDateWithWeekday(dateStr: string, isEn: boolean): string {
+  try {
+    const parts = dateStr.split('-');
+    if (parts.length !== 3) return dateStr;
+    const dt = parseVietnamDateTime(dateStr, '12:00');
+    const dow = getVietnamDateParts(dt).dayOfWeek;
+    const label = isEn ? WEEKDAY_SHORT_EN[dow] : WEEKDAY_SHORT_VI[dow];
+    return `${label}, ${parts[2]}/${parts[1]}/${parts[0]}`;
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatCrossDayEndLabel(
+  endAt: Date,
+  selectedDate: string,
+  isEn: boolean
+): string {
+  const ep = getVietnamDateParts(endAt);
+  const hm = `${pad2(ep.hour)}:${pad2(ep.minute)}`;
+  const nextDayStr = addDaysToDateStr(selectedDate, 1);
+  if (isEn) {
+    if (ep.dateStr === nextDayStr) {
+      return `→ ${hm} tomorrow (${formatShortDate(ep.dateStr)})`;
+    }
+    return `→ ${hm} (${formatShortDate(ep.dateStr)})`;
+  }
+  if (ep.dateStr === nextDayStr) {
+    const partOfDay =
+      ep.hour < 12 ? 'sáng mai' : ep.hour < 18 ? 'chiều mai' : 'tối mai';
+    return `→ ${hm} ${partOfDay} (${formatShortDate(ep.dateStr)})`;
+  }
+  return `→ ${hm} (${formatShortDate(ep.dateStr)})`;
 }
 
 function formatDateWithWeekday(dateStr: string, isEn: boolean): string {
@@ -907,6 +946,524 @@ function normalizeApiRooms(
     .filter((x): x is TimelineRoom => x !== null);
 }
 
+interface ExpandedSlotPickerProps {
+  card: RoomCardData;
+  detailedSlots: TimeSlotColumn[];
+  startAt: Date;
+  endAt: Date;
+  fromDateStr: string;
+  fromTimeStr: string;
+  toDateStr: string;
+  toTimeStr: string;
+  selectedDate: string;
+  todayVN: string;
+  tomorrowVN: string;
+  nowMs: number;
+  timeOptions: string[];
+  isEn: boolean;
+  isPickingThisRoom: boolean;
+  roomHint: string | null;
+  hoverSlotMs: number | null;
+  onHoverSlot: (ms: number | null) => void;
+  onDonePicking: () => void;
+  onCustomFromChange: (dateStr: string, timeStr: string) => void;
+  onCustomToChange: (dateStr: string, timeStr: string) => void;
+  onQuickAdjustEndHours: (room: TimelineRoom, deltaHours: number) => void;
+  onSlotClick: (
+    room: TimelineRoom,
+    slot: TimeSlotColumn,
+    evalResult: SlotEvaluation
+  ) => void;
+}
+
+function ExpandedSlotPicker({
+  card,
+  detailedSlots,
+  startAt,
+  endAt,
+  fromDateStr,
+  fromTimeStr,
+  toDateStr,
+  toTimeStr,
+  selectedDate,
+  todayVN,
+  tomorrowVN,
+  nowMs,
+  timeOptions,
+  isEn,
+  isPickingThisRoom,
+  roomHint,
+  hoverSlotMs,
+  onHoverSlot,
+  onDonePicking,
+  onCustomFromChange,
+  onCustomToChange,
+  onQuickAdjustEndHours,
+  onSlotClick,
+}: ExpandedSlotPickerProps) {
+  const { room, bufferMinutes, quote, collision } = card;
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const isRoomFreeForRange = collision === null;
+
+  const nextSelectedDate = useMemo(
+    () => addDaysToDateStr(selectedDate, 1),
+    [selectedDate]
+  );
+
+  // Group detailed slots cleanly by dateStr so each day gets a clear header (no tiny "+1" tags)
+  const dayGroups = useMemo(() => {
+    const groups: {
+      dateStr: string;
+      headerLabel: string;
+      slots: TimeSlotColumn[];
+    }[] = [];
+    for (const slot of detailedSlots) {
+      let grp = groups[groups.length - 1];
+      if (!grp || grp.dateStr !== slot.dateStr) {
+        let headerLabel: string;
+        if (slot.dateStr === todayVN) {
+          headerLabel = isEn
+            ? `Today ${formatShortDate(slot.dateStr)}`
+            : `Hôm nay ${formatShortDate(slot.dateStr)}`;
+        } else if (slot.dateStr === tomorrowVN) {
+          headerLabel = isEn
+            ? `Tomorrow ${formatShortDate(slot.dateStr)}`
+            : `Ngày mai ${formatShortDate(slot.dateStr)}`;
+        } else {
+          headerLabel = formatDateWithWeekday(slot.dateStr, isEn);
+        }
+        grp = { dateStr: slot.dateStr, headerLabel, slots: [] };
+        groups.push(grp);
+      }
+      grp.slots.push(slot);
+    }
+    return groups;
+  }, [detailedSlots, todayVN, tomorrowVN, isEn]);
+
+  const checkInDateOptions = useMemo(() => {
+    const set = new Set<string>([selectedDate, nextSelectedDate]);
+    if (fromDateStr) set.add(fromDateStr);
+    return Array.from(set).sort();
+  }, [selectedDate, nextSelectedDate, fromDateStr]);
+
+  const checkOutDateOptions = useMemo(() => {
+    const set = new Set<string>([selectedDate, nextSelectedDate]);
+    if (toDateStr) set.add(toDateStr);
+    return Array.from(set)
+      .filter((d) => d >= fromDateStr)
+      .sort();
+  }, [selectedDate, nextSelectedDate, toDateStr, fromDateStr]);
+
+  // Auto-scroll smoothly on mount/expand so the Check-in ("Vào") slot is clearly visible
+  useEffect(() => {
+    const container = scrollRef.current;
+    if (!container) return;
+    const frameId = requestAnimationFrame(() => {
+      const target =
+        container.querySelector<HTMLElement>('[data-checkin-slot="true"]') ??
+        container.querySelector<HTMLElement>('[data-first-free-slot="true"]');
+      if (!target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      const desiredLeft =
+        container.scrollLeft + (targetRect.left - containerRect.left) - 24;
+      container.scrollTo({
+        left: Math.max(0, desiredLeft),
+        behavior: 'smooth',
+      });
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [room.id, selectedDate]);
+
+  const handleScrollStep = (direction: -1 | 1) => {
+    const container = scrollRef.current;
+    if (!container) return;
+    container.scrollBy({
+      left: direction * 240,
+      behavior: 'smooth',
+    });
+  };
+
+  const durationMin = Math.max(
+    0,
+    Math.round((endAt.getTime() - startAt.getTime()) / 60_000)
+  );
+  const canDecrease1h = endAt.getTime() - 60 * 60_000 > startAt.getTime();
+  let firstFreeMarked = false;
+
+  return (
+    <div className="pt-2.5 border-t border-[#cba858]/20 space-y-3">
+      {/* Top 2 clear editable summary boxes: Nhận phòng + Trả phòng with -1h / +1h */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {/* Check-in box */}
+        <div className="bg-[#FDFBF7] border border-[#cba858]/35 rounded-lg px-2.5 py-2 flex flex-col gap-1">
+          <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8a6d29]">
+            {isEn ? 'Check-in' : 'Nhận phòng'}
+          </span>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171310]">
+            <select
+              aria-label={isEn ? 'Check-in date' : 'Ngày nhận phòng'}
+              value={fromDateStr}
+              onChange={(e) => onCustomFromChange(e.target.value, fromTimeStr)}
+              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+            >
+              {checkInDateOptions.map((d) => (
+                <option key={d} value={d}>
+                  {formatDateWithWeekday(d, isEn)}
+                </option>
+              ))}
+            </select>
+            <span className="text-[#cba858]">•</span>
+            <select
+              aria-label={isEn ? 'Check-in time' : 'Giờ nhận phòng'}
+              value={
+                timeOptions.includes(fromTimeStr) ? fromTimeStr : timeOptions[0]
+              }
+              onChange={(e) => onCustomFromChange(fromDateStr, e.target.value)}
+              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+            >
+              {timeOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* Check-out box + compact -1h / +1h quick-adjust */}
+        <div className="bg-[#FDFBF7] border border-[#cba858]/35 rounded-lg px-2.5 py-2 flex flex-col gap-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8a6d29]">
+              {isEn ? 'Check-out' : 'Trả phòng'}
+            </span>
+            <div className="inline-flex items-center gap-1">
+              <button
+                type="button"
+                disabled={!canDecrease1h}
+                onClick={() => onQuickAdjustEndHours(room, -1)}
+                title={isEn ? '1 hour earlier' : 'Giảm 1 giờ'}
+                className="px-1.5 py-0.5 rounded border border-[#cba858]/40 bg-white text-[10px] font-bold text-[#5a4a37] hover:bg-[#cba858]/20 hover:border-[#cba858] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+              >
+                -1h
+              </button>
+              <button
+                type="button"
+                onClick={() => onQuickAdjustEndHours(room, 1)}
+                title={isEn ? '1 hour later' : 'Thêm 1 giờ'}
+                className="px-1.5 py-0.5 rounded border border-[#cba858]/40 bg-white text-[10px] font-bold text-[#5a4a37] hover:bg-[#cba858]/20 hover:border-[#cba858] transition-colors cursor-pointer"
+              >
+                +1h
+              </button>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171310]">
+            <select
+              aria-label={isEn ? 'Check-out date' : 'Ngày trả phòng'}
+              value={toDateStr}
+              onChange={(e) => onCustomToChange(e.target.value, toTimeStr)}
+              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+            >
+              {checkOutDateOptions.map((d) => (
+                <option key={d} value={d}>
+                  {formatDateWithWeekday(d, isEn)}
+                </option>
+              ))}
+            </select>
+            <span className="text-[#cba858]">•</span>
+            <select
+              aria-label={isEn ? 'Check-out time' : 'Giờ trả phòng'}
+              value={
+                timeOptions.includes(toTimeStr) ? toTimeStr : timeOptions[0]
+              }
+              onChange={(e) => onCustomToChange(toDateStr, e.target.value)}
+              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+            >
+              {timeOptions.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Helper prompt + scroll hint */}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <span className="font-medium text-[#5a4a37]">
+          {isPickingThisRoom ? (
+            <span className="text-[#8a6d29] font-semibold">
+              {isEn
+                ? `Check-in ${formatVnDateHm(startAt)} — tap check-out hour`
+                : `Giờ vào ${formatVnDateHm(startAt)} — bấm chọn giờ trả phòng`}
+            </span>
+          ) : isEn ? (
+            'Tap check-in hour, then tap check-out hour'
+          ) : (
+            'Bấm giờ nhận phòng, rồi bấm giờ trả phòng'
+          )}
+        </span>
+        {isPickingThisRoom && (
+          <button
+            type="button"
+            onClick={onDonePicking}
+            className="text-[11px] font-semibold text-[#8a6d29] underline cursor-pointer"
+          >
+            {isEn ? 'Done' : 'Xong'}
+          </button>
+        )}
+      </div>
+
+      {roomHint && (
+        <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded px-2.5 py-1.5">
+          {roomHint}
+        </p>
+      )}
+
+      {/* Single clean visual slot picker grouped under day headers with subtle ‹ › scroll buttons */}
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => handleScrollStep(-1)}
+          aria-label={isEn ? 'Scroll earlier hours' : 'Xem giờ trước'}
+          className="w-6 h-11 rounded-md border border-[#cba858]/30 bg-[#FDFBF7] hover:bg-[#cba858]/15 hover:border-[#cba858] text-[#5a4a37] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+        >
+          <ChevronLeft size={14} />
+        </button>
+
+        <div
+          ref={scrollRef}
+          className="flex-1 min-w-0 overflow-x-auto pb-1.5 [scrollbar-width:thin] [scrollbar-color:rgba(203,168,88,0.45)_transparent] [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-[#cba858]/40 hover:[&::-webkit-scrollbar-thumb]:bg-[#cba858]/70"
+          onMouseLeave={() => onHoverSlot(null)}
+        >
+          <div className="inline-flex items-start min-w-max">
+            {dayGroups.map((group, groupIdx) => (
+              <div
+                key={group.dateStr}
+                className={`flex flex-col gap-1.5 ${
+                  groupIdx > 0
+                    ? 'ml-2 pl-2.5 border-l border-[#cba858]/35'
+                    : ''
+                }`}
+              >
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#8a6d29] px-0.5 select-none">
+                  {group.headerLabel}
+                </span>
+                <div className="inline-flex gap-1">
+                  {group.slots.map((slot) => {
+                    const evalRes = evaluateSlotStatus(
+                      room,
+                      slot,
+                      nowMs,
+                      bufferMinutes,
+                      isEn
+                    );
+
+                    const isCheckInSlot =
+                      slot.startMs === startAt.getTime() &&
+                      (isRoomFreeForRange || isPickingThisRoom);
+                    const isCheckOutSlot =
+                      !isPickingThisRoom &&
+                      isRoomFreeForRange &&
+                      slot.startMs === endAt.getTime();
+                    const isMiddleStaySlot =
+                      !isPickingThisRoom &&
+                      isRoomFreeForRange &&
+                      evalRes.status === 'FREE' &&
+                      slot.startMs > startAt.getTime() &&
+                      slot.startMs < endAt.getTime();
+
+                    const isHoverOut =
+                      isPickingThisRoom &&
+                      hoverSlotMs !== null &&
+                      slot.startMs === hoverSlotMs &&
+                      slot.startMs > startAt.getTime();
+                    const isHoverMiddle =
+                      isPickingThisRoom &&
+                      hoverSlotMs !== null &&
+                      evalRes.status === 'FREE' &&
+                      slot.startMs > startAt.getTime() &&
+                      slot.startMs < hoverSlotMs;
+
+                    const canBeCheckoutBoundary =
+                      isPickingThisRoom &&
+                      slot.startMs > startAt.getTime() &&
+                      evalRes.status !== 'PAST' &&
+                      checkRangeCollision(
+                        room,
+                        startAt,
+                        slot.start,
+                        nowMs,
+                        bufferMinutes,
+                        isEn
+                      ) === null;
+
+                    const isClickable =
+                      evalRes.status === 'FREE' || canBeCheckoutBoundary;
+
+                    const isFirstFree =
+                      !firstFreeMarked && evalRes.status === 'FREE';
+                    if (isFirstFree) firstFreeMarked = true;
+
+                    let btnClass =
+                      'w-11 h-12 rounded-md border flex flex-col items-center justify-center text-[10px] font-semibold transition-all select-none shrink-0 ';
+
+                    if (isCheckInSlot) {
+                      btnClass +=
+                        'bg-[#171310] border-[#171310] text-[#e6c88a] shadow-sm cursor-pointer ring-1 ring-[#cba858]/60';
+                    } else if (isCheckOutSlot) {
+                      btnClass +=
+                        'bg-[#fdf6e3] border-2 border-[#b88d2f] text-[#171310] shadow-xs ' +
+                        (isClickable ? 'cursor-pointer' : 'cursor-default');
+                    } else if (isHoverOut && isClickable) {
+                      btnClass +=
+                        'bg-[#fdf6e3] border-2 border-[#cba858] text-[#171310] cursor-pointer';
+                    } else if (isMiddleStaySlot) {
+                      btnClass +=
+                        'bg-[#cba858]/25 border-[#cba858]/55 text-[#2C261F] hover:bg-[#cba858]/35 cursor-pointer';
+                    } else if (isHoverMiddle) {
+                      btnClass +=
+                        'bg-[#cba858]/20 border-[#cba858]/50 text-[#2C261F] cursor-pointer';
+                    } else if (evalRes.status === 'PAST') {
+                      btnClass +=
+                        'bg-stone-100 border-stone-200 text-stone-300 cursor-not-allowed';
+                    } else if (evalRes.status === 'BLOCK') {
+                      btnClass +=
+                        'bg-slate-200/80 border-slate-300 text-slate-500 cursor-not-allowed';
+                    } else if (
+                      evalRes.status === 'BOOKED' ||
+                      evalRes.status === 'HOLD'
+                    ) {
+                      btnClass += canBeCheckoutBoundary
+                        ? 'bg-[#25201b]/85 border-[#cba858]/70 text-[#e6c88a] cursor-pointer'
+                        : 'bg-[#25201b]/80 border-[#25201b]/80 text-[#e6c88a]/70 cursor-not-allowed';
+                    } else if (evalRes.status === 'BUFFER') {
+                      btnClass += canBeCheckoutBoundary
+                        ? 'bg-amber-100 border-[#cba858] text-amber-900 cursor-pointer'
+                        : 'bg-amber-100/80 border-amber-300/80 text-amber-800/85 cursor-not-allowed';
+                    } else {
+                      btnClass +=
+                        'bg-[#FDFBF7] border-[#cba858]/35 text-[#2C261F] hover:bg-[#cba858]/15 hover:border-[#cba858] cursor-pointer';
+                    }
+
+                    let subLabel: React.ReactNode = '';
+                    if (isCheckInSlot) {
+                      subLabel = (
+                        <span className="text-[9px] font-bold tracking-wide text-[#e6c88a]">
+                          {isEn ? 'In' : 'Vào'}
+                        </span>
+                      );
+                    } else if (isCheckOutSlot || (isHoverOut && isClickable)) {
+                      subLabel = (
+                        <span className="text-[9px] font-bold tracking-wide text-[#8a6d29]">
+                          {isEn ? 'Out' : 'Ra'}
+                        </span>
+                      );
+                    } else if (isMiddleStaySlot || isHoverMiddle) {
+                      subLabel = (
+                        <span
+                          aria-hidden="true"
+                          className="w-3 h-[2px] rounded-full bg-[#b88d2f]/60 block"
+                        />
+                      );
+                    } else if (evalRes.status === 'BUFFER') {
+                      subLabel = isEn ? 'Clean' : 'Dọn';
+                    } else if (evalRes.status === 'HOLD') {
+                      subLabel = isEn ? 'Hold' : 'Giữ';
+                    } else if (evalRes.status === 'BOOKED') {
+                      subLabel = isEn ? 'Full' : 'Kín';
+                    } else if (evalRes.status === 'BLOCK') {
+                      subLabel = <Wrench size={10} />;
+                    }
+
+                    return (
+                      <button
+                        key={slot.index}
+                        type="button"
+                        data-checkin-slot={isCheckInSlot ? 'true' : undefined}
+                        data-first-free-slot={isFirstFree ? 'true' : undefined}
+                        disabled={!isClickable}
+                        title={
+                          isCheckInSlot
+                            ? isEn
+                              ? `Check-in: ${slot.timeStr}`
+                              : `Giờ nhận phòng: ${slot.timeStr}`
+                            : isCheckOutSlot
+                              ? isEn
+                                ? `Check-out: ${slot.timeStr}`
+                                : `Giờ trả phòng: ${slot.timeStr}`
+                              : canBeCheckoutBoundary &&
+                                  evalRes.status !== 'FREE'
+                                ? isEn
+                                  ? `Select ${slot.timeStr} as check-out`
+                                  : `Chọn ${slot.timeStr} làm giờ trả phòng`
+                                : evalRes.tooltip
+                        }
+                        onClick={() => onSlotClick(room, slot, evalRes)}
+                        onMouseEnter={() => {
+                          if (isPickingThisRoom && isClickable) {
+                            onHoverSlot(slot.startMs);
+                          }
+                        }}
+                        className={btnClass}
+                      >
+                        <span className="leading-none">{slot.timeStr}</span>
+                        <span className="mt-1 leading-none text-[9px] font-medium opacity-85 h-3 flex items-center justify-center">
+                          {subLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => handleScrollStep(1)}
+          aria-label={isEn ? 'Scroll later hours' : 'Xem giờ sau'}
+          className="w-6 h-11 rounded-md border border-[#cba858]/30 bg-[#FDFBF7] hover:bg-[#cba858]/15 hover:border-[#cba858] text-[#5a4a37] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+        >
+          <ChevronRight size={14} />
+        </button>
+      </div>
+
+      {/* Crisp 1-line summary beneath */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-[11px] border ${
+          isRoomFreeForRange
+            ? 'bg-[#FDFBF7] border-[#cba858]/30 text-[#2C261F]'
+            : 'bg-amber-50/80 border-amber-200 text-amber-900'
+        }`}
+      >
+        <span className="font-medium">
+          <strong className="text-[#8a6d29]">
+            {isEn ? 'Selected:' : 'Đã chọn:'}
+          </strong>{' '}
+          {fromTimeStr} ({formatShortDate(fromDateStr)}) → {toTimeStr} (
+          {formatShortDate(toDateStr)}) • {formatDurationHuman(durationMin, isEn)}
+          {quote && (
+            <>
+              {' — '}
+              <strong className="text-[#171310]">
+                {formatMoney(quote.totalPrice, isEn)}
+              </strong>
+            </>
+          )}
+        </span>
+        {collision && (
+          <span className="text-[10px] font-semibold text-amber-800">
+            {collision.detail}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function CinemaRoomTimeline({
   properties,
   initialRooms,
@@ -952,6 +1509,7 @@ export function CinemaRoomTimeline({
   }, []);
 
   const todayVN = useMemo(() => getVietnamTodayStr(new Date(nowMs)), [nowMs]);
+  const tomorrowVN = useMemo(() => addDaysToDateStr(todayVN, 1), [todayVN]);
 
   const [selectedProperty, setSelectedProperty] = useState<string>(
     initialLocation || 'all'
@@ -960,6 +1518,21 @@ export function CinemaRoomTimeline({
     initialDate >= todayVN ? initialDate : todayVN
   );
   const [guests, setGuests] = useState<number>(Math.max(1, initialGuests || 2));
+
+  const dateInputRef = useRef<HTMLInputElement | null>(null);
+  const fromDateInputRef = useRef<HTMLInputElement | null>(null);
+  const toDateInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isSelectedDateWeekend = useMemo(() => {
+    try {
+      const dow = getVietnamDateParts(
+        parseVietnamDateTime(selectedDate, '12:00')
+      ).dayOfWeek;
+      return weekendDays.includes(dow);
+    } catch {
+      return false;
+    }
+  }, [selectedDate, weekendDays]);
 
   // Initial [startAt, endAt] calculation (lazy initializer avoids impure Date.now during render)
   const [range, setRange] = useState<{ start: Date; end: Date }>(() => {
@@ -991,9 +1564,17 @@ export function CinemaRoomTimeline({
   });
   const [customTimeOpen, setCustomTimeOpen] = useState<boolean>(false);
 
-  const [rooms, setRooms] = useState<TimelineRoom[]>(initialRooms);
+  const [allRooms, setAllRooms] = useState<TimelineRoom[]>(initialRooms);
+  const [hasAllPropertiesLoaded, setHasAllPropertiesLoaded] = useState<boolean>(
+    (initialLocation || 'all') === 'all'
+  );
   const [isLoadingRooms, setIsLoadingRooms] = useState<boolean>(false);
   const [fetchWarning, setFetchWarning] = useState<string | null>(null);
+
+  const rooms = useMemo(() => {
+    if (selectedProperty === 'all') return allRooms;
+    return allRooms.filter((r) => r.property.slug === selectedProperty);
+  }, [allRooms, selectedProperty]);
 
   // Interactive per-room inline cinema picker state
   const [expandedPickerRoomId, setExpandedPickerRoomId] = useState<
@@ -1031,23 +1612,24 @@ export function CinemaRoomTimeline({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [priceSheetRoom]);
 
-  // Fetch /api/availability whenever selectedDate, selectedProperty, or guests changes
+  // Fetch /api/availability with property=all whenever selectedDate or guests changes
+  // (property filtering is handled client-side so EVERY property chip has exact live counts with zero extra API calls)
   useEffect(() => {
-    const matchesInitial =
+    const matchesInitialAll =
       selectedDate === initialDate &&
-      selectedProperty === (initialLocation || 'all') &&
+      (initialLocation || 'all') === 'all' &&
       guests === Math.max(1, initialGuests || 2);
 
     if (!didInitialFetchSkipRef.current) {
       didInitialFetchSkipRef.current = true;
-      if (matchesInitial) return;
+      if (matchesInitialAll) return;
     }
 
     const controller = new AbortController();
     const query = new URLSearchParams({
       date: selectedDate,
       hours: '36',
-      property: selectedProperty,
+      property: 'all',
       guests: String(guests),
     });
 
@@ -1065,17 +1647,13 @@ export function CinemaRoomTimeline({
         const json: unknown = await res.json();
         const normalized = normalizeApiRooms(json, initialRooms);
         if (normalized) {
-          setRooms(normalized);
+          setAllRooms(normalized);
+          setHasAllPropertiesLoaded(true);
         }
       } catch (err) {
         if ((err as { name?: string })?.name === 'AbortError') return;
-        const filtered = initialRooms.filter((r) => {
-          const propMatch =
-            selectedProperty === 'all' || r.property.slug === selectedProperty;
-          const capMatch = r.capacity >= guests;
-          return propMatch && capMatch;
-        });
-        setRooms(filtered);
+        const filtered = initialRooms.filter((r) => r.capacity >= guests);
+        setAllRooms(filtered);
         setFetchWarning(
           isEn
             ? 'Could not refresh live availability; showing recent schedule.'
@@ -1095,7 +1673,6 @@ export function CinemaRoomTimeline({
     };
   }, [
     selectedDate,
-    selectedProperty,
     guests,
     initialDate,
     initialLocation,
@@ -1156,9 +1733,116 @@ export function CinemaRoomTimeline({
     return cols;
   }, [selectedDate, openHour, stepMinutes, stepMs, weekendDays]);
 
-  // Compute DP quote + collision + mini strip for EVERY room
+  // Real available room counts per property for the active [startAt, endAt] window
+  const propertyFreeCounts = useMemo(() => {
+    const bySlug: Record<string, number> = {};
+    let total = 0;
+    for (const room of allRooms) {
+      const buf = getEffectiveBufferMinutes(room, settings);
+      const isFree =
+        checkRangeCollision(room, startAt, endAt, nowMs, buf, isEn) === null;
+      if (isFree) {
+        total += 1;
+        bySlug[room.property.slug] = (bySlug[room.property.slug] ?? 0) + 1;
+      }
+    }
+    return { total, bySlug };
+  }, [allRooms, startAt, endAt, nowMs, settings, isEn]);
+
+  // Real available room counts & target windows per package chip for currently selected property
+  const packageAvailabilityByCode = useMemo(() => {
+    const result = new Map<
+      string,
+      { start: Date; end: Date; freeCount: number }
+    >();
+
+    const countFreeForWindow = (wStart: Date, wEnd: Date): number => {
+      let count = 0;
+      for (const room of rooms) {
+        const buf = getEffectiveBufferMinutes(room, settings);
+        if (checkRangeCollision(room, wStart, wEnd, nowMs, buf, isEn) === null) {
+          count += 1;
+        }
+      }
+      return count;
+    };
+
+    for (const combo of activeCombos) {
+      if (combo.kind === 'FIXED_WINDOW' && combo.startTime && combo.endTime) {
+        const s = parseVietnamDateTime(selectedDate, combo.startTime);
+        const endDate = combo.crossDay
+          ? addDaysToDateStr(selectedDate, 1)
+          : selectedDate;
+        const e = parseVietnamDateTime(endDate, combo.endTime);
+        result.set(combo.code, {
+          start: s,
+          end: e,
+          freeCount: countFreeForWindow(s, e),
+        });
+        continue;
+      }
+
+      const durationMs = (combo.durationMinutes || 180) * 60_000;
+      let candidateStart = startAt;
+      const candidateParts = getVietnamDateParts(candidateStart);
+      if (
+        candidateParts.dateStr !== selectedDate ||
+        candidateStart.getTime() < nowMs
+      ) {
+        candidateStart = snapNextFutureSlot(
+          selectedDate,
+          nowMs,
+          stepMinutes,
+          openHour
+        );
+      }
+
+      let candidateEnd = new Date(candidateStart.getTime() + durationMs);
+      let freeCount = countFreeForWindow(candidateStart, candidateEnd);
+
+      if (freeCount === 0 && rooms.length > 0) {
+        for (const col of detailedSlots) {
+          if (col.dateStr !== selectedDate || col.startMs < nowMs) continue;
+          const testEnd = new Date(col.startMs + durationMs);
+          const cnt = countFreeForWindow(col.start, testEnd);
+          if (cnt > 0) {
+            candidateStart = col.start;
+            candidateEnd = testEnd;
+            freeCount = cnt;
+            break;
+          }
+        }
+      }
+
+      result.set(combo.code, {
+        start: candidateStart,
+        end: candidateEnd,
+        freeCount,
+      });
+    }
+
+    return result;
+  }, [
+    rooms,
+    activeCombos,
+    selectedDate,
+    startAt,
+    nowMs,
+    stepMinutes,
+    openHour,
+    settings,
+    isEn,
+    detailedSlots,
+  ]);
+
+  // Compute DP quote + collision + mini strip + subtle 2h->4h upsell for EVERY room
   const roomCards = useMemo<RoomCardData[]>(() => {
     const validWindow = endAt.getTime() > startAt.getTime();
+    const combo4h = activeCombos.find(
+      (c) => c.code.toUpperCase() === '4_HOURS'
+    );
+    const is2hPresetActive = activePresetCode.toUpperCase() === '2_HOURS';
+
     return rooms.map((room) => {
       const bufferMinutes = getEffectiveBufferMinutes(room, settings);
       const collision = checkRangeCollision(
@@ -1201,6 +1885,45 @@ export function CinemaRoomTimeline({
         }
       }
 
+      let upsell4h: RoomCardData['upsell4h'] = null;
+      if (is2hPresetActive && combo4h && collision === null && quote) {
+        const endAt4h = new Date(
+          startAt.getTime() + (combo4h.durationMinutes || 240) * 60_000
+        );
+        const free4h =
+          checkRangeCollision(
+            room,
+            startAt,
+            endAt4h,
+            nowMs,
+            bufferMinutes,
+            isEn
+          ) === null;
+        if (free4h) {
+          try {
+            const quote4h = calculateOptimalComboQuote({
+              room,
+              startAt,
+              endAt: endAt4h,
+              combos: activeCombos,
+              overrides,
+              specialDateRules,
+              settings: {
+                slotStepMinutes: stepMinutes,
+                weekendDays,
+                hourlyOvertimeRate: settings.hourlyOvertimeRate,
+              },
+            });
+            const diff = quote4h.totalPrice - quote.totalPrice;
+            if (diff > 0 && diff <= 150_000) {
+              upsell4h = { diff, combo: combo4h, endAt4h };
+            }
+          } catch {
+            upsell4h = null;
+          }
+        }
+      }
+
       const miniSlots = miniDayColumns.map((slot) => ({
         slot,
         evalResult: evaluateSlotStatus(
@@ -1218,6 +1941,7 @@ export function CinemaRoomTimeline({
         collision,
         unavailableBadge,
         quote,
+        upsell4h,
         miniSlots,
       };
     });
@@ -1229,6 +1953,7 @@ export function CinemaRoomTimeline({
     settings,
     isEn,
     activeCombos,
+    activePresetCode,
     overrides,
     specialDateRules,
     stepMinutes,
@@ -1338,6 +2063,14 @@ export function CinemaRoomTimeline({
         return;
       }
 
+      if (!preferredRoom) {
+        const computed = packageAvailabilityByCode.get(combo.code);
+        if (computed) {
+          setRange({ start: computed.start, end: computed.end });
+          return;
+        }
+      }
+
       const durationMs = (combo.durationMinutes || 180) * 60_000;
       let candidateStart = startAt;
       const candidateParts = getVietnamDateParts(candidateStart);
@@ -1403,7 +2136,44 @@ export function CinemaRoomTimeline({
       settings,
       isEn,
       detailedSlots,
+      packageAvailabilityByCode,
     ]
+  );
+
+  const handleQuickAdjustEndHours = useCallback(
+    (room: TimelineRoom, deltaHours: number) => {
+      const nextEnd = new Date(endAt.getTime() + deltaHours * 60 * 60_000);
+      if (nextEnd.getTime() <= startAt.getTime()) return;
+      setInlineRoomHint(null);
+
+      const buf = getEffectiveBufferMinutes(room, settings);
+      const wasFree =
+        checkRangeCollision(room, startAt, endAt, nowMs, buf, isEn) === null;
+      if (wasFree && deltaHours > 0) {
+        const col = checkRangeCollision(
+          room,
+          startAt,
+          nextEnd,
+          nowMs,
+          buf,
+          isEn
+        );
+        if (col) {
+          setInlineRoomHint({
+            roomId: room.id,
+            message: isEn
+              ? `Cannot extend check-out (${col.detail}).`
+              : `Không thể thêm giờ trả phòng (${col.detail}).`,
+          });
+          return;
+        }
+      }
+
+      setRange({ start: startAt, end: nextEnd });
+      setActivePresetCode('CUSTOM');
+      setClickPhase('idle');
+    },
+    [startAt, endAt, settings, nowMs, isEn]
   );
 
   const handleCustomFromChange = (newDate: string, newTime: string) => {
@@ -1476,9 +2246,7 @@ export function CinemaRoomTimeline({
     slot: TimeSlotColumn,
     evalResult: SlotEvaluation
   ) => {
-    if (evalResult.status !== 'FREE') return;
     setInlineRoomHint(null);
-
     const buf = getEffectiveBufferMinutes(room, settings);
 
     if (
@@ -1486,7 +2254,7 @@ export function CinemaRoomTimeline({
       pickingRoomId === room.id &&
       slot.startMs > startAt.getTime()
     ) {
-      const candidateEnd = slot.end;
+      const candidateEnd = slot.start;
       const collision = checkRangeCollision(
         room,
         startAt,
@@ -1511,6 +2279,7 @@ export function CinemaRoomTimeline({
       return;
     }
 
+    if (evalResult.status !== 'FREE') return;
     setPickingRoomId(room.id);
     setRange({ start: slot.start, end: slot.end });
     setClickPhase('picked_start');
@@ -1563,155 +2332,11 @@ export function CinemaRoomTimeline({
     ]
   );
 
-  // Render inline expandable 36h cinema-slot picker inside a room card
-  const renderInlineCinemaPicker = (card: RoomCardData) => {
-    const { room, bufferMinutes } = card;
-    const isPickingThisRoom =
-      clickPhase === 'picked_start' && pickingRoomId === room.id;
-    const roomHint =
-      inlineRoomHint?.roomId === room.id ? inlineRoomHint.message : null;
-    const isRoomFreeForRange = card.collision === null;
-
-    return (
-      <div className="mt-3 pt-3 border-t border-[#cba858]/20 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <span className="font-medium text-[#5a4a37]">
-            {isPickingThisRoom ? (
-              <span className="text-[#8a6d29] font-semibold">
-                {isEn
-                  ? `Check-in ${formatVnDateHm(startAt)} — tap check-out slot`
-                  : `Giờ vào ${formatVnDateHm(startAt)} — bấm chọn giờ ra`}
-              </span>
-            ) : isEn ? (
-              'Tap start hour, then tap end hour'
-            ) : (
-              'Bấm giờ nhận phòng, rồi bấm giờ trả phòng'
-            )}
-          </span>
-          {isPickingThisRoom && (
-            <button
-              type="button"
-              onClick={() => {
-                setClickPhase('idle');
-                setHoverSlotMs(null);
-              }}
-              className="text-[11px] font-semibold text-[#8a6d29] underline cursor-pointer"
-            >
-              {isEn ? 'Done' : 'Xong'}
-            </button>
-          )}
-        </div>
-
-        {roomHint && (
-          <p className="text-[11px] text-red-700 bg-red-50 border border-red-200 rounded px-2.5 py-1.5">
-            {roomHint}
-          </p>
-        )}
-
-        <div
-          className="overflow-x-auto pb-1.5 -mx-1 px-1"
-          onMouseLeave={() => setHoverSlotMs(null)}
-        >
-          <div className="inline-flex gap-1 min-w-max">
-            {detailedSlots.map((slot) => {
-              const evalRes = evaluateSlotStatus(
-                room,
-                slot,
-                nowMs,
-                bufferMinutes,
-                isEn
-              );
-              const isSelected =
-                evalRes.status === 'FREE' &&
-                isRoomFreeForRange &&
-                slot.startMs < endAt.getTime() &&
-                slot.endMs > startAt.getTime();
-              const isHoverPreview =
-                isPickingThisRoom &&
-                hoverSlotMs !== null &&
-                evalRes.status === 'FREE' &&
-                slot.startMs >= startAt.getTime() &&
-                slot.startMs <= hoverSlotMs;
-              const isMidnight = slot.timeStr === '00:00';
-              const isNextDay = slot.dateStr > selectedDate;
-
-              let btnClass =
-                'w-11 h-12 rounded-md border flex flex-col items-center justify-center text-[10px] font-semibold transition-all select-none shrink-0 ';
-              if (isMidnight && isNextDay) {
-                btnClass += 'ml-1.5 ';
-              }
-
-              if (evalRes.status === 'PAST') {
-                btnClass +=
-                  'bg-stone-100 border-stone-200 text-stone-300 cursor-not-allowed';
-              } else if (evalRes.status === 'BLOCK') {
-                btnClass +=
-                  'bg-slate-200 border-slate-300 text-slate-500 cursor-not-allowed';
-              } else if (
-                evalRes.status === 'BOOKED' ||
-                evalRes.status === 'HOLD'
-              ) {
-                btnClass +=
-                  'bg-[#25201b] border-[#25201b] text-[#e6c88a]/75 cursor-not-allowed';
-              } else if (evalRes.status === 'BUFFER') {
-                btnClass +=
-                  'bg-amber-100 border-amber-300 text-amber-800 cursor-not-allowed';
-              } else if (isSelected) {
-                btnClass +=
-                  'bg-[#cba858] border-[#b08f42] text-[#171310] shadow-sm cursor-pointer';
-              } else if (isHoverPreview) {
-                btnClass +=
-                  'bg-[#cba858]/40 border-[#cba858] text-[#171310] cursor-pointer';
-              } else {
-                btnClass +=
-                  'bg-[#FDFBF7] border-[#cba858]/35 text-[#2C261F] hover:bg-[#cba858]/20 hover:border-[#cba858] cursor-pointer';
-              }
-
-              return (
-                <button
-                  key={slot.index}
-                  type="button"
-                  disabled={evalRes.status !== 'FREE'}
-                  title={evalRes.tooltip}
-                  onClick={() => handleDetailedSlotClick(room, slot, evalRes)}
-                  onMouseEnter={() => {
-                    if (isPickingThisRoom && evalRes.status === 'FREE') {
-                      setHoverSlotMs(slot.startMs);
-                    }
-                  }}
-                  className={btnClass}
-                >
-                  <span className="leading-none">{slot.timeStr}</span>
-                  <span className="mt-1 leading-none text-[9px] font-medium opacity-80">
-                    {isSelected ? (
-                      <Check size={11} strokeWidth={2.8} />
-                    ) : evalRes.status === 'BUFFER' ? (
-                      isEn ? 'Clean' : 'Dọn'
-                    ) : evalRes.status === 'HOLD' ? (
-                      isEn ? 'Hold' : 'Giữ'
-                    ) : evalRes.status === 'BOOKED' ? (
-                      isEn ? 'Full' : 'Kín'
-                    ) : evalRes.status === 'BLOCK' ? (
-                      <Wrench size={10} />
-                    ) : isNextDay ? (
-                      '+1'
-                    ) : (
-                      ''
-                    )}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  // Render mini 24h availability strip for a room card
+  // Render mini 24h availability strip OR single clean expanded slot picker (never both stacked)
   const renderMiniStrip = (card: RoomCardData, isUnavailable: boolean) => {
     const { room, miniSlots } = card;
     const isExpanded = expandedPickerRoomId === room.id;
+    const crossesIntoNextDay = !isUnavailable && toDateStr > selectedDate;
 
     return (
       <div className="space-y-1.5">
@@ -1747,69 +2372,113 @@ export function CinemaRoomTimeline({
           </button>
         </div>
 
-        {/* 24 compact hourly ticks */}
-        <div className="flex gap-[2px] h-6 w-full">
-          {miniSlots.map(({ slot, evalResult }) => {
-            const overlapsRange =
-              slot.startMs < endAt.getTime() && slot.endMs > startAt.getTime();
-            const isSelected =
-              !isUnavailable && evalResult.status === 'FREE' && overlapsRange;
-
-            let tickClass =
-              'flex-1 h-full rounded-[3px] transition-all border ';
-            if (evalResult.status === 'PAST') {
-              tickClass +=
-                'bg-stone-200/75 border-stone-200 cursor-not-allowed';
-            } else if (evalResult.status === 'BLOCK') {
-              tickClass +=
-                'bg-slate-300 border-slate-300 cursor-not-allowed';
-            } else if (
-              evalResult.status === 'BOOKED' ||
-              evalResult.status === 'HOLD'
-            ) {
-              tickClass +=
-                'bg-[#2a231e] border-[#2a231e] cursor-not-allowed';
-            } else if (evalResult.status === 'BUFFER') {
-              tickClass +=
-                'bg-amber-300 border-amber-300 cursor-not-allowed';
-            } else if (isSelected) {
-              tickClass +=
-                'bg-[#cba858] border-[#b08f42] cursor-pointer hover:bg-[#be9b4c]';
-            } else {
-              tickClass +=
-                'bg-[#FDFBF7] border-[#cba858]/40 hover:bg-[#cba858]/40 hover:border-[#cba858] cursor-pointer';
+        {isExpanded ? (
+          <ExpandedSlotPicker
+            card={card}
+            detailedSlots={detailedSlots}
+            startAt={startAt}
+            endAt={endAt}
+            fromDateStr={fromDateStr}
+            fromTimeStr={fromTimeStr}
+            toDateStr={toDateStr}
+            toTimeStr={toTimeStr}
+            selectedDate={selectedDate}
+            todayVN={todayVN}
+            tomorrowVN={tomorrowVN}
+            nowMs={nowMs}
+            timeOptions={timeOptions}
+            isEn={isEn}
+            isPickingThisRoom={
+              clickPhase === 'picked_start' && pickingRoomId === room.id
             }
+            roomHint={
+              inlineRoomHint?.roomId === room.id ? inlineRoomHint.message : null
+            }
+            hoverSlotMs={hoverSlotMs}
+            onHoverSlot={setHoverSlotMs}
+            onDonePicking={() => {
+              setClickPhase('idle');
+              setHoverSlotMs(null);
+            }}
+            onCustomFromChange={handleCustomFromChange}
+            onCustomToChange={handleCustomToChange}
+            onQuickAdjustEndHours={handleQuickAdjustEndHours}
+            onSlotClick={handleDetailedSlotClick}
+          />
+        ) : (
+          <>
+            {/* 24 compact hourly ticks */}
+            <div className="flex gap-[2px] h-6 w-full">
+              {miniSlots.map(({ slot, evalResult }) => {
+                const overlapsRange =
+                  slot.startMs < endAt.getTime() &&
+                  slot.endMs > startAt.getTime();
+                const isSelected =
+                  !isUnavailable &&
+                  evalResult.status === 'FREE' &&
+                  overlapsRange;
 
-            return (
-              <button
-                key={slot.index}
-                type="button"
-                disabled={evalResult.status !== 'FREE'}
-                title={
-                  evalResult.status === 'FREE'
-                    ? isEn
-                      ? `Free ${slot.timeStr}–${slot.endTimeStr} (click to pick)`
-                      : `Trống ${slot.timeStr}–${slot.endTimeStr} (bấm để chọn)`
-                    : evalResult.tooltip
+                let tickClass =
+                  'flex-1 h-full rounded-[3px] transition-all border ';
+                if (evalResult.status === 'PAST') {
+                  tickClass +=
+                    'bg-stone-200/75 border-stone-200 cursor-not-allowed';
+                } else if (evalResult.status === 'BLOCK') {
+                  tickClass +=
+                    'bg-slate-300 border-slate-300 cursor-not-allowed';
+                } else if (
+                  evalResult.status === 'BOOKED' ||
+                  evalResult.status === 'HOLD'
+                ) {
+                  tickClass +=
+                    'bg-[#2a231e] border-[#2a231e] cursor-not-allowed';
+                } else if (evalResult.status === 'BUFFER') {
+                  tickClass +=
+                    'bg-amber-300 border-amber-300 cursor-not-allowed';
+                } else if (isSelected) {
+                  tickClass +=
+                    'bg-[#cba858] border-[#b08f42] cursor-pointer hover:bg-[#be9b4c]';
+                } else {
+                  tickClass +=
+                    'bg-[#FDFBF7] border-[#cba858]/40 hover:bg-[#cba858]/40 hover:border-[#cba858] cursor-pointer';
                 }
-                onClick={() => handleMiniStripClick(room, slot, evalResult)}
-                className={tickClass}
-                aria-label={`${room.name} ${slot.timeStr} ${evalResult.tooltip}`}
-              />
-            );
-          })}
-        </div>
 
-        {/* Clean hour axis labels */}
-        <div className="flex justify-between text-[10px] text-[#9a8b79] font-medium px-0.5 select-none">
-          <span>00h</span>
-          <span>06h</span>
-          <span>12h</span>
-          <span>18h</span>
-          <span>24h</span>
-        </div>
+                return (
+                  <button
+                    key={slot.index}
+                    type="button"
+                    disabled={evalResult.status !== 'FREE'}
+                    title={
+                      evalResult.status === 'FREE'
+                        ? isEn
+                          ? `Free ${slot.timeStr}–${slot.endTimeStr} (click to pick)`
+                          : `Trống ${slot.timeStr}–${slot.endTimeStr} (bấm để chọn)`
+                        : evalResult.tooltip
+                    }
+                    onClick={() => handleMiniStripClick(room, slot, evalResult)}
+                    className={tickClass}
+                    aria-label={`${room.name} ${slot.timeStr} ${evalResult.tooltip}`}
+                  />
+                );
+              })}
+            </div>
 
-        {isExpanded && renderInlineCinemaPicker(card)}
+            {/* Clean hour axis labels (with explicit next-day checkout cue when crossing midnight) */}
+            <div className="flex items-center justify-between text-[10px] text-[#9a8b79] font-medium px-0.5 select-none">
+              <span>00h</span>
+              <span>06h</span>
+              <span>12h</span>
+              <span>18h</span>
+              {crossesIntoNextDay ? (
+                <span className="text-[#8a6d29] font-semibold">
+                  {formatCrossDayEndLabel(endAt, selectedDate, isEn)}
+                </span>
+              ) : (
+                <span>24h</span>
+              )}
+            </div>
+          </>
+        )}
       </div>
     );
   };
@@ -1818,44 +2487,77 @@ export function CinemaRoomTimeline({
     <div className="space-y-5 font-sans">
       {/* === SINGLE COMPACT CONTROL BAR === */}
       <div className="bg-white border border-[#cba858]/30 rounded-xl shadow-sm p-3.5 sm:p-4 space-y-3">
-        {/* Row 1: Property Pills + Date Picker + Guests */}
+        {/* Row 1: Property Pills (with real live counts) + Vietnamese Date Picker + Rate Tier + Guests */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* Property Pills */}
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedProperty('all')}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
                 selectedProperty === 'all'
                   ? 'bg-[#171310] text-[#e6c88a] border-[#171310] shadow-xs'
                   : 'bg-[#FDFBF7] text-[#4a3e31] border-[#cba858]/35 hover:border-[#cba858]'
               }`}
             >
-              {isEn ? 'All' : 'Tất cả'}
+              <span>{isEn ? 'All' : 'Tất cả'}</span>
+              {hasAllPropertiesLoaded && (
+                <span
+                  className={`text-[11px] font-semibold ${
+                    selectedProperty === 'all'
+                      ? 'text-[#e6c88a]/85'
+                      : propertyFreeCounts.total === 0
+                        ? 'text-[#9a8b79]'
+                        : 'text-[#8a6d29]'
+                  }`}
+                >
+                  ({propertyFreeCounts.total})
+                </span>
+              )}
             </button>
             {properties.map((prop) => {
               const active = selectedProperty === prop.slug;
               const label = isEn && prop.nameEn ? prop.nameEn : prop.name;
+              const showCount =
+                hasAllPropertiesLoaded || prop.slug === selectedProperty;
+              const count = propertyFreeCounts.bySlug[prop.slug] ?? 0;
+              const isMutedEmpty = showCount && count === 0 && !active;
+
               return (
                 <button
                   key={prop.id}
                   type="button"
                   onClick={() => setSelectedProperty(prop.slug)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#171310] text-[#e6c88a] border-[#171310] shadow-xs'
-                      : 'bg-[#FDFBF7] text-[#4a3e31] border-[#cba858]/35 hover:border-[#cba858]'
+                      : isMutedEmpty
+                        ? 'bg-stone-50/80 text-[#8a7c6c] border-[#cba858]/20 opacity-65 hover:opacity-100 hover:border-[#cba858]/50'
+                        : 'bg-[#FDFBF7] text-[#4a3e31] border-[#cba858]/35 hover:border-[#cba858]'
                   }`}
                 >
-                  {label}
+                  <span>{label}</span>
+                  {showCount && (
+                    <span
+                      className={`text-[11px] font-semibold ${
+                        active
+                          ? 'text-[#e6c88a]/85'
+                          : count === 0
+                            ? 'text-[#9a8b79]'
+                            : 'text-[#8a6d29]'
+                      }`}
+                    >
+                      ({count})
+                    </span>
+                  )}
                 </button>
               );
             })}
           </div>
 
-          {/* Date Picker + Guests */}
+          {/* Date Picker + Today/Tomorrow + Rate Tier + Guests */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Compact Date Control */}
+            {/* Compact Date Control with Vietnamese DD/MM/YYYY Display */}
             <div className="inline-flex items-center bg-[#FDFBF7] border border-[#cba858]/40 rounded-lg overflow-hidden">
               <button
                 type="button"
@@ -1869,16 +2571,30 @@ export function CinemaRoomTimeline({
                 <ChevronLeft size={15} />
               </button>
 
-              <label className="inline-flex items-center gap-1.5 px-2 py-1.5 cursor-pointer">
+              <div
+                onClick={() => {
+                  try {
+                    dateInputRef.current?.showPicker?.();
+                  } catch {
+                    dateInputRef.current?.focus();
+                  }
+                }}
+                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 cursor-pointer hover:bg-[#cba858]/10 transition-colors"
+              >
                 <Calendar size={14} className="text-[#cba858] shrink-0" />
+                <span className="text-xs sm:text-sm font-semibold text-[#171310] whitespace-nowrap select-none">
+                  {formatFullDateWithWeekday(selectedDate, isEn)}
+                </span>
                 <input
+                  ref={dateInputRef}
                   type="date"
                   value={selectedDate}
                   min={todayVN}
+                  aria-label={isEn ? 'Select date' : 'Chọn ngày'}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="text-xs sm:text-sm font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer w-[118px]"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                 />
-              </label>
+              </div>
 
               <button
                 type="button"
@@ -1903,6 +2619,35 @@ export function CinemaRoomTimeline({
             >
               {isEn ? 'Today' : 'Hôm nay'}
             </button>
+
+            <button
+              type="button"
+              onClick={() => handleDateChange(tomorrowVN)}
+              className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+                selectedDate === tomorrowVN
+                  ? 'bg-[#cba858]/20 text-[#171310] border-[#cba858]'
+                  : 'bg-[#FDFBF7] text-[#5a4a37] border-[#cba858]/35 hover:border-[#cba858]'
+              }`}
+            >
+              {isEn ? 'Tomorrow' : 'Ngày mai'}
+            </button>
+
+            {/* Weekday / Weekend Rate Tier Tag */}
+            <span
+              className={`inline-flex items-center px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold whitespace-nowrap ${
+                isSelectedDateWeekend
+                  ? 'bg-amber-100/90 text-[#7c4d0d] border-amber-400/70'
+                  : 'bg-[#f6f1e6] text-[#7a6435] border-[#cba858]/35'
+              }`}
+            >
+              {isSelectedDateWeekend
+                ? isEn
+                  ? 'Fri–Sun rate'
+                  : 'Giá T6–CN'
+                : isEn
+                  ? 'Mon–Thu rate'
+                  : 'Giá T2–T5'}
+            </span>
 
             {/* Guests Single Dropdown */}
             <div className="inline-flex items-center gap-1.5 bg-[#FDFBF7] border border-[#cba858]/40 rounded-lg px-2.5 py-1.5">
@@ -1929,13 +2674,16 @@ export function CinemaRoomTimeline({
           </div>
         </div>
 
-        {/* Row 2: Quick Package Chips + Active Range Summary Chip */}
+        {/* Row 2: Quick Package Chips (with live room counts) + Active Range Summary Chip */}
         <div className="pt-2.5 border-t border-[#cba858]/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {activeCombos.map((combo) => {
               const active =
                 activePresetCode === combo.code && !customTimeOpen;
               const chipLabel = getShortComboChipLabel(combo, isEn);
+              const pkgInfo = packageAvailabilityByCode.get(combo.code);
+              const freeCount = pkgInfo?.freeCount ?? 0;
+              const isUnavailableCombo = freeCount === 0;
               const titleHint =
                 combo.kind === 'FIXED_WINDOW' &&
                 combo.startTime &&
@@ -1950,13 +2698,26 @@ export function CinemaRoomTimeline({
                   type="button"
                   title={titleHint}
                   onClick={() => handleApplyPreset(combo)}
-                  className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
                     active
                       ? 'bg-[#cba858] text-[#171310] border-[#cba858] shadow-xs'
-                      : 'bg-white text-[#3c3227] border-[#cba858]/30 hover:border-[#cba858] hover:bg-[#FDFBF7]'
+                      : isUnavailableCombo
+                        ? 'bg-stone-50/80 text-[#8a7c6c] border-[#cba858]/20 opacity-55 hover:opacity-90 hover:border-[#cba858]/50'
+                        : 'bg-white text-[#3c3227] border-[#cba858]/30 hover:border-[#cba858] hover:bg-[#FDFBF7]'
                   }`}
                 >
-                  {chipLabel}
+                  <span>{chipLabel}</span>
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      active
+                        ? 'text-[#171310]/80'
+                        : isUnavailableCombo
+                          ? 'text-[#9a8b79]'
+                          : 'text-[#8a6d29]'
+                    }`}
+                  >
+                    ({freeCount})
+                  </span>
                 </button>
               );
             })}
@@ -2002,15 +2763,32 @@ export function CinemaRoomTimeline({
                 {isEn ? 'Check-in' : 'Từ ngày / giờ'}
               </label>
               <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={fromDateStr}
-                  min={todayVN}
-                  onChange={(e) =>
-                    handleCustomFromChange(e.target.value, fromTimeStr)
-                  }
-                  className="flex-1 text-xs sm:text-sm font-semibold text-[#171310] bg-transparent focus:outline-none"
-                />
+                <div
+                  onClick={() => {
+                    try {
+                      fromDateInputRef.current?.showPicker?.();
+                    } catch {
+                      fromDateInputRef.current?.focus();
+                    }
+                  }}
+                  className="relative flex-1 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Calendar size={13} className="text-[#cba858] shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold text-[#171310] whitespace-nowrap select-none">
+                    {formatFullDateWithWeekday(fromDateStr, isEn)}
+                  </span>
+                  <input
+                    ref={fromDateInputRef}
+                    type="date"
+                    value={fromDateStr}
+                    min={todayVN}
+                    aria-label={isEn ? 'Check-in date' : 'Từ ngày'}
+                    onChange={(e) =>
+                      handleCustomFromChange(e.target.value, fromTimeStr)
+                    }
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
                 <select
                   value={
                     timeOptions.includes(fromTimeStr)
@@ -2040,15 +2818,32 @@ export function CinemaRoomTimeline({
                 {isEn ? 'Check-out' : 'Đến ngày / giờ'}
               </label>
               <div className="flex items-center gap-2">
-                <input
-                  type="date"
-                  value={toDateStr}
-                  min={fromDateStr}
-                  onChange={(e) =>
-                    handleCustomToChange(e.target.value, toTimeStr)
-                  }
-                  className="flex-1 text-xs sm:text-sm font-semibold text-[#171310] bg-transparent focus:outline-none"
-                />
+                <div
+                  onClick={() => {
+                    try {
+                      toDateInputRef.current?.showPicker?.();
+                    } catch {
+                      toDateInputRef.current?.focus();
+                    }
+                  }}
+                  className="relative flex-1 inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Calendar size={13} className="text-[#cba858] shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold text-[#171310] whitespace-nowrap select-none">
+                    {formatFullDateWithWeekday(toDateStr, isEn)}
+                  </span>
+                  <input
+                    ref={toDateInputRef}
+                    type="date"
+                    value={toDateStr}
+                    min={fromDateStr}
+                    aria-label={isEn ? 'Check-out date' : 'Đến ngày'}
+                    onChange={(e) =>
+                      handleCustomToChange(e.target.value, toTimeStr)
+                    }
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  />
+                </div>
                 <select
                   value={
                     timeOptions.includes(toTimeStr) ? toTimeStr : timeOptions[0]
@@ -2109,24 +2904,39 @@ export function CinemaRoomTimeline({
       {/* === SUBTLE STATUS & MINI LEGEND ROW === */}
       {rooms.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-[#6b5e50]">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {isLoadingRooms ? (
               <span className="inline-flex items-center gap-1.5 text-[#8a6d29] font-semibold">
                 <Loader2 size={14} className="animate-spin" />
                 {isEn ? 'Updating rooms...' : 'Đang cập nhật phòng trống...'}
+              </span>
+            ) : availableRooms.length === 1 ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#cba858]/18 border border-[#cba858]/50 text-[#7c5c19] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#b88d2f]" />
+                {isEn
+                  ? 'Only 1 room left for this slot'
+                  : 'Chỉ còn 1 phòng trống khung này'}
               </span>
             ) : (
               <span>
                 <strong className="text-[#171310]">
                   {availableRooms.length}
                 </strong>{' '}
-                {isEn
-                  ? availableRooms.length === 1
-                    ? 'room available'
-                    : 'rooms available'
-                  : 'phòng đang trống'}
+                {isEn ? 'rooms available' : 'phòng đang trống'}
               </span>
             )}
+
+            {!isLoadingRooms &&
+              availableRooms.length <= 1 &&
+              selectedDate === todayVN && (
+                <button
+                  type="button"
+                  onClick={() => handleDateChange(tomorrowVN)}
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FDFBF7] border border-[#cba858]/45 text-[#7c5c19] hover:bg-[#cba858]/15 hover:border-[#cba858] font-semibold transition-colors cursor-pointer"
+                >
+                  {isEn ? 'Check tomorrow →' : 'Xem ngày mai →'}
+                </button>
+              )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#7a6a58]">
@@ -2192,9 +3002,16 @@ export function CinemaRoomTimeline({
         <div className="space-y-6">
           {/* 1. AVAILABLE ROOMS FIRST */}
           {availableRooms.length > 0 ? (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <div
+              className={
+                availableRooms.length === 1
+                  ? 'grid grid-cols-1 gap-5'
+                  : 'grid grid-cols-1 lg:grid-cols-2 gap-5'
+              }
+            >
               {availableRooms.map((card) => {
-                const { room, quote } = card;
+                const { room, quote, upsell4h } = card;
+                const isSingleCard = availableRooms.length === 1;
                 const roomName =
                   isEn && room.nameEn ? room.nameEn : room.name;
                 const propName =
@@ -2204,25 +3021,44 @@ export function CinemaRoomTimeline({
                 const packageLabel = getFriendlyPackageLabel(quote, isEn);
                 const rateBadge = getApplicableRateBadge(quote, isEn);
                 const savings = quote?.savingsVsHourly ?? 0;
+                const showGreenSavings =
+                  quote !== null &&
+                  quote.durationMinutes <= 8 * 60 &&
+                  savings > 0 &&
+                  savings < quote.totalPrice * 1.2;
+                const showFlatPackagePill =
+                  quote !== null && quote.durationMinutes > 8 * 60;
                 const topTip = quote?.smartTips?.[0] ?? null;
                 const isHighlighted = initialRoomId === room.id;
 
                 return (
                   <article
                     key={room.id}
-                    className={`bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col border ${
+                    className={`bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-all flex border ${
+                      isSingleCard ? 'flex-col lg:flex-row' : 'flex-col'
+                    } ${
                       isHighlighted
                         ? 'border-[#cba858] ring-1 ring-[#cba858]/40'
                         : 'border-[#cba858]/25 hover:border-[#cba858]/55'
                     }`}
                   >
                     {/* Room Photo Header */}
-                    <div className="relative h-48 sm:h-52 w-full bg-stone-100 overflow-hidden">
+                    <div
+                      className={`relative bg-stone-100 overflow-hidden shrink-0 ${
+                        isSingleCard
+                          ? 'h-56 sm:h-64 lg:h-auto lg:min-h-[300px] lg:w-[42%]'
+                          : 'h-48 sm:h-52 w-full'
+                      }`}
+                    >
                       <Image
                         src={room.images[0] || '/images/hero-1.jpg'}
                         alt={roomName}
                         fill
-                        sizes="(max-width: 1024px) 100vw, 50vw"
+                        sizes={
+                          isSingleCard
+                            ? '(max-width: 1024px) 100vw, 42vw'
+                            : '(max-width: 1024px) 100vw, 50vw'
+                        }
                         className="object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-[#171310]/70 via-transparent to-[#171310]/20 pointer-events-none" />
@@ -2261,7 +3097,11 @@ export function CinemaRoomTimeline({
                     </div>
 
                     {/* Card Content */}
-                    <div className="p-4 sm:p-5 flex-1 flex flex-col gap-3.5">
+                    <div
+                      className={`p-4 sm:p-5 flex-1 flex flex-col gap-3.5 min-w-0 ${
+                        isSingleCard ? 'lg:w-[58%] lg:p-6' : ''
+                      }`}
+                    >
                       {/* Room Name + Prominent Final Price */}
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
@@ -2278,18 +3118,53 @@ export function CinemaRoomTimeline({
                           <div className="font-heading text-xl sm:text-2xl font-bold text-[#171310] leading-none">
                             {quote ? formatMoney(quote.totalPrice, isEn) : '--'}
                           </div>
-                          {savings > 0 && (
+                          {showGreenSavings ? (
                             <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-[11px] font-semibold">
                               {isEn
                                 ? `Save ${formatMoney(savings, true)}`
                                 : `Tiết kiệm ${formatMoney(savings, false)}`}
                             </span>
-                          )}
+                          ) : showFlatPackagePill ? (
+                            <span className="inline-block mt-1.5 px-2 py-0.5 rounded-full bg-[#f5efe2] text-[#7a6a58] border border-[#cba858]/30 text-[11px] font-medium">
+                              {isEn ? 'Flat package rate' : 'Giá trọn gói'}
+                            </span>
+                          ) : null}
                         </div>
                       </div>
 
-                      {/* Smart Saving Tip (inline, sleek, only when relevant) */}
-                      {topTip && (
+                      {/* Subtle Clickable 2h+1 → 4h Upsell or Smart Saving Tip */}
+                      {upsell4h ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActivePresetCode(upsell4h.combo.code);
+                            setCustomTimeOpen(false);
+                            setClickPhase('idle');
+                            setInlineRoomHint(null);
+                            setRange({
+                              start: startAt,
+                              end: upsell4h.endAt4h,
+                            });
+                          }}
+                          className="w-full text-left flex items-center justify-between gap-2 bg-[#cba858]/10 hover:bg-[#cba858]/20 border border-[#cba858]/30 hover:border-[#cba858]/60 rounded-lg px-2.5 py-1.5 text-[11px] text-[#6e541b] transition-colors cursor-pointer"
+                        >
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <Sparkles
+                              size={12}
+                              className="text-[#b08a32] shrink-0"
+                            />
+                            <span>
+                              {isEn
+                                ? `+${formatMoney(upsell4h.diff, true)} for 1 extra hour (4h Combo)`
+                                : `+${formatMoney(upsell4h.diff, false)} ở thêm 1 giờ (Combo 4h)`}
+                            </span>
+                          </span>
+                          <ArrowRight
+                            size={12}
+                            className="text-[#8a6d29] shrink-0"
+                          />
+                        </button>
+                      ) : topTip ? (
                         <div className="flex items-start gap-1.5 bg-[#cba858]/10 border border-[#cba858]/25 rounded-lg px-2.5 py-2 text-[11px] text-[#6e541b]">
                           <Sparkles
                             size={13}
@@ -2297,7 +3172,7 @@ export function CinemaRoomTimeline({
                           />
                           <span>{isEn ? topTip.messageEn : topTip.message}</span>
                         </div>
-                      )}
+                      ) : null}
 
                       {/* Mini Interactive 24h Availability Strip */}
                       {renderMiniStrip(card, false)}
