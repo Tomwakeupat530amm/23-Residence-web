@@ -74,7 +74,7 @@ export async function syncDayladauNow(): Promise<{
   try {
     const summary = await syncDayladauToDb({
       mode: 'manual',
-      daysBack: 2,
+      daysBack: 35,
       daysAhead: 60,
     });
     revalidateCalendarAndBookingPaths(false);

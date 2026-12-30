@@ -3,9 +3,26 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import BookingTable from './BookingTable';
 import AddBookingModal from './AddBookingModal';
-import { startOfMonth, endOfMonth, subMonths } from 'date-fns';
+import { getVietnamTodayStr, parseVietnamDateTime } from '@/lib/booking';
 
 export const dynamic = 'force-dynamic';
+
+function getVietnamMonthBounds(year: number, month: number): {
+  start: Date;
+  end: Date;
+} {
+  const yearStr = String(year).padStart(4, '0');
+  const monthStr = String(month).padStart(2, '0');
+  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const start = parseVietnamDateTime(`${yearStr}-${monthStr}-01`, '00:00');
+  const end = new Date(
+    parseVietnamDateTime(
+      `${yearStr}-${monthStr}-${String(lastDayOfMonth).padStart(2, '0')}`,
+      '23:59'
+    ).getTime() + 59_999
+  );
+  return { start, end };
+}
 
 type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -28,15 +45,25 @@ export default async function BookingsPage({ searchParams }: Props) {
     whereClause.room = { propertyId: propertyFilter };
   }
 
-  if (timeFilter === 'THIS_MONTH') {
-    const today = new Date();
-    whereClause.createdAt = { gte: startOfMonth(today), lte: endOfMonth(today) };
-  } else if (timeFilter === 'LAST_MONTH') {
-    const lastMonth = subMonths(new Date(), 1);
-    whereClause.createdAt = {
-      gte: startOfMonth(lastMonth),
-      lte: endOfMonth(lastMonth),
-    };
+  if (timeFilter === 'THIS_MONTH' || timeFilter === 'LAST_MONTH') {
+    const todayStr = getVietnamTodayStr();
+    const [yearStr, monthStr] = todayStr.split('-');
+    const currentYear = Number(yearStr);
+    const currentMonth = Number(monthStr);
+
+    const targetYear =
+      timeFilter === 'LAST_MONTH' && currentMonth === 1
+        ? currentYear - 1
+        : currentYear;
+    const targetMonth =
+      timeFilter === 'LAST_MONTH'
+        ? currentMonth === 1
+          ? 12
+          : currentMonth - 1
+        : currentMonth;
+
+    const { start, end } = getVietnamMonthBounds(targetYear, targetMonth);
+    whereClause.checkIn = { gte: start, lte: end };
   }
 
   // Fetch data
