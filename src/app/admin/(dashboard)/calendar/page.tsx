@@ -1,11 +1,5 @@
 import Link from 'next/link';
-import {
-  Building2,
-  CalendarDays,
-  ChevronLeft,
-  ChevronRight,
-  Lock,
-} from 'lucide-react';
+import { Building2, CalendarDays, Lock } from 'lucide-react';
 import { prisma } from '@/lib/prisma';
 import {
   ensureDayladauFresh,
@@ -81,11 +75,19 @@ export default async function CalendarPage({
     }
   }
 
-  const startDate = parseVietnamDateTime(activeStartStr, '00:00');
-  const windowDays = viewMode === 'hour' ? 2 : daysCount;
-  const endDateStr = addDaysToDateStr(activeStartStr, windowDays);
-  const endDate = parseVietnamDateTime(endDateStr, '00:00');
-  const lastDisplayDateStr = addDaysToDateStr(activeStartStr, windowDays - 1);
+  const bufferStartStr =
+    viewMode === 'hour'
+      ? addDaysToDateStr(activeStartStr, -1)
+      : addDaysToDateStr(activeStartStr, -14);
+  const bufferEndStr =
+    viewMode === 'hour'
+      ? addDaysToDateStr(activeStartStr, 3)
+      : addDaysToDateStr(activeStartStr, 60);
+  const loadedDays = viewMode === 'hour' ? 4 : 74;
+
+  const bufferStartDate = parseVietnamDateTime(bufferStartStr, '00:00');
+  const bufferEndDate = parseVietnamDateTime(bufferEndStr, '00:00');
+  const lastLoadedDateStr = addDaysToDateStr(bufferEndStr, -1);
 
   const [allProperties, siteSetting, allRoomsRaw] = await Promise.all([
     prisma.property.findMany({
@@ -144,14 +146,18 @@ export default async function CalendarPage({
           orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
           include: {
             bookings: {
-              where: buildActiveBookingOverlapWhere(startDate, endDate, now),
+              where: buildActiveBookingOverlapWhere(
+                bufferStartDate,
+                bufferEndDate,
+                now
+              ),
               include: { guest: true },
               orderBy: { checkIn: 'asc' },
             },
             blocks: {
               where: {
-                startAt: { lt: endDate },
-                endAt: { gt: startDate },
+                startAt: { lt: bufferEndDate },
+                endAt: { gt: bufferStartDate },
               },
               orderBy: { startAt: 'asc' },
             },
@@ -161,7 +167,7 @@ export default async function CalendarPage({
     }),
     prisma.roomBlock.findMany({
       where: {
-        endAt: { gte: startDate },
+        endAt: { gte: bufferStartDate },
         ...(selectedPropertyId
           ? { room: { propertyId: selectedPropertyId } }
           : {}),
@@ -328,101 +334,62 @@ export default async function CalendarPage({
     return query ? `/admin/calendar?${query}` : '/admin/calendar';
   };
 
-  const stepDays = viewMode === 'hour' ? 1 : 7;
-  const prevDate = addDaysToDateStr(activeStartStr, -stepDays);
-  const nextDate = addDaysToDateStr(activeStartStr, stepDays);
-
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
+      <div className="flex flex-col gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h1 className="text-2xl font-heading font-bold text-[#171310]">
             Lịch phòng{' '}
-            <span className="text-base font-sans font-medium text-stone-500">
-              ({viewMode === 'hour' ? '48 giờ' : `${daysCount} ngày`})
+            <span className="text-sm sm:text-base font-sans font-medium text-stone-500">
+              ({viewMode === 'hour' ? '96 giờ · 4 ngày' : `${daysCount}N · tải sẵn ${loadedDays}N`})
             </span>
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-stone-500">
-            <span className="inline-flex items-center gap-1.5">
-              <CalendarDays className="w-4 h-4 text-[#cba858]" />
-              <span>
-                {formatDisplayDate(activeStartStr)} –{' '}
-                {formatDisplayDate(lastDisplayDateStr)} (Giờ VN)
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <Building2 className="w-4 h-4 text-stone-400" />
-              <span>
-                Hiển thị{' '}
-                <strong className="font-semibold text-[#171310]">
-                  {activeRoomsShown}
-                </strong>
-                {activeRoomsShown !== totalRoomsShown
-                  ? `/${totalRoomsShown}`
-                  : ''}{' '}
-                phòng hoạt động ({propertiesRaw.length} cơ sở)
-              </span>
-            </span>
-            <a
-              href="#room-blocks"
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
-                serializedRoomBlocks.length > 0
-                  ? 'bg-[#171310] text-[#e3c882] ring-1 ring-[#cba858]/40 hover:bg-[#2C261F]'
-                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-              }`}
-            >
-              <Lock className="w-3 h-3" />
-              <span>{serializedRoomBlocks.length} khóa giờ</span>
-            </a>
-          </div>
         </div>
-
-        {/* Date Navigation Controls */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href={buildHref({ start: todayDate })}
-            className={`px-3.5 py-1.5 text-sm rounded-xl border font-semibold transition-colors ${
-              activeStartStr === todayDate
-                ? 'bg-[#171310] border-[#171310] text-[#e3c882]'
-                : 'bg-white border-stone-200 hover:border-[#cba858] text-[#171310]'
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-stone-500">
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays className="w-4 h-4 text-[#cba858]" />
+            <span>
+              {formatDisplayDate(bufferStartStr)} –{' '}
+              {formatDisplayDate(lastLoadedDateStr)} (Giờ VN)
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Building2 className="w-4 h-4 text-stone-400" />
+            <span>
+              Hiển thị{' '}
+              <strong className="font-semibold text-[#171310]">
+                {activeRoomsShown}
+              </strong>
+              {activeRoomsShown !== totalRoomsShown
+                ? `/${totalRoomsShown}`
+                : ''}{' '}
+              phòng hoạt động ({propertiesRaw.length} cơ sở)
+            </span>
+          </span>
+          <a
+            href="#room-blocks"
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold transition-colors ${
+              serializedRoomBlocks.length > 0
+                ? 'bg-[#171310] text-[#e3c882] ring-1 ring-[#cba858]/40 hover:bg-[#2C261F]'
+                : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
             }`}
           >
-            Hôm nay
-          </Link>
-
-          <div className="inline-flex rounded-xl border border-stone-200 overflow-hidden bg-white shadow-2xs">
-            <Link
-              href={buildHref({ start: prevDate })}
-              className="px-3 py-1.5 hover:bg-[#FDFBF7] text-[#171310] border-r border-stone-200 inline-flex items-center gap-1 text-xs font-medium"
-              title={`Lùi ${stepDays} ngày`}
-              aria-label={`Lùi ${stepDays} ngày`}
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">-{stepDays}N</span>
-            </Link>
-            <Link
-              href={buildHref({ start: nextDate })}
-              className="px-3 py-1.5 hover:bg-[#FDFBF7] text-[#171310] inline-flex items-center gap-1 text-xs font-medium"
-              title={`Tiến ${stepDays} ngày`}
-              aria-label={`Tiến ${stepDays} ngày`}
-            >
-              <span className="hidden sm:inline">+{stepDays}N</span>
-              <ChevronRight className="w-4 h-4" />
-            </Link>
-          </div>
+            <Lock className="w-3 h-3" />
+            <span>{serializedRoomBlocks.length} khóa giờ</span>
+          </a>
         </div>
       </div>
 
       {/* Quick Property Filter Links */}
       {allProperties.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wide text-stone-500 mr-1">
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wide text-stone-500 mr-1">
             Lọc cơ sở:
           </span>
           <Link
             href={buildHref({ property: undefined })}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+            className={`px-3 py-1 text-xs font-semibold rounded-full border transition-colors ${
               !selectedPropertyId
                 ? 'bg-[#171310] text-[#e3c882] border-[#171310]'
                 : 'bg-white text-stone-700 border-stone-200 hover:border-[#cba858]'
@@ -436,7 +403,7 @@ export default async function CalendarPage({
               <Link
                 key={prop.id}
                 href={buildHref({ property: prop.id })}
-                className={`px-3 py-1.5 text-xs font-semibold rounded-full border transition-colors ${
+                className={`px-3 py-1 text-xs font-semibold rounded-full border transition-colors ${
                   isSelected
                     ? 'bg-[#cba858] text-[#171310] border-[#cba858]'
                     : 'bg-white text-stone-700 border-stone-200 hover:border-[#cba858]'
@@ -453,10 +420,12 @@ export default async function CalendarPage({
       <CalendarGrid
         properties={serializedProperties}
         allRooms={allRoomsForMove}
-        startDateStr={activeStartStr}
+        startDateStr={bufferStartStr}
+        focusDateStr={activeStartStr}
         todayDateStr={todayDate}
         nowIso={nowIso}
         daysCount={daysCount}
+        loadedDays={loadedDays}
         viewMode={viewMode}
         selectedPropertyId={selectedPropertyId}
         syncInfo={syncInfo}

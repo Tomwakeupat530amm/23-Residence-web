@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
   CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Layers,
   Loader2,
@@ -119,17 +121,22 @@ interface CalendarGridProps {
   properties: CalendarProperty[];
   allRooms: CalendarMoveRoomOption[];
   startDateStr: string;
+  focusDateStr: string;
   todayDateStr: string;
   nowIso: string;
   daysCount: 15 | 30;
+  loadedDays: number;
   viewMode: 'day' | 'hour';
   selectedPropertyId?: string;
   syncInfo: DayladauSyncStatusInfo;
 }
 
-const DAY_CELL_WIDTH = 84;
+const DAY_CELL_WIDTH_15 = 92;
+const DAY_CELL_WIDTH_30 = 54;
 const HOUR_CELL_WIDTH = 44;
 const STICKY_COL_WIDTH = 200;
+const DRAG_THRESHOLD_PX = 6;
+const EDGE_THRESHOLD_PX = 32;
 const VN_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 const HATCHED_BLOCK_BG =
@@ -358,14 +365,19 @@ export default function CalendarGrid({
   properties,
   allRooms,
   startDateStr,
+  focusDateStr,
   todayDateStr,
   nowIso,
   daysCount,
+  loadedDays,
   viewMode,
   selectedPropertyId,
   syncInfo,
 }: CalendarGridProps) {
   const router = useRouter();
+
+  const dayCellWidth =
+    daysCount === 30 ? DAY_CELL_WIDTH_30 : DAY_CELL_WIDTH_15;
 
   const [activeFilter, setActiveFilter] = useState<SourceFilterKey>('ALL');
   const [syncing, setSyncing] = useState(false);
@@ -373,6 +385,35 @@ export default function CalendarGrid({
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+
+  // Date jump input synced with focusDateStr (VN YYYY-MM-DD) without effect-driven setState
+  const [pickedDateState, setPickedDateState] = useState<{
+    forFocus: string;
+    value: string;
+  }>({ forFocus: focusDateStr, value: focusDateStr });
+  const pickedDate =
+    pickedDateState.forFocus === focusDateStr
+      ? pickedDateState.value
+      : focusDateStr;
+  const setPickedDate = useCallback(
+    (value: string) => {
+      setPickedDateState({ forFocus: focusDateStr, value });
+    },
+    [focusDateStr]
+  );
+
+  // Drag-to-pan refs & UI state
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const isDraggingRef = useRef(false);
+  const dragStartXRef = useRef(0);
+  const dragStartScrollLeftRef = useRef(0);
+  const didDragRef = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [hasPanned, setHasPanned] = useState(false);
+  const [scrollEdges, setScrollEdges] = useState({
+    atLeft: false,
+    atRight: false,
+  });
 
   // Keep selected booking & block by ID so router.refresh() updates open modal live
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
@@ -459,27 +500,30 @@ export default function CalendarGrid({
     { key: 'BLOCKS', label: 'Khóa lịch', hatched: true },
   ];
 
-  const navigateCalendar = (overrides: {
-    view?: 'day' | 'hour';
-    days?: 15 | 30;
-    start?: string;
-  }) => {
-    const params = new URLSearchParams();
-    const nextStart = overrides.start ?? startDateStr;
-    const nextView = overrides.view ?? viewMode;
-    const nextDays = overrides.days ?? daysCount;
+  const navigateCalendar = useCallback(
+    (overrides: {
+      view?: 'day' | 'hour';
+      days?: 15 | 30;
+      start?: string;
+    }) => {
+      const params = new URLSearchParams();
+      const nextStart = overrides.start ?? focusDateStr;
+      const nextView = overrides.view ?? viewMode;
+      const nextDays = overrides.days ?? daysCount;
 
-    if (nextStart) params.set('start', nextStart);
-    if (selectedPropertyId) params.set('property', selectedPropertyId);
-    if (nextView === 'hour') {
-      params.set('view', 'hour');
-    } else if (nextDays !== 15) {
-      params.set('days', String(nextDays));
-    }
+      if (nextStart) params.set('start', nextStart);
+      if (selectedPropertyId) params.set('property', selectedPropertyId);
+      if (nextView === 'hour') {
+        params.set('view', 'hour');
+      } else if (nextDays !== 15) {
+        params.set('days', String(nextDays));
+      }
 
-    const q = params.toString();
-    router.push(q ? `/admin/calendar?${q}` : '/admin/calendar');
-  };
+      const q = params.toString();
+      router.push(q ? `/admin/calendar?${q}` : '/admin/calendar');
+    },
+    [focusDateStr, viewMode, daysCount, selectedPropertyId, router]
+  );
 
   async function handleSyncDayladau() {
     setSyncing(true);
@@ -545,35 +589,310 @@ export default function CalendarGrid({
     [startDateStr]
   );
 
+  const lastLoadedDateStr = useMemo(
+    () => addDaysToDateStr(startDateStr, Math.max(0, loadedDays - 1)),
+    [startDateStr, loadedDays]
+  );
+
   const daysList = useMemo(
     () =>
-      Array.from({ length: daysCount }, (_, i) =>
+      Array.from({ length: loadedDays }, (_, i) =>
         getVnDayInfo(addDaysToDateStr(startDateStr, i))
       ),
-    [startDateStr, daysCount]
+    [startDateStr, loadedDays]
   );
 
   const hourlyDays = useMemo(() => {
-    const day0 = startDateStr;
-    const day1 = addDaysToDateStr(startDateStr, 1);
+    const yesterdayStr = addDaysToDateStr(todayDateStr, -1);
     const tomorrowStr = addDaysToDateStr(todayDateStr, 1);
 
     const buildDayLabel = (dStr: string) => {
       const info = getVnDayInfo(dStr);
       if (dStr === todayDateStr) return `Hôm nay ${info.dm}`;
+      if (dStr === yesterdayStr) return `Hôm qua ${info.dm}`;
       if (dStr === tomorrowStr) return `Ngày mai ${info.dm}`;
       return `${info.weekday} ${info.dm}`;
     };
 
-    return [
-      { dateStr: day0, label: buildDayLabel(day0), isToday: day0 === todayDateStr },
-      { dateStr: day1, label: buildDayLabel(day1), isToday: day1 === todayDateStr },
-    ];
-  }, [startDateStr, todayDateStr]);
+    return Array.from({ length: loadedDays }, (_, i) => {
+      const dStr = addDaysToDateStr(startDateStr, i);
+      return {
+        dateStr: dStr,
+        label: buildDayLabel(dStr),
+        isToday: dStr === todayDateStr,
+      };
+    });
+  }, [startDateStr, loadedDays, todayDateStr]);
 
-  const totalHours = 48;
+  const totalHours = loadedDays * 24;
   const hourWindowEndMs = windowStartMs + totalHours * 3_600_000;
-  const dayWindowEndMs = windowStartMs + daysCount * 86_400_000;
+  const dayWindowEndMs = windowStartMs + loadedDays * 86_400_000;
+
+  const isDateInBuffer = useCallback(
+    (dateStr: string) => dateStr >= startDateStr && dateStr <= lastLoadedDateStr,
+    [startDateStr, lastLoadedDateStr]
+  );
+
+  const updateScrollEdges = useCallback(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    const atLeft = el.scrollLeft <= EDGE_THRESHOLD_PX;
+    const atRight = maxScroll - el.scrollLeft <= EDGE_THRESHOLD_PX;
+    setScrollEdges((prev) =>
+      prev.atLeft === atLeft && prev.atRight === atRight
+        ? prev
+        : { atLeft, atRight }
+    );
+  }, []);
+
+  const scrollToDate = useCallback(
+    (targetDateStr: string, behavior: ScrollBehavior = 'smooth'): boolean => {
+      const el = scrollContainerRef.current;
+      if (!el || !isDateInBuffer(targetDateStr)) return false;
+
+      const targetMs = parseVietnamDateTime(targetDateStr, '00:00').getTime();
+      const dayDiff = Math.round((targetMs - windowStartMs) / 86_400_000);
+      if (dayDiff < 0 || dayDiff >= loadedDays) return false;
+
+      let targetLeft: number;
+      if (viewMode === 'hour') {
+        if (targetDateStr === todayDateStr) {
+          const vnNow = getVietnamDateParts(new Date());
+          const hourOffset = Math.max(0, dayDiff * 24 + vnNow.hour - 3);
+          targetLeft = hourOffset * HOUR_CELL_WIDTH;
+        } else {
+          targetLeft = dayDiff * 24 * HOUR_CELL_WIDTH;
+        }
+      } else {
+        targetLeft = dayDiff * dayCellWidth;
+      }
+
+      const maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+      const clampedLeft = Math.max(0, Math.min(maxScroll, targetLeft));
+
+      if (behavior === 'auto') {
+        el.scrollLeft = clampedLeft;
+      } else {
+        el.scrollTo({ left: clampedLeft, behavior });
+      }
+      return true;
+    },
+    [
+      isDateInBuffer,
+      windowStartMs,
+      loadedDays,
+      viewMode,
+      todayDateStr,
+      dayCellWidth,
+    ]
+  );
+
+  // Auto-scroll on mount & whenever focusDateStr / viewMode / density changes
+  useEffect(() => {
+    scrollToDate(focusDateStr, 'auto');
+    const rafId = window.requestAnimationFrame(() => {
+      updateScrollEdges();
+    });
+    return () => window.cancelAnimationFrame(rafId);
+  }, [focusDateStr, viewMode, dayCellWidth, loadedDays, scrollToDate, updateScrollEdges]);
+
+  // Keep edge indicators accurate on viewport resize
+  useEffect(() => {
+    const onResize = () => updateScrollEdges();
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [updateScrollEdges]);
+
+  // Global mousemove / mouseup / blur listeners for smooth click-drag panning
+  useEffect(() => {
+    const handleWindowMouseMove = (e: MouseEvent) => {
+      if (!isDraggingRef.current) return;
+      const el = scrollContainerRef.current;
+      if (!el) return;
+
+      const dx = e.clientX - dragStartXRef.current;
+      if (!didDragRef.current && Math.abs(dx) > DRAG_THRESHOLD_PX) {
+        didDragRef.current = true;
+        setIsDragging(true);
+        setHasPanned(true);
+      }
+
+      if (didDragRef.current) {
+        e.preventDefault();
+        el.scrollLeft = dragStartScrollLeftRef.current - dx;
+      }
+    };
+
+    const finishDrag = () => {
+      if (!isDraggingRef.current) return;
+      isDraggingRef.current = false;
+      setIsDragging(false);
+      // Reset after any synchronous synthetic click fires so future real clicks work
+      window.setTimeout(() => {
+        didDragRef.current = false;
+      }, 0);
+    };
+
+    window.addEventListener('mousemove', handleWindowMouseMove);
+    window.addEventListener('mouseup', finishDrag);
+    window.addEventListener('blur', finishDrag);
+    return () => {
+      window.removeEventListener('mousemove', handleWindowMouseMove);
+      window.removeEventListener('mouseup', finishDrag);
+      window.removeEventListener('blur', finishDrag);
+    };
+  }, []);
+
+  const handleMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest(
+        'input, select, a, textarea, button:not([data-pan-target])'
+      )
+    ) {
+      return;
+    }
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    isDraggingRef.current = true;
+    didDragRef.current = false;
+    dragStartXRef.current = e.clientX;
+    dragStartScrollLeftRef.current = el.scrollLeft;
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (didDragRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      didDragRef.current = false;
+    }
+  };
+
+  const handleScroll = () => {
+    updateScrollEdges();
+  };
+
+  const getVisibleLeftDateStr = useCallback((): string => {
+    const el = scrollContainerRef.current;
+    if (!el) return focusDateStr;
+    if (viewMode === 'hour') {
+      const dayIdx = Math.max(
+        0,
+        Math.min(
+          loadedDays - 1,
+          Math.floor(el.scrollLeft / (24 * HOUR_CELL_WIDTH))
+        )
+      );
+      return addDaysToDateStr(startDateStr, dayIdx);
+    }
+    const dayIdx = Math.max(
+      0,
+      Math.min(loadedDays - 1, Math.round(el.scrollLeft / dayCellWidth))
+    );
+    return addDaysToDateStr(startDateStr, dayIdx);
+  }, [focusDateStr, viewMode, loadedDays, startDateStr, dayCellWidth]);
+
+  const handleLoadEarlier = () => {
+    const prevFocus =
+      viewMode === 'hour'
+        ? addDaysToDateStr(startDateStr, -1)
+        : addDaysToDateStr(startDateStr, -7);
+    navigateCalendar({ start: prevFocus });
+  };
+
+  const handleLoadLater = () => {
+    const nextFocus =
+      viewMode === 'hour'
+        ? lastLoadedDateStr
+        : addDaysToDateStr(lastLoadedDateStr, -6);
+    navigateCalendar({ start: nextFocus });
+  };
+
+  const handlePanPrev = () => {
+    const el = scrollContainerRef.current;
+    if (!el || el.scrollLeft <= EDGE_THRESHOLD_PX) {
+      handleLoadEarlier();
+      return;
+    }
+    setHasPanned(true);
+    const stepPx =
+      viewMode === 'hour' ? 12 * HOUR_CELL_WIDTH : 7 * dayCellWidth;
+    const nextLeft = Math.max(0, el.scrollLeft - stepPx);
+    el.scrollTo({ left: nextLeft, behavior: 'smooth' });
+    const nextDayIdx =
+      viewMode === 'hour'
+        ? Math.floor(nextLeft / (24 * HOUR_CELL_WIDTH))
+        : Math.round(nextLeft / dayCellWidth);
+    setPickedDate(
+      addDaysToDateStr(
+        startDateStr,
+        Math.max(0, Math.min(loadedDays - 1, nextDayIdx))
+      )
+    );
+  };
+
+  const handlePanNext = () => {
+    const el = scrollContainerRef.current;
+    const maxScroll = el ? Math.max(0, el.scrollWidth - el.clientWidth) : 0;
+    if (
+      !el ||
+      maxScroll === 0 ||
+      el.scrollLeft >= maxScroll - EDGE_THRESHOLD_PX
+    ) {
+      if (viewMode === 'hour') {
+        navigateCalendar({ start: lastLoadedDateStr });
+        return;
+      }
+      const visibleLeft = getVisibleLeftDateStr();
+      const candidate =
+        maxScroll === 0
+          ? addDaysToDateStr(focusDateStr, 14)
+          : addDaysToDateStr(visibleLeft, 7);
+      const nextFocus =
+        candidate > focusDateStr
+          ? candidate
+          : addDaysToDateStr(focusDateStr, 14);
+      navigateCalendar({ start: nextFocus });
+      return;
+    }
+    setHasPanned(true);
+    const stepPx =
+      viewMode === 'hour' ? 12 * HOUR_CELL_WIDTH : 7 * dayCellWidth;
+    const nextLeft = Math.min(maxScroll, el.scrollLeft + stepPx);
+    el.scrollTo({ left: nextLeft, behavior: 'smooth' });
+    const nextDayIdx =
+      viewMode === 'hour'
+        ? Math.floor(nextLeft / (24 * HOUR_CELL_WIDTH))
+        : Math.round(nextLeft / dayCellWidth);
+    setPickedDate(
+      addDaysToDateStr(
+        startDateStr,
+        Math.max(0, Math.min(loadedDays - 1, nextDayIdx))
+      )
+    );
+  };
+
+  const handleJumpToday = () => {
+    if (isDateInBuffer(todayDateStr)) {
+      setPickedDate(todayDateStr);
+      scrollToDate(todayDateStr, 'smooth');
+    } else {
+      navigateCalendar({ start: todayDateStr });
+    }
+  };
+
+  const handleDateInputChange = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return;
+    setPickedDate(value);
+    if (isDateInBuffer(value)) {
+      scrollToDate(value, 'smooth');
+    } else {
+      navigateCalendar({ start: value });
+    }
+  };
 
   // Current-time indicator offset for hourly view
   const currentTimeHourOffsetPx = useMemo(() => {
@@ -604,9 +923,9 @@ export default function CalendarGrid({
     const winStart = windowStartMs;
     const winEnd = mode === 'hour' ? hourWindowEndMs : dayWindowEndMs;
     const unitMs = mode === 'hour' ? 3_600_000 : 86_400_000;
-    const cellW = mode === 'hour' ? HOUR_CELL_WIDTH : DAY_CELL_WIDTH;
-    const minW = mode === 'hour' ? 30 : 42;
-    const totalW = (mode === 'hour' ? totalHours : daysCount) * cellW;
+    const cellW = mode === 'hour' ? HOUR_CELL_WIDTH : dayCellWidth;
+    const minW = mode === 'hour' ? 30 : daysCount === 30 ? 34 : 42;
+    const totalW = (mode === 'hour' ? totalHours : loadedDays) * cellW;
 
     const rawItems: PositionedTimelineItem[] = [];
 
@@ -665,17 +984,73 @@ export default function CalendarGrid({
   const totalRoomsCount = properties.reduce((acc, p) => acc + p.rooms.length, 0);
 
   return (
-    <div className="rounded-2xl border border-stone-200/90 bg-white shadow-xs overflow-hidden flex flex-col">
-      {/* Top Control Bar */}
-      <div className="border-b border-stone-200/80 bg-[#FDFBF7] px-3.5 py-3 sm:px-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Dayladau 1-click Sync + Last Sync Pill */}
-          <div className="flex flex-wrap items-center gap-2">
+    <div className="rounded-2xl border border-stone-200/90 bg-white shadow-xs flex flex-col">
+      {/* Sticky Top Control Bar (sits cleanly below AdminShell h-16 topbar) */}
+      <div className="sticky top-16 z-10 rounded-t-2xl border-b border-stone-200/80 bg-[#FDFBF7]/95 backdrop-blur-xs px-3.5 py-2.5 sm:px-4 space-y-2 shadow-[0_2px_8px_-4px_rgba(23,19,16,0.08)]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {/* Left: Compact Date Navigation (always visible while scrolling) */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={handlePanPrev}
+                className="inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-[#171310] hover:bg-[#FDFBF7] transition-colors cursor-pointer"
+                title={
+                  viewMode === 'hour'
+                    ? 'Lùi 12 giờ (tải thêm nếu ở đầu)'
+                    : 'Lùi 7 ngày (tải thêm nếu ở đầu)'
+                }
+                aria-label={
+                  viewMode === 'hour' ? 'Lùi 12 giờ' : 'Lùi 7 ngày'
+                }
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={handleJumpToday}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                  pickedDate === todayDateStr
+                    ? 'bg-[#171310] text-[#e3c882]'
+                    : 'text-[#171310] hover:bg-stone-100'
+                }`}
+              >
+                Hôm nay
+              </button>
+              <button
+                type="button"
+                onClick={handlePanNext}
+                className="inline-flex items-center justify-center rounded-lg px-2 py-1.5 text-[#171310] hover:bg-[#FDFBF7] transition-colors cursor-pointer"
+                title={
+                  viewMode === 'hour'
+                    ? 'Tiến 12 giờ (tải thêm nếu ở cuối)'
+                    : 'Tiến 7 ngày (tải thêm nếu ở cuối)'
+                }
+                aria-label={
+                  viewMode === 'hour' ? 'Tiến 12 giờ' : 'Tiến 7 ngày'
+                }
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+
+            <input
+              type="date"
+              value={pickedDate}
+              onChange={(e) => handleDateInputChange(e.target.value)}
+              aria-label="Chọn ngày xem lịch"
+              title="Nhảy đến ngày bất kỳ (Giờ VN)"
+              className="rounded-xl border border-stone-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-[#171310] shadow-2xs hover:border-[#cba858] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/25 cursor-pointer"
+            />
+          </div>
+
+          {/* Right: Dayladau Sync + View Mode Toggle + 15N/30N Density */}
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleSyncDayladau}
               disabled={syncing}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#171310] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#e3c882] border border-[#cba858]/50 hover:bg-[#2C261F] transition-colors disabled:opacity-60 cursor-pointer shadow-xs"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#171310] px-3 py-1.5 text-xs font-semibold text-[#e3c882] border border-[#cba858]/50 hover:bg-[#2C261F] transition-colors disabled:opacity-60 cursor-pointer shadow-xs"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 text-[#cba858] ${syncing ? 'animate-spin' : ''}`}
@@ -684,7 +1059,7 @@ export default function CalendarGrid({
             </button>
 
             <span
-              className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700"
+              className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-medium text-stone-700"
               title={
                 syncInfo.status
                   ? `Trạng thái: ${syncInfo.status}`
@@ -695,40 +1070,16 @@ export default function CalendarGrid({
               <span>{formatLastSyncLabel(syncInfo.lastSyncAt, todayDateStr)}</span>
             </span>
 
-            {syncBanner && (
-              <div
-                role="status"
-                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium ${
-                  syncBanner.type === 'success'
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : 'border-rose-200 bg-rose-50 text-rose-800'
-                }`}
-              >
-                {syncBanner.type === 'success' ? (
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                ) : (
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
-                )}
-                <span>{syncBanner.message}</span>
-                <button
-                  type="button"
-                  onClick={() => setSyncBanner(null)}
-                  className="ml-0.5 rounded p-0.5 hover:bg-black/5 cursor-pointer"
-                  aria-label="Đóng thông báo"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </div>
-            )}
-          </div>
-
-          {/* Right: View Mode Toggle (Theo ngày vs Theo giờ) */}
-          <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5 text-xs font-semibold shadow-2xs">
               <button
                 type="button"
-                onClick={() => navigateCalendar({ view: 'day' })}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
+                onClick={() =>
+                  navigateCalendar({
+                    view: 'day',
+                    start: getVisibleLeftDateStr(),
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
                   viewMode === 'day'
                     ? 'bg-[#171310] text-[#e3c882]'
                     : 'text-stone-600 hover:bg-stone-100'
@@ -739,15 +1090,20 @@ export default function CalendarGrid({
               </button>
               <button
                 type="button"
-                onClick={() => navigateCalendar({ view: 'hour' })}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-colors cursor-pointer ${
+                onClick={() =>
+                  navigateCalendar({
+                    view: 'hour',
+                    start: getVisibleLeftDateStr(),
+                  })
+                }
+                className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
                   viewMode === 'hour'
                     ? 'bg-[#171310] text-[#e3c882]'
                     : 'text-stone-600 hover:bg-stone-100'
                 }`}
               >
                 <Clock className="h-3.5 w-3.5" />
-                <span>Theo giờ (48h)</span>
+                <span>Theo giờ</span>
               </button>
             </div>
 
@@ -755,23 +1111,37 @@ export default function CalendarGrid({
               <div className="inline-flex items-center rounded-xl border border-stone-200 bg-white p-0.5 text-xs font-semibold">
                 <button
                   type="button"
-                  onClick={() => navigateCalendar({ view: 'day', days: 15 })}
-                  className={`rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer ${
+                  onClick={() =>
+                    navigateCalendar({
+                      view: 'day',
+                      days: 15,
+                      start: getVisibleLeftDateStr(),
+                    })
+                  }
+                  className={`rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
                     daysCount === 15
                       ? 'bg-[#cba858] text-[#171310]'
                       : 'text-stone-600 hover:bg-stone-100'
                   }`}
+                  title="Hiển thị ô rộng (15 ngày vừa màn hình)"
                 >
                   15 ngày
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigateCalendar({ view: 'day', days: 30 })}
-                  className={`rounded-lg px-2.5 py-1.5 transition-colors cursor-pointer ${
+                  onClick={() =>
+                    navigateCalendar({
+                      view: 'day',
+                      days: 30,
+                      start: getVisibleLeftDateStr(),
+                    })
+                  }
+                  className={`rounded-lg px-2.5 py-1 transition-colors cursor-pointer ${
                     daysCount === 30
                       ? 'bg-[#cba858] text-[#171310]'
                       : 'text-stone-600 hover:bg-stone-100'
                   }`}
+                  title="Hiển thị ô gọn tổng quan (30 ngày vừa màn hình)"
                 >
                   30 ngày
                 </button>
@@ -780,8 +1150,34 @@ export default function CalendarGrid({
           </div>
         </div>
 
+        {syncBanner && (
+          <div
+            role="status"
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-xs font-medium ${
+              syncBanner.type === 'success'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border-rose-200 bg-rose-50 text-rose-800'
+            }`}
+          >
+            {syncBanner.type === 'success' ? (
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+            )}
+            <span>{syncBanner.message}</span>
+            <button
+              type="button"
+              onClick={() => setSyncBanner(null)}
+              className="ml-0.5 rounded p-0.5 hover:bg-black/5 cursor-pointer"
+              aria-label="Đóng thông báo"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
+
         {/* Source Filter Chips */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-stone-200/60">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-stone-200/60">
           <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500 mr-1">
             <Layers className="h-3 w-3" />
             Nguồn:
@@ -840,6 +1236,8 @@ export default function CalendarGrid({
         </div>
       </div>
 
+      {/* Grid Wrapper: isolated stacking context (z-0) so bars & sticky room col never overlap sticky toolbar (z-10) or AdminShell (z-20) */}
+      <div className="relative z-0 rounded-b-2xl overflow-hidden">
       {/* Empty State */}
       {totalRoomsCount === 0 ? (
         <div className="px-6 py-12 text-center text-stone-500">
@@ -848,8 +1246,16 @@ export default function CalendarGrid({
           </p>
         </div>
       ) : viewMode === 'hour' ? (
-        /* ==================== HOURLY VIEW (48 HOURS) ==================== */
-        <div className="overflow-x-auto relative">
+        /* ==================== HOURLY VIEW (96 HOURS / 4 DAYS) ==================== */
+        <div
+          ref={scrollContainerRef}
+          onMouseDown={handleMouseDown}
+          onClickCapture={handleClickCapture}
+          onScroll={handleScroll}
+          className={`overflow-x-auto relative ${
+            isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+          }`}
+        >
           <div
             className="relative"
             style={{ width: `${STICKY_COL_WIDTH + totalHours * HOUR_CELL_WIDTH}px` }}
@@ -861,10 +1267,10 @@ export default function CalendarGrid({
                 style={{ width: `${STICKY_COL_WIDTH}px` }}
               >
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#e3c882]">
-                  Phòng / 48 giờ (VN)
+                  Phòng / {totalHours}h (VN)
                 </span>
               </div>
-              {hourlyDays.map((day, idx) => (
+              {hourlyDays.map((day) => (
                 <div
                   key={day.dateStr}
                   className={`shrink-0 px-3 py-1.5 text-xs font-semibold flex items-center justify-between border-r border-stone-700/80 ${
@@ -879,13 +1285,13 @@ export default function CalendarGrid({
                     {day.label}
                   </span>
                   <span className="text-[10px] font-normal text-[#FDFBF7]/60">
-                    {idx === 0 ? '00:00 – 23:59' : '00:00 – 23:59'}
+                    00:00 – 23:59
                   </span>
                 </div>
               ))}
             </div>
 
-            {/* Header Row 2: Hour Ticks (00..23 x 2) */}
+            {/* Header Row 2: Hour Ticks (00..23 x 4) */}
             <div className="flex border-b border-stone-200 bg-[#FDFBF7] sticky top-0 z-20">
               <div
                 className="shrink-0 px-3 py-1.5 border-r border-stone-200 sticky left-0 z-30 bg-[#FDFBF7] text-[11px] font-medium text-stone-500 flex items-center"
@@ -902,7 +1308,7 @@ export default function CalendarGrid({
                     <div
                       key={`${day.dateStr}-${hour}`}
                       className={`shrink-0 py-1.5 text-center text-[11px] font-mono border-r ${
-                        dayIdx === 1 && hour === 0
+                        dayIdx > 0 && hour === 0
                           ? 'border-l-2 border-l-[#cba858]'
                           : ''
                       } ${
@@ -980,6 +1386,7 @@ export default function CalendarGrid({
                             <img
                               src={room.images[0]}
                               alt={room.name}
+                              draggable={false}
                               className="h-8 w-8 rounded-lg object-cover border border-stone-200 shrink-0"
                             />
                           ) : (
@@ -1003,7 +1410,7 @@ export default function CalendarGrid({
                           </div>
                         </div>
 
-                        {/* 48 Hour Cells + Positioned Overlay Bars */}
+                        {/* 96 Hour Cells + Positioned Overlay Bars */}
                         <div
                           className="relative flex shrink-0"
                           style={{ width: `${totalHours * HOUR_CELL_WIDTH}px` }}
@@ -1017,6 +1424,7 @@ export default function CalendarGrid({
                                 <button
                                   key={`${day.dateStr}-${hour}`}
                                   type="button"
+                                  data-pan-target="true"
                                   onClick={() =>
                                     setCreateTarget({
                                       room,
@@ -1025,7 +1433,7 @@ export default function CalendarGrid({
                                     })
                                   }
                                   className={`shrink-0 h-full border-r border-stone-100 hover:bg-[#cba858]/15 transition-colors flex items-center justify-center group/cell cursor-pointer ${
-                                    dayIdx === 1 && hour === 0
+                                    dayIdx > 0 && hour === 0
                                       ? 'border-l-2 border-l-[#cba858]/70'
                                       : ''
                                   } ${isCurrentHour ? 'bg-[#cba858]/10' : ''}`}
@@ -1048,6 +1456,7 @@ export default function CalendarGrid({
                                 <button
                                   key={`block-${block.id}`}
                                   type="button"
+                                  data-pan-target="true"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     setUnlockError(null);
@@ -1093,6 +1502,7 @@ export default function CalendarGrid({
                               <button
                                 key={`booking-${booking.id}`}
                                 type="button"
+                                data-pan-target="true"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedBookingId(booking.id);
@@ -1153,11 +1563,19 @@ export default function CalendarGrid({
           </div>
         </div>
       ) : (
-        /* ==================== DAILY VIEW (15 / 30 DAYS) ==================== */
-        <div className="overflow-x-auto relative">
+        /* ==================== DAILY VIEW (74-DAY ROLLING BUFFER) ==================== */
+        <div
+          ref={scrollContainerRef}
+          onMouseDown={handleMouseDown}
+          onClickCapture={handleClickCapture}
+          onScroll={handleScroll}
+          className={`overflow-x-auto relative ${
+            isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
+          }`}
+        >
           <div
             className="relative"
-            style={{ width: `${STICKY_COL_WIDTH + daysCount * DAY_CELL_WIDTH}px` }}
+            style={{ width: `${STICKY_COL_WIDTH + loadedDays * dayCellWidth}px` }}
           >
             {/* Sticky Day Header */}
             <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-20">
@@ -1166,7 +1584,7 @@ export default function CalendarGrid({
                 style={{ width: `${STICKY_COL_WIDTH}px` }}
               >
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#e3c882]">
-                  Phòng ({daysCount} ngày)
+                  Phòng ({daysCount}N · {loadedDays}N)
                 </span>
               </div>
               {daysList.map((day) => {
@@ -1174,18 +1592,20 @@ export default function CalendarGrid({
                 return (
                   <div
                     key={day.dateStr}
-                    className={`shrink-0 py-2 text-center border-r border-stone-700/70 ${
+                    className={`shrink-0 py-2 px-0.5 text-center border-r border-stone-700/70 overflow-hidden ${
                       isToday
                         ? 'bg-[#cba858] text-[#171310]'
                         : day.isWeekend
                           ? 'bg-[#261f18] text-[#e3c882]'
                           : 'bg-[#171310] text-[#FDFBF7]'
                     }`}
-                    style={{ width: `${DAY_CELL_WIDTH}px` }}
+                    style={{ width: `${dayCellWidth}px` }}
                   >
-                    <div className="text-xs font-bold leading-tight">{day.dm}</div>
+                    <div className="text-xs font-bold leading-tight truncate">
+                      {day.dm}
+                    </div>
                     <div
-                      className={`text-[10px] font-medium mt-0.5 ${
+                      className={`text-[10px] font-medium mt-0.5 truncate ${
                         isToday ? 'text-[#171310]/85' : 'opacity-75'
                       }`}
                     >
@@ -1239,6 +1659,7 @@ export default function CalendarGrid({
                           <img
                             src={room.images[0]}
                             alt={room.name}
+                            draggable={false}
                             className="h-8 w-8 rounded-lg object-cover border border-stone-200 shrink-0"
                           />
                         ) : (
@@ -1265,7 +1686,7 @@ export default function CalendarGrid({
                       {/* Day Cells + Overlay Bars */}
                       <div
                         className="relative flex shrink-0"
-                        style={{ width: `${daysCount * DAY_CELL_WIDTH}px` }}
+                        style={{ width: `${loadedDays * dayCellWidth}px` }}
                       >
                         {daysList.map((day) => {
                           const isToday = day.dateStr === todayDateStr;
@@ -1273,6 +1694,7 @@ export default function CalendarGrid({
                             <button
                               key={day.dateStr}
                               type="button"
+                              data-pan-target="true"
                               onClick={() =>
                                 setCreateTarget({
                                   room,
@@ -1280,17 +1702,21 @@ export default function CalendarGrid({
                                   hour: null,
                                 })
                               }
-                              className={`shrink-0 h-full border-r border-stone-100 hover:bg-[#cba858]/15 transition-colors relative flex items-center justify-center group/cell cursor-pointer ${
+                              className={`shrink-0 h-full border-r border-stone-100 hover:bg-[#cba858]/15 transition-colors relative flex items-center justify-center px-0.5 overflow-hidden group/cell cursor-pointer ${
                                 isToday
                                   ? 'bg-[#cba858]/10'
                                   : day.isWeekend
                                     ? 'bg-stone-50/70'
                                     : ''
                               }`}
-                              style={{ width: `${DAY_CELL_WIDTH}px` }}
+                              style={{ width: `${dayCellWidth}px` }}
                               title={`Tạo đơn / khóa ${room.name} ngày ${day.dm}`}
                             >
-                              <span className="text-[10px] text-stone-400 font-medium group-hover/cell:opacity-0 transition-opacity">
+                              <span
+                                className={`${
+                                  daysCount === 30 ? 'text-[9px]' : 'text-[10px]'
+                                } text-stone-400 font-medium truncate max-w-full group-hover/cell:opacity-0 transition-opacity`}
+                              >
                                 {formatCompactPrice(room.price)}
                               </span>
                               <span className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/cell:opacity-100 transition-opacity">
@@ -1303,6 +1729,7 @@ export default function CalendarGrid({
                         {/* Overlay Bookings & RoomBlocks */}
                         {items.map((item) => {
                           const topPx = padY + item.lane * (laneHeight + laneGap);
+                          const isNarrow = item.widthPx < 64;
 
                           if (item.kind === 'block') {
                             const { block } = item;
@@ -1310,6 +1737,7 @@ export default function CalendarGrid({
                               <button
                                 key={`block-${block.id}`}
                                 type="button"
+                                data-pan-target="true"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setUnlockError(null);
@@ -1319,7 +1747,9 @@ export default function CalendarGrid({
                                     propertyName: property.name,
                                   });
                                 }}
-                                className={`absolute z-10 flex items-center gap-1.5 px-2 text-left text-[11px] font-medium text-stone-800 border border-stone-400/90 shadow-2xs hover:brightness-95 transition-all cursor-pointer overflow-hidden ${
+                                className={`absolute z-10 flex items-center gap-1 ${
+                                  isNarrow ? 'px-1.5' : 'px-2'
+                                } text-left text-[11px] font-medium text-stone-800 border border-stone-400/90 shadow-2xs hover:brightness-95 transition-all cursor-pointer overflow-hidden ${
                                   item.isCutLeft ? 'rounded-l-none border-l-0' : 'rounded-l-lg'
                                 } ${
                                   item.isCutRight ? 'rounded-r-none border-r-0' : 'rounded-r-lg'
@@ -1334,7 +1764,7 @@ export default function CalendarGrid({
                                 title={`Khóa lịch: ${block.reason || 'Khóa phòng'} (${formatVietnamDateTime(new Date(block.startAt))} → ${formatVietnamDateTime(new Date(block.endAt))})`}
                               >
                                 <Lock className="h-3 w-3 shrink-0 text-stone-700" />
-                                <span className="truncate font-semibold">
+                                <span className="min-w-0 flex-1 truncate font-semibold">
                                   {block.reason || 'Khóa lịch'}
                                 </span>
                               </button>
@@ -1354,11 +1784,14 @@ export default function CalendarGrid({
                             <button
                               key={`booking-${booking.id}`}
                               type="button"
+                              data-pan-target="true"
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedBookingId(booking.id);
                               }}
-                              className={`absolute z-10 flex flex-col justify-center px-2 text-left border shadow-xs hover:brightness-105 hover:z-20 transition-all cursor-pointer overflow-hidden ${
+                              className={`absolute z-10 flex flex-col justify-center ${
+                                isNarrow ? 'px-1.5' : 'px-2'
+                              } text-left border shadow-xs hover:brightness-105 hover:z-20 transition-all cursor-pointer overflow-hidden ${
                                 item.isCutLeft ? 'rounded-l-none border-l-0' : 'rounded-l-lg'
                               } ${
                                 item.isCutRight ? 'rounded-r-none border-r-0' : 'rounded-r-lg'
@@ -1378,11 +1811,11 @@ export default function CalendarGrid({
                               }}
                               title={`${guestName} · ${formatCompactPrice(booking.totalPrice)} · ${style.label}`}
                             >
-                              <div className="flex items-center gap-1 min-w-0">
+                              <div className="flex items-center gap-1 w-full min-w-0 overflow-hidden">
                                 <span
                                   className={`h-2 w-2 rounded-full shrink-0 ${getPaymentDotClass(booking.paymentStatus)}`}
                                 />
-                                <span className="text-[11px] font-semibold truncate leading-tight">
+                                <span className="min-w-0 flex-1 text-[11px] font-semibold truncate whitespace-nowrap leading-tight">
                                   {guestName}
                                 </span>
                                 {isPendingHold && item.widthPx >= 95 && (
@@ -1391,12 +1824,12 @@ export default function CalendarGrid({
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center justify-between gap-1 text-[10px] opacity-90 leading-tight mt-0.5 min-w-0">
-                                <span className="truncate font-semibold">
+                              <div className="flex items-center justify-between gap-1 w-full text-[10px] opacity-90 leading-tight mt-0.5 min-w-0 overflow-hidden">
+                                <span className="min-w-0 truncate whitespace-nowrap font-semibold">
                                   {formatCompactPrice(booking.totalPrice)}
                                 </span>
                                 {item.widthPx >= 86 && (
-                                  <span className="truncate text-[9px] opacity-85">
+                                  <span className="shrink-0 truncate text-[9px] opacity-85">
                                     {style.label}
                                   </span>
                                 )}
@@ -1413,6 +1846,53 @@ export default function CalendarGrid({
           </div>
         </div>
       )}
+
+      {/* Boundary "Load More" Edge Indicators (appear when scrolled to buffer ends) */}
+      {totalRoomsCount > 0 && scrollEdges.atLeft && (
+        <button
+          type="button"
+          onClick={handleLoadEarlier}
+          className={`absolute left-[208px] ${
+            viewMode === 'hour' ? 'top-[76px]' : 'top-14'
+          } z-30 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
+          title="Tải thêm dữ liệu trước đó"
+        >
+          <ChevronLeft className="h-3.5 w-3.5" />
+          <span>Tải thêm trước</span>
+        </button>
+      )}
+      {totalRoomsCount > 0 && scrollEdges.atRight && (
+        <button
+          type="button"
+          onClick={handleLoadLater}
+          className={`absolute right-3 ${
+            viewMode === 'hour' ? 'top-[76px]' : 'top-14'
+          } z-30 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
+          title="Tải thêm dữ liệu sau đó"
+        >
+          <span>Tải thêm sau</span>
+          <ChevronRight className="h-3.5 w-3.5" />
+        </button>
+      )}
+
+      {/* Compact Floating Horizontal Pan Hint Badge */}
+      {totalRoomsCount > 0 && (
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute bottom-2.5 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#cba858]/35 bg-[#171310]/85 px-2.5 py-1 text-[11px] font-medium text-[#e3c882] shadow-sm backdrop-blur-xs transition-opacity duration-300 ${
+            hasPanned ? 'opacity-45' : 'opacity-90'
+          }`}
+        >
+          <ChevronLeft className="h-3 w-3 text-[#cba858]" />
+          <span>
+            {viewMode === 'hour'
+              ? 'Kéo ngang để xem thêm giờ'
+              : 'Kéo ngang để xem thêm ngày'}
+          </span>
+          <ChevronRight className="h-3 w-3 text-[#cba858]" />
+        </div>
+      )}
+      </div>
 
       {/* Inline RoomBlock Confirm / Unlock Modal */}
       {selectedBlock && (
