@@ -124,21 +124,21 @@ export default async function AdminDashboard() {
     todayCheckInList,
     todayCheckOutList,
   ] = await Promise.all([
-    // 1. Doanh thu tháng (đã thu)
+    // 1. Doanh thu tháng (đã thu) - theo ngày nhận phòng (VN time)
     prisma.booking.aggregate({
       _sum: { totalPrice: true },
       where: {
         paymentStatus: 'PAID',
         status: { notIn: ['CANCELLED', 'NO_SHOW'] },
-        createdAt: { gte: monthStart, lte: monthEnd },
+        checkIn: { gte: monthStart, lte: monthEnd },
       },
     }),
-    // 2. Dự kiến tháng (non-cancelled, non-no-show, non-expired)
+    // 2. Dự kiến tháng (non-cancelled, non-no-show, non-expired) - theo ngày nhận phòng (VN time)
     prisma.booking.aggregate({
       _sum: { totalPrice: true },
       where: {
         ...activeOperationalBookingWhere,
-        createdAt: { gte: monthStart, lte: monthEnd },
+        checkIn: { gte: monthStart, lte: monthEnd },
       },
     }),
     // 3a. Phòng đang ở
@@ -234,7 +234,7 @@ export default async function AdminDashboard() {
             {formatVnd(monthlyPaidRevenue)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            Thanh toán hoàn tất trong tháng {month}/{year}
+            Đã thanh toán · Theo ngày nhận phòng tháng {month}/{year}
           </p>
         </div>
 
@@ -252,7 +252,7 @@ export default async function AdminDashboard() {
             {formatVnd(monthlyProjectedRevenue)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            Tổng đơn hợp lệ (trừ hủy / no-show) tháng {month}/{year}
+            Đơn hợp lệ (trừ hủy / no-show) · Theo ngày nhận phòng tháng {month}/{year}
           </p>
         </div>
 

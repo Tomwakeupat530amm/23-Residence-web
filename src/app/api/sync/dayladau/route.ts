@@ -68,7 +68,7 @@ async function handleSync(request: Request) {
 
   try {
     const { searchParams } = new URL(request.url);
-    const daysBack = parseClampedInt(searchParams.get('daysBack'), 2, 0, 30);
+    const daysBack = parseClampedInt(searchParams.get('daysBack'), 35, 0, 60);
     const daysAhead = parseClampedInt(
       searchParams.get('daysAhead'),
       60,
