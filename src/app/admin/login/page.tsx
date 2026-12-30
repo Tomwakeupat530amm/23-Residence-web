@@ -30,16 +30,16 @@ export default function AdminLoginPage() {
               htmlFor="admin-email"
               className="block text-xs font-semibold text-stone-700 uppercase tracking-wider mb-2"
             >
-              Email
+              Tài khoản / Email
             </label>
             <input
               id="admin-email"
-              type="email"
+              type="text"
               name="email"
               required
-              autoComplete="email"
+              autoComplete="username"
               className="w-full rounded-lg border border-stone-300 bg-white px-3.5 py-3 text-sm text-[#2C261F] placeholder:text-stone-400 focus:border-[#cba858] focus:ring-2 focus:ring-[#cba858]/20 focus:outline-none transition-all"
-              placeholder="admin@23residence.com"
+              placeholder="admin"
             />
           </div>
 
