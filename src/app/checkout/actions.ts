@@ -23,6 +23,7 @@ import { escapeTelegramHtml, sendTelegramMessage } from '@/lib/notify';
 
 const NAIVE_DATETIME_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const MAX_BOOKING_RANGE_MS = 60 * 24 * 60 * 60 * 1000; // 60 days
+const PLACEHOLDER_EMAIL_DOMAIN = '@booking.local';
 
 function isSerializationError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -45,6 +46,35 @@ function parseIsoOrVnDateTime(raw: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
+function splitFullName(fullName: string): {
+  firstName: string;
+  lastName: string;
+} {
+  const normalized = fullName.trim().replace(/\s+/g, ' ');
+  if (!normalized) {
+    return { firstName: '', lastName: '' };
+  }
+  const parts = normalized.split(' ');
+  if (parts.length === 1) {
+    return { lastName: '', firstName: parts[0] };
+  }
+  return {
+    lastName: parts.slice(0, -1).join(' '),
+    firstName: parts[parts.length - 1],
+  };
+}
+
+function isPlaceholderEmail(email: string | null | undefined): boolean {
+  return Boolean(
+    email && email.trim().toLowerCase().endsWith(PLACEHOLDER_EMAIL_DOMAIN)
+  );
+}
+
+function buildPlaceholderEmail(phone: string): string {
+  const phoneDigits = phone.replace(/\D/g, '');
+  return `guest+${phoneDigits || `${Date.now()}${Math.floor(Math.random() * 1000)}`}${PLACEHOLDER_EMAIL_DOMAIN}`;
+}
+
 export async function createBooking(formData: FormData) {
   const roomId = ((formData.get('roomId') as string) || '').trim();
   const location = ((formData.get('location') as string) || 'all').trim();
@@ -59,25 +89,46 @@ export async function createBooking(formData: FormData) {
   const adultsStr = ((formData.get('adults') as string) || '2').trim();
   const childrenStr = ((formData.get('children') as string) || '0').trim();
 
-  const customerFirstName = (
+  const customerFullNameRaw = (
+    (formData.get('customerFullName') as string) || ''
+  ).trim();
+  const legacyFirstName = (
     (formData.get('customerFirstName') as string) || ''
   ).trim();
-  const customerLastName = (
+  const legacyLastName = (
     (formData.get('customerLastName') as string) || ''
   ).trim();
+
+  let customerFirstName: string;
+  let customerLastName: string;
+  let hasValidName: boolean;
+
+  if (customerFullNameRaw) {
+    const split = splitFullName(customerFullNameRaw);
+    customerFirstName = split.firstName;
+    customerLastName = split.lastName;
+    hasValidName = Boolean(customerFirstName);
+  } else {
+    customerFirstName = legacyFirstName;
+    customerLastName = legacyLastName;
+    hasValidName = Boolean(legacyFirstName && legacyLastName);
+  }
+
   const customerPhone = (
     (formData.get('customerPhone') as string) || ''
   ).trim();
-  const customerEmail = ((formData.get('customerEmail') as string) || '')
+  const customerEmailRaw = ((formData.get('customerEmail') as string) || '')
     .trim()
     .toLowerCase();
-  const hasCountryField = formData.has('customerCountry');
-  const customerCountryRaw = (
-    (formData.get('customerCountry') as string) || ''
-  ).trim();
-  const customerCountry = hasCountryField
-    ? customerCountryRaw
-    : 'Vietnam';
+  const hasRealEmail = Boolean(
+    customerEmailRaw && !isPlaceholderEmail(customerEmailRaw)
+  );
+  const resolvedEmail = hasRealEmail
+    ? customerEmailRaw
+    : buildPlaceholderEmail(customerPhone);
+
+  const customerCountry =
+    ((formData.get('customerCountry') as string) || '').trim() || 'Vietnam';
   const specialReqRaw = ((formData.get('specialReq') as string) || '').trim();
   const specialReq = specialReqRaw || null;
   const marketingOptIn = formData.get('marketingOptIn') === 'on';
@@ -108,11 +159,8 @@ export async function createBooking(formData: FormData) {
   if (
     !roomId ||
     (!isCustomRange && !checkInStr) ||
-    !customerFirstName ||
-    !customerLastName ||
-    !customerPhone ||
-    !customerEmail ||
-    (hasCountryField && !customerCountryRaw)
+    !hasValidName ||
+    !customerPhone
   ) {
     redirect(buildCheckoutRedirect('missing_fields'));
   }
@@ -297,29 +345,50 @@ export async function createBooking(formData: FormData) {
             throw new Error('DOUBLE_BOOKING');
           }
 
-          // 3. Match existing guest by email OR phone to avoid unique collisions
-          const existingGuest = await tx.guest.findFirst({
-            where: {
-              OR: [{ email: customerEmail }, { phone: customerPhone }],
-            },
+          // 3. Look up existing guest by phone first, then by email (real or deterministic placeholder)
+          // so repeat guests reuse their record cleanly without P2002 collisions.
+          const existingByPhone = await tx.guest.findUnique({
+            where: { phone: customerPhone },
           });
+          const existingGuest =
+            existingByPhone ??
+            (await tx.guest.findUnique({
+              where: { email: resolvedEmail },
+            }));
 
           let guestId: string;
           if (existingGuest) {
+            const updateData: Prisma.GuestUpdateInput = {
+              firstName: customerFirstName,
+              lastName: customerLastName,
+              country: customerCountry,
+              totalStays: { increment: 1 },
+            };
+
+            // Upgrade placeholder email to real email when provided (never overwrite a real email with a placeholder)
+            if (
+              hasRealEmail &&
+              isPlaceholderEmail(existingGuest.email) &&
+              existingGuest.email !== customerEmailRaw
+            ) {
+              const emailOwner = await tx.guest.findUnique({
+                where: { email: customerEmailRaw },
+                select: { id: true },
+              });
+              if (!emailOwner || emailOwner.id === existingGuest.id) {
+                updateData.email = customerEmailRaw;
+              }
+            }
+
             await tx.guest.update({
               where: { id: existingGuest.id },
-              data: {
-                firstName: customerFirstName,
-                lastName: customerLastName,
-                country: customerCountry,
-                totalStays: { increment: 1 },
-              },
+              data: updateData,
             });
             guestId = existingGuest.id;
           } else {
             const createdGuest = await tx.guest.create({
               data: {
-                email: customerEmail,
+                email: resolvedEmail,
                 phone: customerPhone,
                 firstName: customerFirstName,
                 lastName: customerLastName,
@@ -373,7 +442,7 @@ export async function createBooking(formData: FormData) {
 
   // Fire-and-forget Telegram notification (must not block redirect or fail booking)
   const guestFullName = `${customerLastName} ${customerFirstName}`.trim();
-  const telegramMessage = [
+  const telegramLines = [
     '<b>🛎 Đơn đặt phòng mới — 23 Residence</b>',
     `<b>Mã đơn:</b> <code>${escapeTelegramHtml(newBookingId)}</code>`,
     `<b>Cơ sở:</b> ${escapeTelegramHtml(room.property.name)}`,
@@ -382,9 +451,12 @@ export async function createBooking(formData: FormData) {
     `<b>Thời gian (VN):</b> ${escapeTelegramHtml(displayCheckIn)} → ${escapeTelegramHtml(displayCheckOut)}`,
     `<b>Tổng tiền:</b> ${escapeTelegramHtml(totalPrice.toLocaleString('vi-VN'))} ₫`,
     `<b>Khách:</b> ${escapeTelegramHtml(guestFullName)} — ${escapeTelegramHtml(customerPhone)}`,
-  ].join('\n');
+  ];
+  if (hasRealEmail) {
+    telegramLines.push(`<b>Email:</b> ${escapeTelegramHtml(customerEmailRaw)}`);
+  }
 
-  void sendTelegramMessage(telegramMessage).catch((err) => {
+  void sendTelegramMessage(telegramLines.join('\n')).catch((err) => {
     console.error('Telegram notification error:', err);
   });
 

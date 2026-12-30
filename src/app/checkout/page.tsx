@@ -22,7 +22,7 @@ import {
   type SpecialDateRuleInput,
 } from '@/lib/combo-engine';
 import { getSiteSettings } from '@/lib/settings';
-import { Clock, MessageCircle, Sparkles } from 'lucide-react';
+import { ChevronDown, Clock, MessageCircle, Sparkles } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
@@ -162,7 +162,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
   const bookingTypeRaw = getSingleParam(params.bookingType);
   const bookingType = normalizeBookingType(bookingTypeRaw);
   const checkInTime = getSingleParam(params.checkInTime) || '';
-  const adultsRaw = getSingleParam(params.adults) || '2';
+  const guestsParam = getSingleParam(params.guests);
+  const adultsRaw = getSingleParam(params.adults) || guestsParam || '2';
   const childrenRaw = getSingleParam(params.children) || '0';
   const errorParam = getSingleParam(params.error);
 
@@ -233,6 +234,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
   // Build "Quay lại" URL preserving all relevant params
   const searchBackParams = new URLSearchParams({
     location,
+    guests: String(totalGuests),
     adults: String(adultsNum),
     children: String(childrenNum),
   });
@@ -413,6 +415,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
     },
   });
 
+  const holdMinutes = settings.holdMinutes > 0 ? settings.holdMinutes : 30;
   const startParts = getVietnamDateParts(startDate);
   const endParts = getVietnamDateParts(endDate);
   const startTimeHm = `${pad2(startParts.hour)}:${pad2(startParts.minute)}`;
@@ -437,8 +440,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
         : quote.segments[0].label
       : isCustomIsoRange
         ? isEn
-          ? `Auto-Optimal Combo (${quote.segments.length} parts)`
-          : `Combo tối ưu (${quote.segments.length} chặng)`
+          ? `Best-value package (${quote.segments.length} parts)`
+          : `Gói tiết kiệm nhất (${quote.segments.length} chặng)`
         : getPackageLabel(bookingType, locale);
 
   const roomName = isEn && room.nameEn ? room.nameEn : room.name;
@@ -449,7 +452,6 @@ export default async function CheckoutPage({ searchParams }: Props) {
       ? `${Math.round(amount).toLocaleString('en-US')} VND`
       : `${Math.round(amount).toLocaleString('vi-VN')}₫`;
 
-  const hasWeekdaySeg = quote.segments.some((s) => !s.isWeekend);
   const hasWeekendSeg = quote.segments.some((s) => s.isWeekend);
   const holidayNames = Array.from(
     new Set(
@@ -458,6 +460,15 @@ export default async function CheckoutPage({ searchParams }: Props) {
         .filter((n): n is string => Boolean(n))
     )
   );
+
+  const guestSummaryText =
+    childrenNum > 0
+      ? isEn
+        ? `${adultsNum} Adults, ${childrenNum} Children`
+        : `${adultsNum} người lớn, ${childrenNum} trẻ em`
+      : isEn
+        ? `${adultsNum} ${adultsNum > 1 ? 'Guests' : 'Guest'}`
+        : `${adultsNum} khách`;
 
   const activeError =
     errorParam ||
@@ -524,8 +535,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
         return {
           title: isEn ? 'Incomplete information' : 'Thiếu thông tin bắt buộc',
           desc: isEn
-            ? 'Please fill in all required guest details before confirming.'
-            : 'Vui lòng điền đầy đủ các thông tin khách hàng bắt buộc trước khi xác nhận.',
+            ? 'Please enter your full name and phone/Zalo number before confirming.'
+            : 'Vui lòng nhập họ tên và số điện thoại / Zalo trước khi xác nhận.',
         };
       default:
         return null;
@@ -546,7 +557,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
     <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">
       <BookingProgress currentStep={2} />
       <div className="container mx-auto px-4 md:px-8">
-        <div className="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+        <div className="flex flex-col md:flex-row justify-between items-center mb-6 md:mb-8 gap-4">
           <h1 className="text-2xl md:text-3xl font-heading text-[#171310] uppercase tracking-wider text-center lg:text-left">
             {t('title')}
           </h1>
@@ -558,28 +569,35 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </Link>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-8 lg:gap-10 items-start">
-          {/* Form Checkout */}
-          <div className="w-full lg:w-7/12">
-            {errorBanner && (
-              <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r">
-                <p className="font-bold mb-1">{errorBanner.title}</p>
-                <p>{errorBanner.desc}</p>
-                <Link
-                  href={searchBackUrl}
-                  className="inline-block mt-2 text-xs font-semibold uppercase tracking-wider underline hover:text-red-900"
-                >
-                  {isEn ? '← Change room or schedule' : '← Chọn lại phòng hoặc lịch'}
-                </Link>
-              </div>
-            )}
+        {errorBanner && (
+          <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r">
+            <p className="font-bold mb-1">{errorBanner.title}</p>
+            <p>{errorBanner.desc}</p>
+            <Link
+              href={searchBackUrl}
+              className="inline-block mt-2 text-xs font-semibold uppercase tracking-wider underline hover:text-red-900"
+            >
+              {isEn ? '← Change room or schedule' : '← Chọn lại phòng hoặc lịch'}
+            </Link>
+          </div>
+        )}
 
+        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 items-start">
+          {/* Minimal 30-Second Checkout Form */}
+          <div className="w-full lg:w-7/12 order-last lg:order-first">
             <div className="bg-white p-6 md:p-8 shadow-sm border border-[#cba858]/25 rounded-sm">
-              <h2 className="text-lg font-heading text-[#171310] mb-6 border-b border-[#cba858]/20 pb-4">
-                {t('guestInfo')}
-              </h2>
+              <div className="border-b border-[#cba858]/20 pb-4 mb-6">
+                <h2 className="text-lg font-heading text-[#171310]">
+                  {t('guestInfo')}
+                </h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  {isEn
+                    ? 'Just 2 quick details — takes less than 30 seconds.'
+                    : 'Chỉ cần 2 thông tin cơ bản — hoàn tất trong 30 giây.'}
+                </p>
+              </div>
 
-              <form action={createBooking} className="space-y-6">
+              <form action={createBooking} className="space-y-5">
                 <input type="hidden" name="roomId" value={roomId} />
                 <input type="hidden" name="location" value={location} />
                 <input
@@ -623,105 +641,141 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   value={String(childrenNum)}
                 />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      {t('firstName')}
-                    </label>
-                    <input
-                      type="text"
-                      name="customerFirstName"
-                      required
-                      className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      {t('lastName')}
-                    </label>
-                    <input
-                      type="text"
-                      name="customerLastName"
-                      required
-                      className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
-                    />
-                  </div>
-                </div>
-
+                {/* Required Field 1: Full Name */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('email')}
+                  <label
+                    htmlFor="customerFullName"
+                    className="block text-sm font-medium text-gray-800 mb-2"
+                  >
+                    {isEn ? 'Full Name' : 'Họ và tên'}{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   <input
-                    type="email"
-                    name="customerEmail"
+                    id="customerFullName"
+                    type="text"
+                    name="customerFullName"
                     required
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                    autoComplete="name"
+                    placeholder={
+                      isEn ? 'e.g. Nguyen Minh Anh' : 'VD: Nguyễn Minh Anh'
+                    }
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-sm transition-colors"
                   />
                 </div>
 
+                {/* Required Field 2: Phone / Zalo */}
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('phone')}
+                  <label
+                    htmlFor="customerPhone"
+                    className="block text-sm font-medium text-gray-800 mb-2"
+                  >
+                    {isEn ? 'Phone / Zalo' : 'Số điện thoại / Zalo'}{' '}
+                    <span className="text-red-500">*</span>
                   </label>
                   <input
+                    id="customerPhone"
                     type="tel"
+                    inputMode="tel"
                     name="customerPhone"
                     required
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                    autoComplete="tel"
+                    placeholder={
+                      isEn ? 'e.g. 0912 345 678' : 'VD: 0912 345 678'
+                    }
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-sm transition-colors"
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('country')}
-                  </label>
-                  <select
-                    name="customerCountry"
-                    required
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors bg-white"
-                    defaultValue=""
-                  >
-                    <option value="" disabled>
-                      {t('countryPlaceholder')}
-                    </option>
-                    <option value="Vietnam">{t('countryVN')}</option>
-                    <option value="Japan">{t('countryJP')}</option>
-                    <option value="South Korea">{t('countryKR')}</option>
-                    <option value="China">{t('countryCN')}</option>
-                    <option value="United States">{t('countryUS')}</option>
-                    <option value="Other">{t('countryOther')}</option>
-                  </select>
-                </div>
+                {/* Collapsed Optional Details */}
+                <details className="group border border-[#cba858]/25 rounded-sm bg-[#FDFBF7]/70">
+                  <summary className="flex items-center justify-between gap-3 px-4 py-3 text-xs md:text-sm font-medium text-[#6e5621] cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+                    <span>
+                      {isEn
+                        ? 'Add note / Email / Country (optional)'
+                        : 'Thêm ghi chú / Email / Quốc gia (không bắt buộc)'}
+                    </span>
+                    <ChevronDown
+                      size={16}
+                      className="text-[#cba858] shrink-0 transition-transform duration-200 group-open:rotate-180"
+                    />
+                  </summary>
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    {t('specialReq')}
-                  </label>
-                  <textarea
-                    name="specialReq"
-                    rows={4}
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
-                    placeholder={t('specialReqPlaceholder')}
-                  />
-                </div>
+                  <div className="px-4 pb-4 pt-2 space-y-4 border-t border-[#cba858]/20">
+                    <div>
+                      <label
+                        htmlFor="customerEmail"
+                        className="block text-xs font-medium text-gray-700 mb-1.5"
+                      >
+                        {isEn ? 'Email' : 'Email'}
+                      </label>
+                      <input
+                        id="customerEmail"
+                        type="email"
+                        name="customerEmail"
+                        autoComplete="email"
+                        placeholder="email@example.com"
+                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                      />
+                    </div>
 
-                <div className="flex items-center gap-3 pt-2">
-                  <input
-                    type="checkbox"
-                    id="marketingOptIn"
-                    name="marketingOptIn"
-                    className="w-5 h-5 border-gray-300 rounded text-[#cba858] focus:ring-[#cba858]"
-                  />
-                  <label
-                    htmlFor="marketingOptIn"
-                    className="text-sm text-gray-700"
-                  >
-                    {t('marketingOptIn')}
-                  </label>
-                </div>
+                    <div>
+                      <label
+                        htmlFor="customerCountry"
+                        className="block text-xs font-medium text-gray-700 mb-1.5"
+                      >
+                        {isEn ? 'Country' : 'Quốc gia'}
+                      </label>
+                      <select
+                        id="customerCountry"
+                        name="customerCountry"
+                        defaultValue="Vietnam"
+                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                      >
+                        <option value="Vietnam">{t('countryVN')}</option>
+                        <option value="Japan">{t('countryJP')}</option>
+                        <option value="South Korea">{t('countryKR')}</option>
+                        <option value="China">{t('countryCN')}</option>
+                        <option value="United States">{t('countryUS')}</option>
+                        <option value="Other">{t('countryOther')}</option>
+                      </select>
+                    </div>
 
-                <div className="pt-4">
+                    <div>
+                      <label
+                        htmlFor="specialReq"
+                        className="block text-xs font-medium text-gray-700 mb-1.5"
+                      >
+                        {isEn ? 'Special requests' : 'Ghi chú yêu cầu'}
+                      </label>
+                      <textarea
+                        id="specialReq"
+                        name="specialReq"
+                        rows={3}
+                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                        placeholder={t('specialReqPlaceholder')}
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-2.5 pt-1">
+                      <input
+                        type="checkbox"
+                        id="marketingOptIn"
+                        name="marketingOptIn"
+                        className="w-4 h-4 border-gray-300 rounded text-[#cba858] focus:ring-[#cba858]"
+                      />
+                      <label
+                        htmlFor="marketingOptIn"
+                        className="text-xs text-gray-700"
+                      >
+                        {isEn
+                          ? 'Receive offers via email/Zalo'
+                          : 'Nhận ưu đãi qua email/Zalo'}
+                      </label>
+                    </div>
+                  </div>
+                </details>
+
+                <div className="pt-2">
                   {isBlockedOnLoad ? (
                     <Link
                       href={searchBackUrl}
@@ -732,24 +786,37 @@ export default async function CheckoutPage({ searchParams }: Props) {
                         : 'Quay lại để điều chỉnh đặt phòng'}
                     </Link>
                   ) : (
-                    <SubmitBookingButton
-                      label={t('confirmBooking')}
-                      pendingLabel={isEn ? 'Processing...' : 'Đang xử lý...'}
-                    />
+                    <>
+                      <SubmitBookingButton
+                        label={
+                          isEn
+                            ? 'Confirm & get payment QR'
+                            : 'Xác nhận & lấy mã QR thanh toán'
+                        }
+                        pendingLabel={
+                          isEn ? 'Processing...' : 'Đang xử lý...'
+                        }
+                      />
+                      <p className="mt-2.5 text-center text-xs text-gray-500">
+                        {isEn
+                          ? `No charge yet — next step shows a QR code holding your room for ${holdMinutes} minutes.`
+                          : `Chưa bị trừ tiền — bước tiếp theo hiện mã QR giữ phòng ${holdMinutes} phút.`}
+                      </p>
+                    </>
                   )}
                 </div>
               </form>
             </div>
           </div>
 
-          {/* Dark-Gold Boutique Booking Summary (Phòng 501 Aesthetic) */}
-          <div className="w-full lg:w-5/12 bg-[#171310] text-[#FDFBF7] p-6 md:p-7 shadow-xl border border-[#cba858]/40 rounded-sm">
-            <div className="flex items-center justify-between border-b border-[#cba858]/30 pb-4 mb-5">
+          {/* Dark-Gold Boutique Booking Summary — shown FIRST on mobile */}
+          <div className="w-full lg:w-5/12 order-first lg:order-last bg-[#171310] text-[#FDFBF7] p-5 md:p-7 shadow-xl border border-[#cba858]/40 rounded-sm">
+            <div className="flex items-center justify-between border-b border-[#cba858]/30 pb-3.5 mb-4">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.2em] text-[#cba858] font-semibold">
                   ◆ 23 RESIDENCE
                 </p>
-                <h2 className="text-xl font-heading text-[#e6c88a] mt-0.5">
+                <h2 className="text-lg md:text-xl font-heading text-[#e6c88a] mt-0.5">
                   {t('orderSummary')}
                 </h2>
               </div>
@@ -759,7 +826,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
               </span>
             </div>
 
-            <div className="relative w-full h-44 mb-5 rounded-sm overflow-hidden border border-[#cba858]/30">
+            <div className="relative w-full h-36 sm:h-44 mb-4 rounded-sm overflow-hidden border border-[#cba858]/30">
               <Image
                 src={room.images[0] || '/images/hero-1.jpg'}
                 alt={roomName}
@@ -788,10 +855,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     {isEn ? 'Guests' : 'Số khách'}
                   </span>
                   <span className="text-xs font-medium text-[#FDFBF7]/90">
-                    {adultsNum} {isEn ? 'Adults' : 'Người lớn'}
-                    {childrenNum > 0
-                      ? `, ${childrenNum} ${isEn ? 'Children' : 'Trẻ em'}`
-                      : ''}
+                    {guestSummaryText}
                   </span>
                 </div>
               </div>
@@ -803,7 +867,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     {t('checkIn')}
                   </span>
                   <span className="font-semibold text-[#FDFBF7]">
-                    {displayCheckIn} (VN)
+                    {displayCheckIn}
                   </span>
                 </div>
                 <div className="flex justify-between gap-2">
@@ -811,41 +875,46 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     {t('checkOut')}
                   </span>
                   <span className="font-semibold text-[#FDFBF7]">
-                    {displayCheckOut} (VN)
+                    {displayCheckOut}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2 pt-1.5 border-t border-[#cba858]/15">
+                  <span className="text-[#FDFBF7]/60 font-medium">
+                    {isEn ? 'Package' : 'Gói lưu trú'}
+                  </span>
+                  <span className="font-medium text-[#e6c88a] text-right">
+                    {packageTypeName}
                   </span>
                 </div>
 
-                {/* Weekday / Weekend / Holiday Badges */}
-                <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-[#cba858]/15">
-                  {hasWeekdaySeg && (
-                    <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold uppercase tracking-wider bg-[#2b241e] text-[#e6c88a] border border-[#cba858]/30">
-                      {isEn ? 'Mon–Thu' : 'Thứ 2–Thứ 5'}
-                    </span>
-                  )}
-                  {hasWeekendSeg && (
-                    <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold uppercase tracking-wider bg-[#cba858]/20 text-[#f3d89b] border border-[#cba858]/50">
-                      {isEn ? 'Fri–Sun (Weekend)' : 'Thứ 6–Chủ Nhật'}
-                    </span>
-                  )}
-                  {holidayNames.map((name) => (
-                    <span
-                      key={name}
-                      className="px-2 py-0.5 rounded-[2px] text-[10px] font-semibold uppercase tracking-wider bg-amber-500/20 text-amber-200 border border-amber-400/50"
-                    >
-                      {name}
-                    </span>
-                  ))}
-                </div>
+                {/* Subtle Weekend / Holiday Tags */}
+                {(hasWeekendSeg || holidayNames.length > 0) && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {hasWeekendSeg && (
+                      <span className="px-2 py-0.5 rounded-[2px] text-[10px] font-medium bg-[#2b241e] text-[#e6c88a]/85 border border-[#cba858]/25">
+                        {isEn ? 'Weekend rate (Fri–Sun)' : 'Giá cuối tuần (T6–CN)'}
+                      </span>
+                    )}
+                    {holidayNames.map((name) => (
+                      <span
+                        key={name}
+                        className="px-2 py-0.5 rounded-[2px] text-[10px] font-medium bg-amber-500/15 text-amber-200/90 border border-amber-400/30"
+                      >
+                        {name}
+                      </span>
+                    ))}
+                  </div>
+                )}
               </div>
 
-              {/* DP Combo Breakdown Segments */}
+              {/* Plain-Language All-in Pricing */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] uppercase tracking-wider font-semibold text-[#e6c88a]/85">
-                    {isEn ? 'Auto-Combo Breakdown' : 'Chi tiết gói áp dụng'}
+                    {isEn ? 'All-in Price' : 'Giá trọn gói'}
                   </span>
-                  <span className="text-[11px] text-[#FDFBF7]/60">
-                    {packageTypeName}
+                  <span className="text-[11px] text-[#FDFBF7]/55">
+                    {formatDurationHuman(quote.durationMinutes, isEn)}
                   </span>
                 </div>
 
@@ -861,20 +930,13 @@ export default async function CheckoutPage({ searchParams }: Props) {
                             {isEn ? seg.labelEn : seg.label}
                           </span>
                           {seg.specialRuleName && (
-                            <span className="px-1.5 py-0.5 text-[10px] rounded-[2px] bg-amber-500/20 text-amber-200 border border-amber-400/40 font-semibold">
-                              {seg.specialRuleName} ×{seg.specialMultiplier}
+                            <span className="px-1.5 py-0.5 text-[10px] rounded-[2px] bg-amber-500/15 text-amber-200/90 border border-amber-400/30">
+                              {seg.specialRuleName}
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-[#FDFBF7]/60 mt-0.5">
-                          {formatVnHm(seg.startAt)}–{formatVnHm(seg.endAt)} •{' '}
-                          {seg.isWeekend
-                            ? isEn
-                              ? 'Fri–Sun'
-                              : 'Thứ 6–CN'
-                            : isEn
-                              ? 'Mon–Thu'
-                              : 'Thứ 2–T5'}
+                        <p className="text-[11px] text-[#FDFBF7]/55 mt-0.5">
+                          {formatVnHm(seg.startAt)} → {formatVnHm(seg.endAt)}
                         </p>
                       </div>
                       <span className="font-semibold text-[#e6c88a] whitespace-nowrap">
@@ -885,35 +947,32 @@ export default async function CheckoutPage({ searchParams }: Props) {
                 </div>
               </div>
 
-              {/* Subtotal, Surcharge, Savings */}
-              <div className="space-y-2 text-xs border-t border-[#cba858]/25 pt-3.5">
-                <div className="flex justify-between text-[#FDFBF7]/75">
-                  <span>{isEn ? 'Subtotal:' : 'Tạm tính:'}</span>
-                  <span>{formatVnd(quote.subtotal)}</span>
+              {/* Surcharge & Savings */}
+              {(quote.specialSurcharge > 0 || quote.savingsVsHourly > 0) && (
+                <div className="space-y-2 text-xs border-t border-[#cba858]/20 pt-3">
+                  {quote.specialSurcharge > 0 && (
+                    <div className="flex justify-between text-amber-200/90">
+                      <span>
+                        {isEn ? 'Holiday surcharge' : 'Phụ thu ngày lễ'}
+                      </span>
+                      <span className="font-medium">
+                        +{formatVnd(quote.specialSurcharge)}
+                      </span>
+                    </div>
+                  )}
+
+                  {quote.savingsVsHourly > 0 && (
+                    <div className="flex items-center justify-between gap-2 bg-emerald-950/45 border border-emerald-500/30 rounded-sm px-3 py-2 text-emerald-200">
+                      <span className="inline-flex items-center gap-1.5 font-medium">
+                        <Sparkles size={13} className="text-emerald-300" />
+                        {isEn
+                          ? `Save ${formatVnd(quote.savingsVsHourly)} vs hourly`
+                          : `Tiết kiệm ${formatVnd(quote.savingsVsHourly)} so với thuê lẻ`}
+                      </span>
+                    </div>
+                  )}
                 </div>
-
-                {quote.specialSurcharge > 0 && (
-                  <div className="flex justify-between text-amber-300">
-                    <span>
-                      {isEn ? 'Holiday / Special Surcharge:' : 'Phụ thu ngày lễ:'}
-                    </span>
-                    <span className="font-medium">
-                      +{formatVnd(quote.specialSurcharge)}
-                    </span>
-                  </div>
-                )}
-
-                {quote.savingsVsHourly > 0 && (
-                  <div className="flex items-center justify-between gap-2 bg-emerald-950/50 border border-emerald-500/35 rounded-sm px-3 py-2 text-emerald-200">
-                    <span className="inline-flex items-center gap-1.5 font-semibold">
-                      <Sparkles size={13} className="text-emerald-300" />
-                      {isEn
-                        ? `Save ${formatVnd(quote.savingsVsHourly)} vs hourly`
-                        : `Tiết kiệm ${formatVnd(quote.savingsVsHourly)} so với thuê lẻ`}
-                    </span>
-                  </div>
-                )}
-              </div>
+              )}
 
               {/* Smart Tips */}
               {quote.smartTips.length > 0 && (
@@ -921,7 +980,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   {quote.smartTips.map((tip, idx) => (
                     <div
                       key={idx}
-                      className="flex items-start gap-2 bg-[#cba858]/12 border border-[#cba858]/40 rounded-sm px-3 py-2 text-xs text-[#f5dfa9]"
+                      className="flex items-start gap-2 bg-[#cba858]/10 border border-[#cba858]/30 rounded-sm px-3 py-2 text-xs text-[#f5dfa9]"
                     >
                       <Sparkles
                         size={14}
