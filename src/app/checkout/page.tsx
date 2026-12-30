@@ -451,6 +451,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
     isEn
       ? `${Math.round(amount).toLocaleString('en-US')} VND`
       : `${Math.round(amount).toLocaleString('vi-VN')}₫`;
+  const formattedTotal = formatVnd(quote.totalPrice);
 
   const hasWeekendSeg = quote.segments.some((s) => s.isWeekend);
   const holidayNames = Array.from(
@@ -554,7 +555,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
   );
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">
+    <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-28 lg:pb-16 font-sans">
       <BookingProgress currentStep={2} />
       <div className="container mx-auto px-4 md:px-8">
         <div className="flex flex-col md:flex-row justify-between items-center mb-6 md:mb-8 gap-4">
@@ -597,7 +598,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                 </p>
               </div>
 
-              <form action={createBooking} className="space-y-5">
+              <form id="checkout-form" action={createBooking} className="space-y-5">
                 <input type="hidden" name="roomId" value={roomId} />
                 <input type="hidden" name="location" value={location} />
                 <input
@@ -659,7 +660,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     placeholder={
                       isEn ? 'e.g. Nguyen Minh Anh' : 'VD: Nguyễn Minh Anh'
                     }
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-sm transition-colors"
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-base sm:text-sm min-h-[48px] transition-colors"
                   />
                 </div>
 
@@ -682,7 +683,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     placeholder={
                       isEn ? 'e.g. 0912 345 678' : 'VD: 0912 345 678'
                     }
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-sm transition-colors"
+                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-base sm:text-sm min-h-[48px] transition-colors"
                   />
                 </div>
 
@@ -714,7 +715,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                         name="customerEmail"
                         autoComplete="email"
                         placeholder="email@example.com"
-                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base sm:text-sm min-h-[48px] transition-colors"
                       />
                     </div>
 
@@ -729,7 +730,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                         id="customerCountry"
                         name="customerCountry"
                         defaultValue="Vietnam"
-                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base sm:text-sm min-h-[48px] transition-colors"
                       >
                         <option value="Vietnam">{t('countryVN')}</option>
                         <option value="Japan">{t('countryJP')}</option>
@@ -751,21 +752,21 @@ export default async function CheckoutPage({ searchParams }: Props) {
                         id="specialReq"
                         name="specialReq"
                         rows={3}
-                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-sm transition-colors"
+                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base sm:text-sm min-h-[48px] transition-colors"
                         placeholder={t('specialReqPlaceholder')}
                       />
                     </div>
 
-                    <div className="flex items-center gap-2.5 pt-1">
+                    <div className="flex items-center gap-3 pt-1 min-h-[44px]">
                       <input
                         type="checkbox"
                         id="marketingOptIn"
                         name="marketingOptIn"
-                        className="w-4 h-4 border-gray-300 rounded text-[#cba858] focus:ring-[#cba858]"
+                        className="w-5 h-5 shrink-0 border-gray-300 rounded text-[#cba858] focus:ring-[#cba858]"
                       />
                       <label
                         htmlFor="marketingOptIn"
-                        className="text-xs text-gray-700"
+                        className="text-sm sm:text-xs text-gray-700 cursor-pointer"
                       >
                         {isEn
                           ? 'Receive offers via email/Zalo'
@@ -787,16 +788,18 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     </Link>
                   ) : (
                     <>
-                      <SubmitBookingButton
-                        label={
-                          isEn
-                            ? 'Confirm & get payment QR'
-                            : 'Xác nhận & lấy mã QR thanh toán'
-                        }
-                        pendingLabel={
-                          isEn ? 'Processing...' : 'Đang xử lý...'
-                        }
-                      />
+                      <div className="hidden lg:block">
+                        <SubmitBookingButton
+                          label={
+                            isEn
+                              ? 'Confirm & get payment QR'
+                              : 'Xác nhận & lấy mã QR thanh toán'
+                          }
+                          pendingLabel={
+                            isEn ? 'Processing...' : 'Đang xử lý...'
+                          }
+                        />
+                      </div>
                       <p className="mt-2.5 text-center text-xs text-gray-500">
                         {isEn
                           ? `No charge yet — next step shows a QR code holding your room for ${holdMinutes} minutes.`
@@ -998,7 +1001,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   {t('totalAmount')}
                 </span>
                 <span className="font-heading text-2xl font-bold text-[#e6c88a]">
-                  {formatVnd(quote.totalPrice)}
+                  {formattedTotal}
                 </span>
               </div>
 
@@ -1020,6 +1023,28 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </div>
         </div>
       </div>
+
+      {!isBlockedOnLoad && (
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#171310] border-t border-[#cba858]/40 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(23,19,16,0.28)]">
+          <div className="container mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] uppercase tracking-wider text-[#FDFBF7]/70 leading-tight">
+                {isEn ? 'Total payment' : 'Tổng thanh toán'}
+              </p>
+              <p className="font-heading text-lg font-bold text-[#e6c88a] leading-tight truncate">
+                {formattedTotal}
+              </p>
+            </div>
+            <button
+              type="submit"
+              form="checkout-form"
+              className="min-h-[46px] px-5 bg-[#cba858] hover:bg-[#e6c88a] active:scale-[0.98] text-[#171310] font-bold text-sm tracking-wide rounded-sm shrink-0 whitespace-nowrap transition-all cursor-pointer shadow-sm"
+            >
+              {isEn ? 'Confirm & get QR' : 'Xác nhận & lấy QR'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
