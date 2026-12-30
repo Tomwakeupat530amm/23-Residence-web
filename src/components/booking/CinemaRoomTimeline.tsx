@@ -1100,12 +1100,12 @@ function ExpandedSlotPicker({
           <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8a6d29]">
             {isEn ? 'Check-in' : 'Nhận phòng'}
           </span>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171310]">
+          <div className="flex items-center gap-1.5 font-semibold text-[#171310]">
             <select
               aria-label={isEn ? 'Check-in date' : 'Ngày nhận phòng'}
               value={fromDateStr}
               onChange={(e) => onCustomFromChange(e.target.value, fromTimeStr)}
-              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+              className="text-base md:text-sm min-h-[44px] sm:min-h-0 bg-transparent focus:outline-none cursor-pointer text-[#171310]"
             >
               {checkInDateOptions.map((d) => (
                 <option key={d} value={d}>
@@ -1120,7 +1120,7 @@ function ExpandedSlotPicker({
                 timeOptions.includes(fromTimeStr) ? fromTimeStr : timeOptions[0]
               }
               onChange={(e) => onCustomFromChange(fromDateStr, e.target.value)}
-              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+              className="text-base md:text-sm min-h-[44px] sm:min-h-0 bg-transparent focus:outline-none cursor-pointer text-[#171310]"
             >
               {timeOptions.map((t) => (
                 <option key={t} value={t}>
@@ -1137,13 +1137,13 @@ function ExpandedSlotPicker({
             <span className="text-[10px] uppercase tracking-wider font-semibold text-[#8a6d29]">
               {isEn ? 'Check-out' : 'Trả phòng'}
             </span>
-            <div className="inline-flex items-center gap-1">
+            <div className="inline-flex items-center gap-1.5 sm:gap-1">
               <button
                 type="button"
                 disabled={!canDecrease1h}
                 onClick={() => onQuickAdjustEndHours(room, -1)}
                 title={isEn ? '1 hour earlier' : 'Giảm 1 giờ'}
-                className="px-1.5 py-0.5 rounded border border-[#cba858]/40 bg-white text-[10px] font-bold text-[#5a4a37] hover:bg-[#cba858]/20 hover:border-[#cba858] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-1.5 py-1.5 sm:py-0.5 rounded-md sm:rounded border border-[#cba858]/40 bg-white text-xs sm:text-[10px] font-bold text-[#5a4a37] hover:bg-[#cba858]/20 hover:border-[#cba858] disabled:opacity-35 disabled:cursor-not-allowed transition-colors cursor-pointer"
               >
                 -1h
               </button>
@@ -1151,18 +1151,18 @@ function ExpandedSlotPicker({
                 type="button"
                 onClick={() => onQuickAdjustEndHours(room, 1)}
                 title={isEn ? '1 hour later' : 'Thêm 1 giờ'}
-                className="px-1.5 py-0.5 rounded border border-[#cba858]/40 bg-white text-[10px] font-bold text-[#5a4a37] hover:bg-[#cba858]/20 hover:border-[#cba858] transition-colors cursor-pointer"
+                className="min-h-[40px] min-w-[44px] sm:min-h-0 sm:min-w-0 px-2.5 sm:px-1.5 py-1.5 sm:py-0.5 rounded-md sm:rounded border border-[#cba858]/40 bg-white text-xs sm:text-[10px] font-bold text-[#5a4a37] hover:bg-[#cba858]/20 hover:border-[#cba858] transition-colors cursor-pointer"
               >
                 +1h
               </button>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#171310]">
+          <div className="flex items-center gap-1.5 font-semibold text-[#171310]">
             <select
               aria-label={isEn ? 'Check-out date' : 'Ngày trả phòng'}
               value={toDateStr}
               onChange={(e) => onCustomToChange(e.target.value, toTimeStr)}
-              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+              className="text-base md:text-sm min-h-[44px] sm:min-h-0 bg-transparent focus:outline-none cursor-pointer text-[#171310]"
             >
               {checkOutDateOptions.map((d) => (
                 <option key={d} value={d}>
@@ -1177,7 +1177,7 @@ function ExpandedSlotPicker({
                 timeOptions.includes(toTimeStr) ? toTimeStr : timeOptions[0]
               }
               onChange={(e) => onCustomToChange(toDateStr, e.target.value)}
-              className="bg-transparent focus:outline-none cursor-pointer text-[#171310]"
+              className="text-base md:text-sm min-h-[44px] sm:min-h-0 bg-transparent focus:outline-none cursor-pointer text-[#171310]"
             >
               {timeOptions.map((t) => (
                 <option key={t} value={t}>
@@ -1227,7 +1227,7 @@ function ExpandedSlotPicker({
           type="button"
           onClick={() => handleScrollStep(-1)}
           aria-label={isEn ? 'Scroll earlier hours' : 'Xem giờ trước'}
-          className="w-6 h-11 rounded-md border border-[#cba858]/30 bg-[#FDFBF7] hover:bg-[#cba858]/15 hover:border-[#cba858] text-[#5a4a37] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          className="w-10 sm:w-6 h-11 min-h-[44px] rounded-md border border-[#cba858]/30 bg-[#FDFBF7] hover:bg-[#cba858]/15 hover:border-[#cba858] text-[#5a4a37] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
         >
           <ChevronLeft size={14} />
         </button>
@@ -1425,7 +1425,7 @@ function ExpandedSlotPicker({
           type="button"
           onClick={() => handleScrollStep(1)}
           aria-label={isEn ? 'Scroll later hours' : 'Xem giờ sau'}
-          className="w-6 h-11 rounded-md border border-[#cba858]/30 bg-[#FDFBF7] hover:bg-[#cba858]/15 hover:border-[#cba858] text-[#5a4a37] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
+          className="w-10 sm:w-6 h-11 min-h-[44px] rounded-md border border-[#cba858]/30 bg-[#FDFBF7] hover:bg-[#cba858]/15 hover:border-[#cba858] text-[#5a4a37] flex items-center justify-center shrink-0 transition-colors cursor-pointer"
         >
           <ChevronRight size={14} />
         </button>
@@ -2484,17 +2484,17 @@ export function CinemaRoomTimeline({
   };
 
   return (
-    <div className="space-y-5 font-sans">
+    <div className="space-y-5 font-sans pb-24 sm:pb-6">
       {/* === SINGLE COMPACT CONTROL BAR === */}
       <div className="bg-white border border-[#cba858]/30 rounded-xl shadow-sm p-3.5 sm:p-4 space-y-3">
         {/* Row 1: Property Pills (with real live counts) + Vietnamese Date Picker + Rate Tier + Guests */}
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           {/* Property Pills */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 -mx-1 px-1 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
             <button
               type="button"
               onClick={() => setSelectedProperty('all')}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
+              className={`shrink-0 whitespace-nowrap min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
                 selectedProperty === 'all'
                   ? 'bg-[#171310] text-[#e6c88a] border-[#171310] shadow-xs'
                   : 'bg-[#FDFBF7] text-[#4a3e31] border-[#cba858]/35 hover:border-[#cba858]'
@@ -2528,7 +2528,7 @@ export function CinemaRoomTimeline({
                   key={prop.id}
                   type="button"
                   onClick={() => setSelectedProperty(prop.slug)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-full border transition-all cursor-pointer ${
                     active
                       ? 'bg-[#171310] text-[#e6c88a] border-[#171310] shadow-xs'
                       : isMutedEmpty
@@ -2566,7 +2566,7 @@ export function CinemaRoomTimeline({
                   handleDateChange(addDaysToDateStr(selectedDate, -1))
                 }
                 aria-label={isEn ? 'Previous day' : 'Ngày trước'}
-                className="p-2 text-[#4a3e31] hover:bg-[#cba858]/15 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                className="min-h-[44px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2.5 sm:p-2 inline-flex items-center justify-center text-[#4a3e31] hover:bg-[#cba858]/15 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer transition-colors"
               >
                 <ChevronLeft size={15} />
               </button>
@@ -2579,7 +2579,7 @@ export function CinemaRoomTimeline({
                     dateInputRef.current?.focus();
                   }
                 }}
-                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 cursor-pointer hover:bg-[#cba858]/10 transition-colors"
+                className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-[44px] sm:min-h-0 cursor-pointer hover:bg-[#cba858]/10 transition-colors"
               >
                 <Calendar size={14} className="text-[#cba858] shrink-0" />
                 <span className="text-xs sm:text-sm font-semibold text-[#171310] whitespace-nowrap select-none">
@@ -2592,7 +2592,7 @@ export function CinemaRoomTimeline({
                   min={todayVN}
                   aria-label={isEn ? 'Select date' : 'Chọn ngày'}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base md:text-sm min-h-[44px] sm:min-h-0"
                 />
               </div>
 
@@ -2602,7 +2602,7 @@ export function CinemaRoomTimeline({
                   handleDateChange(addDaysToDateStr(selectedDate, 1))
                 }
                 aria-label={isEn ? 'Next day' : 'Ngày sau'}
-                className="p-2 text-[#4a3e31] hover:bg-[#cba858]/15 cursor-pointer transition-colors"
+                className="min-h-[44px] min-w-[40px] sm:min-h-0 sm:min-w-0 p-2.5 sm:p-2 inline-flex items-center justify-center text-[#4a3e31] hover:bg-[#cba858]/15 cursor-pointer transition-colors"
               >
                 <ChevronRight size={15} />
               </button>
@@ -2611,7 +2611,7 @@ export function CinemaRoomTimeline({
             <button
               type="button"
               onClick={() => handleDateChange(todayVN)}
-              className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                 selectedDate === todayVN
                   ? 'bg-[#cba858]/20 text-[#171310] border-[#cba858]'
                   : 'bg-[#FDFBF7] text-[#5a4a37] border-[#cba858]/35 hover:border-[#cba858]'
@@ -2623,7 +2623,7 @@ export function CinemaRoomTimeline({
             <button
               type="button"
               onClick={() => handleDateChange(tomorrowVN)}
-              className={`px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-0 px-3 sm:px-2.5 py-2 text-xs font-semibold rounded-lg border transition-colors cursor-pointer ${
                 selectedDate === tomorrowVN
                   ? 'bg-[#cba858]/20 text-[#171310] border-[#cba858]'
                   : 'bg-[#FDFBF7] text-[#5a4a37] border-[#cba858]/35 hover:border-[#cba858]'
@@ -2650,13 +2650,13 @@ export function CinemaRoomTimeline({
             </span>
 
             {/* Guests Single Dropdown */}
-            <div className="inline-flex items-center gap-1.5 bg-[#FDFBF7] border border-[#cba858]/40 rounded-lg px-2.5 py-1.5">
+            <div className="inline-flex items-center gap-1.5 bg-[#FDFBF7] border border-[#cba858]/40 rounded-lg px-2.5 py-0 sm:py-1.5 min-h-[44px] sm:min-h-0">
               <Users size={14} className="text-[#cba858] shrink-0" />
               <select
                 aria-label={isEn ? 'Guests' : 'Số khách'}
                 value={guests}
                 onChange={(e) => setGuests(Math.max(1, Number(e.target.value)))}
-                className="text-xs sm:text-sm font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer pr-1"
+                className="text-base md:text-sm min-h-[44px] sm:min-h-0 font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer pr-1"
               >
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <option key={n} value={n}>
@@ -2676,7 +2676,7 @@ export function CinemaRoomTimeline({
 
         {/* Row 2: Quick Package Chips (with live room counts) + Active Range Summary Chip */}
         <div className="pt-2.5 border-t border-[#cba858]/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 -mx-1 px-1 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
             {activeCombos.map((combo) => {
               const active =
                 activePresetCode === combo.code && !customTimeOpen;
@@ -2698,7 +2698,7 @@ export function CinemaRoomTimeline({
                   type="button"
                   title={titleHint}
                   onClick={() => handleApplyPreset(combo)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer ${
                     active
                       ? 'bg-[#cba858] text-[#171310] border-[#cba858] shadow-xs'
                       : isUnavailableCombo
@@ -2728,7 +2728,7 @@ export function CinemaRoomTimeline({
                 setActivePresetCode('CUSTOM');
                 setCustomTimeOpen((prev) => !prev);
               }}
-              className={`px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
+              className={`shrink-0 whitespace-nowrap min-h-[38px] px-3 py-1.5 rounded-full border text-xs font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                 customTimeOpen || activePresetCode === 'CUSTOM'
                   ? 'bg-[#171310] text-[#e6c88a] border-[#171310]'
                   : 'bg-white text-[#3c3227] border-[#cba858]/30 hover:border-[#cba858]'
@@ -2743,14 +2743,14 @@ export function CinemaRoomTimeline({
           <button
             type="button"
             onClick={() => setCustomTimeOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDFBF7] border border-[#cba858]/40 text-xs font-semibold text-[#171310] hover:border-[#cba858] transition-colors cursor-pointer self-start sm:self-auto shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] sm:min-h-0 max-w-full rounded-full bg-[#FDFBF7] border border-[#cba858]/40 text-xs font-semibold text-[#171310] hover:border-[#cba858] transition-colors cursor-pointer self-start sm:self-auto shrink-0"
           >
             <Clock size={13} className="text-[#cba858] shrink-0" />
-            <span>{activeRangeSummary}</span>
+            <span className="truncate">{activeRangeSummary}</span>
             {customTimeOpen ? (
-              <ChevronUp size={13} className="text-[#8a6d29]" />
+              <ChevronUp size={13} className="text-[#8a6d29] shrink-0" />
             ) : (
-              <ChevronDown size={13} className="text-[#8a6d29]" />
+              <ChevronDown size={13} className="text-[#8a6d29] shrink-0" />
             )}
           </button>
         </div>
@@ -2771,7 +2771,7 @@ export function CinemaRoomTimeline({
                       fromDateInputRef.current?.focus();
                     }
                   }}
-                  className="relative flex-1 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="relative flex-1 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 cursor-pointer"
                 >
                   <Calendar size={13} className="text-[#cba858] shrink-0" />
                   <span className="text-xs sm:text-sm font-semibold text-[#171310] whitespace-nowrap select-none">
@@ -2786,7 +2786,7 @@ export function CinemaRoomTimeline({
                     onChange={(e) =>
                       handleCustomFromChange(e.target.value, fromTimeStr)
                     }
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base md:text-sm min-h-[44px] sm:min-h-0"
                   />
                 </div>
                 <select
@@ -2798,7 +2798,7 @@ export function CinemaRoomTimeline({
                   onChange={(e) =>
                     handleCustomFromChange(fromDateStr, e.target.value)
                   }
-                  className="w-20 text-xs sm:text-sm font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer"
+                  className="w-24 sm:w-20 text-base md:text-sm min-h-[44px] sm:min-h-0 font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer"
                 >
                   {timeOptions.map((t) => (
                     <option key={t} value={t}>
@@ -2826,7 +2826,7 @@ export function CinemaRoomTimeline({
                       toDateInputRef.current?.focus();
                     }
                   }}
-                  className="relative flex-1 inline-flex items-center gap-1.5 cursor-pointer"
+                  className="relative flex-1 inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-0 cursor-pointer"
                 >
                   <Calendar size={13} className="text-[#cba858] shrink-0" />
                   <span className="text-xs sm:text-sm font-semibold text-[#171310] whitespace-nowrap select-none">
@@ -2841,7 +2841,7 @@ export function CinemaRoomTimeline({
                     onChange={(e) =>
                       handleCustomToChange(e.target.value, toTimeStr)
                     }
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer text-base md:text-sm min-h-[44px] sm:min-h-0"
                   />
                 </div>
                 <select
@@ -2851,7 +2851,7 @@ export function CinemaRoomTimeline({
                   onChange={(e) =>
                     handleCustomToChange(toDateStr, e.target.value)
                   }
-                  className="w-20 text-xs sm:text-sm font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer"
+                  className="w-24 sm:w-20 text-base md:text-sm min-h-[44px] sm:min-h-0 font-semibold text-[#171310] bg-transparent focus:outline-none cursor-pointer"
                 >
                   {timeOptions.map((t) => (
                     <option key={t} value={t}>
@@ -2866,7 +2866,7 @@ export function CinemaRoomTimeline({
               <button
                 type="button"
                 onClick={() => setCustomTimeOpen(false)}
-                className="w-full sm:w-auto px-3 py-2.5 bg-[#171310] text-[#e6c88a] hover:bg-[#cba858] hover:text-[#171310] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-[#171310] text-[#e6c88a] hover:bg-[#cba858] hover:text-[#171310] rounded-lg text-xs font-semibold transition-colors cursor-pointer"
               >
                 {isEn ? 'OK' : 'Xong'}
               </button>
@@ -3178,33 +3178,35 @@ export function CinemaRoomTimeline({
                       {renderMiniStrip(card, false)}
 
                       {/* Card Actions Footer */}
-                      <div className="mt-auto pt-3 border-t border-[#cba858]/15 flex items-center gap-2">
+                      <div className="mt-auto pt-3 border-t border-[#cba858]/15 flex flex-col sm:flex-row sm:items-center gap-2">
                         <Link
                           href={buildCheckoutHref(room)}
-                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#171310] hover:bg-[#cba858] text-[#e6c88a] hover:text-[#171310] text-xs sm:text-sm font-semibold rounded-lg transition-colors"
+                          className="w-full sm:w-auto sm:flex-1 min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#171310] hover:bg-[#cba858] text-[#e6c88a] hover:text-[#171310] text-sm font-semibold rounded-lg transition-colors"
                         >
                           <span>{isEn ? 'Book now' : 'Đặt ngay'}</span>
                           <ArrowRight size={15} />
                         </Link>
 
-                        <button
-                          type="button"
-                          onClick={() => setPriceSheetRoom(room)}
-                          className="px-3 py-2.5 border border-[#cba858]/40 text-[#5a4a37] hover:border-[#cba858] hover:text-[#171310] hover:bg-[#FDFBF7] text-xs font-semibold rounded-lg transition-colors cursor-pointer shrink-0"
-                        >
-                          {isEn ? 'Price list' : 'Xem bảng giá'}
-                        </button>
+                        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setPriceSheetRoom(room)}
+                            className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center px-3 py-2.5 border border-[#cba858]/40 text-[#5a4a37] hover:border-[#cba858] hover:text-[#171310] hover:bg-[#FDFBF7] text-xs font-semibold rounded-lg transition-colors cursor-pointer sm:shrink-0"
+                          >
+                            {isEn ? 'Price list' : 'Xem bảng giá'}
+                          </button>
 
-                        <a
-                          href={buildRoomZaloHref(room)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          title={isEn ? 'Ask via Zalo' : 'Hỏi nhanh qua Zalo'}
-                          className="inline-flex items-center justify-center gap-1 px-2.5 py-2.5 border border-[#0068FF]/25 text-[#0068FF] hover:bg-[#0068FF]/5 text-xs font-semibold rounded-lg transition-colors shrink-0"
-                        >
-                          <MessageCircle size={14} />
-                          <span className="hidden sm:inline">Zalo</span>
-                        </a>
+                          <a
+                            href={buildRoomZaloHref(room)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={isEn ? 'Ask via Zalo' : 'Hỏi nhanh qua Zalo'}
+                            className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 sm:gap-1 px-2.5 py-2.5 border border-[#0068FF]/25 text-[#0068FF] hover:bg-[#0068FF]/5 text-xs font-semibold rounded-lg transition-colors sm:shrink-0"
+                          >
+                            <MessageCircle size={14} />
+                            <span>Zalo</span>
+                          </a>
+                        </div>
                       </div>
                     </div>
                   </article>
@@ -3237,7 +3239,7 @@ export function CinemaRoomTimeline({
                       prev === null ? true : !prev
                     )
                   }
-                  className="w-full flex items-center justify-between gap-2 px-4 py-3 bg-[#f7f2e8] hover:bg-[#f1e9da] border border-[#cba858]/25 rounded-xl text-xs sm:text-sm font-semibold text-[#5a4a37] transition-colors cursor-pointer"
+                  className="w-full min-h-[44px] flex items-center justify-between gap-2 px-4 py-3 bg-[#f7f2e8] hover:bg-[#f1e9da] border border-[#cba858]/25 rounded-xl text-xs sm:text-sm font-semibold text-[#5a4a37] transition-colors cursor-pointer"
                 >
                   <span>
                     {isUnavailableExpanded
@@ -3315,7 +3317,7 @@ export function CinemaRoomTimeline({
                         {renderMiniStrip(card, true)}
 
                         {/* Compact footer actions */}
-                        <div className="pt-2.5 border-t border-[#cba858]/15 flex flex-wrap items-center gap-2">
+                        <div className="pt-2.5 border-t border-[#cba858]/15 flex flex-col sm:flex-row sm:items-center gap-2">
                           <button
                             type="button"
                             onClick={() =>
@@ -3323,7 +3325,7 @@ export function CinemaRoomTimeline({
                                 prev === room.id ? null : room.id
                               )
                             }
-                            className="flex-1 px-3 py-2 bg-white border border-[#cba858]/40 text-[#171310] hover:border-[#cba858] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                            className="w-full sm:w-auto sm:flex-1 min-h-[44px] sm:min-h-0 px-3 py-2 bg-white border border-[#cba858]/40 text-[#171310] hover:border-[#cba858] text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                           >
                             {expandedPickerRoomId === room.id
                               ? isEn
@@ -3334,23 +3336,25 @@ export function CinemaRoomTimeline({
                                 : 'Xem giờ trống khác'}
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => setPriceSheetRoom(room)}
-                            className="px-3 py-2 border border-[#cba858]/30 text-[#5a4a37] hover:text-[#171310] hover:bg-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-                          >
-                            {isEn ? 'Price list' : 'Xem bảng giá'}
-                          </button>
+                          <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setPriceSheetRoom(room)}
+                              className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center px-3 py-2 border border-[#cba858]/30 text-[#5a4a37] hover:text-[#171310] hover:bg-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
+                            >
+                              {isEn ? 'Price list' : 'Xem bảng giá'}
+                            </button>
 
-                          <a
-                            href={buildRoomZaloHref(room)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 px-2.5 py-2 border border-[#0068FF]/25 text-[#0068FF] hover:bg-[#0068FF]/5 text-xs font-semibold rounded-lg transition-colors"
-                          >
-                            <MessageCircle size={13} />
-                            <span>Zalo</span>
-                          </a>
+                            <a
+                              href={buildRoomZaloHref(room)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 px-2.5 py-2 border border-[#0068FF]/25 text-[#0068FF] hover:bg-[#0068FF]/5 text-xs font-semibold rounded-lg transition-colors"
+                            >
+                              <MessageCircle size={13} />
+                              <span>Zalo</span>
+                            </a>
+                          </div>
                         </div>
                       </article>
                     );
@@ -3368,15 +3372,23 @@ export function CinemaRoomTimeline({
           role="dialog"
           aria-modal="true"
           aria-label={isEn ? 'Room price sheet' : 'Bảng giá phòng'}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#171310]/70 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#171310]/70 backdrop-blur-xs"
           onClick={() => setPriceSheetRoom(null)}
         >
           <div
-            className="w-full max-w-lg bg-[#171310] text-[#FDFBF7] border border-[#cba858]/50 rounded-xl shadow-2xl overflow-hidden"
+            className="w-full sm:max-w-lg bg-[#171310] text-[#FDFBF7] border border-[#cba858]/50 border-b-0 sm:border-b rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[88vh] overflow-y-auto pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-5"
             onClick={(e) => e.stopPropagation()}
           >
+            {/* Mobile Drag Handle Pill */}
+            <div className="sm:hidden pt-3 px-5">
+              <div
+                aria-hidden="true"
+                className="sm:hidden w-10 h-1 rounded-full bg-[#cba858]/40 mx-auto mb-3"
+              />
+            </div>
+
             {/* Modal Header */}
-            <div className="px-5 py-4 border-b border-[#cba858]/25 flex items-start justify-between gap-3">
+            <div className="px-5 pb-4 sm:py-4 border-b border-[#cba858]/25 flex items-start justify-between gap-3">
               <div>
                 <p className="text-[10px] uppercase tracking-[0.22em] text-[#cba858] font-semibold">
                   ◆ 23 RESIDENCE • {isEn ? 'PRICE SHEET' : 'BẢNG GIÁ PHÒNG'}
@@ -3399,14 +3411,14 @@ export function CinemaRoomTimeline({
                 type="button"
                 onClick={() => setPriceSheetRoom(null)}
                 aria-label={isEn ? 'Close' : 'Đóng'}
-                className="p-1.5 rounded-lg text-[#e6c88a]/80 hover:text-[#171310] hover:bg-[#cba858] transition-colors cursor-pointer"
+                className="min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 p-2 sm:p-1.5 inline-flex items-center justify-center rounded-lg text-[#e6c88a]/80 hover:text-[#171310] hover:bg-[#cba858] transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Dark-Gold Price Table */}
-            <div className="p-5">
+            <div className="px-4 pt-4 sm:px-5 sm:pt-5">
               <div className="border border-[#cba858]/35 rounded-lg overflow-hidden">
                 <table className="w-full text-xs sm:text-sm">
                   <thead>
