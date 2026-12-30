@@ -299,35 +299,26 @@ export default async function SearchPage({ searchParams }: Props) {
   }));
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16">
-      <BookingProgress currentStep={1} />
+    <div className="min-h-screen bg-[#FDFBF7] pt-20 md:pt-24 pb-16">
+      <div className="-my-3">
+        <BookingProgress currentStep={1} />
+      </div>
 
-      <div className="container mx-auto px-4 md:px-8">
-        {/* Clean Boutique Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-6 gap-4 pb-5 border-b border-[#cba858]/30">
-          <div>
-            <p className="text-[11px] uppercase tracking-[0.22em] text-[#8a6d29] font-semibold mb-1.5">
-              ◆ 23 RESIDENCE •{' '}
-              {isEn ? 'LIVE TIME-SLOT BOOKING' : 'CHỌN PHÒNG & KHUNG GIỜ TRỰC QUAN'}
-            </p>
-            <h1 className="text-2xl md:text-4xl font-heading text-[#171310] uppercase tracking-wider">
-              {t('title')}
-            </h1>
-            <p className="text-xs md:text-sm text-[#6b5e50] mt-1.5 max-w-2xl">
-              {isEn
-                ? 'Tap any available time slot like booking cinema seats, or choose a quick combo preset — our system automatically calculates the lowest optimal combo price.'
-                : 'Chọn trực tiếp khung giờ trống như đặt vé rạp hoặc chọn nhanh gói combo — hệ thống tự động ghép gói có mức giá tiết kiệm nhất cho bạn.'}
-            </p>
-          </div>
+      <div className="container mx-auto px-4 md:px-8 max-w-6xl">
+        {/* Clean Minimalist Header */}
+        <div className="flex items-center justify-between gap-4 mb-5 pb-3.5 border-b border-[#cba858]/25">
+          <h1 className="text-2xl md:text-3xl font-heading text-[#171310] tracking-wide">
+            {isEn ? 'Choose an Available Room' : 'Chọn phòng trống'}
+          </h1>
           <Link
             href="/"
-            className="px-5 py-2.5 border border-[#cba858] text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-300 text-xs uppercase tracking-widest font-semibold rounded-sm shrink-0"
+            className="px-3.5 py-2 border border-[#cba858]/50 text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-200 text-xs uppercase tracking-wider font-semibold rounded-md shrink-0"
           >
             {t('backToHome')}
           </Link>
         </div>
 
-        {/* Interactive Movie-Seat Timeline Experience */}
+        {/* Room-First Search & Inline Timeline Experience */}
         <CinemaRoomTimeline
           properties={properties}
           initialRooms={serializedRooms}
