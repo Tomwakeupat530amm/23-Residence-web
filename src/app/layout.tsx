@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Montserrat, Playfair_Display } from "next/font/google";
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
@@ -15,6 +15,12 @@ const playfair = Playfair_Display({
   variable: "--font-heading",
   subsets: ["latin", "vietnamese"],
 });
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
 
 export const metadata: Metadata = {
   title: '23 Residence - Khách sạn hiện đại tại trung tâm',
@@ -45,7 +51,7 @@ export default async function RootLayout({
       lang={locale}
       className={`${montserrat.variable} ${playfair.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col overflow-x-clip">
         <NextIntlClientProvider messages={messages} locale={locale}>
           {children}
           <FloatingContact

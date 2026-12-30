@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Calendar, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { getVietnamTodayStr } from '@/lib/booking';
@@ -32,6 +32,26 @@ export interface BookingBarProps {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 const GUEST_OPTIONS = ['1', '2', '3', '4', '5', '6'] as const;
+
+const VI_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
+const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
+
+function formatDisplayDate(dateStr: string, isEn: boolean): string {
+  if (!DATE_RE.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const utc = new Date(Date.UTC(y, m - 1, d));
+  if (
+    utc.getUTCFullYear() !== y ||
+    utc.getUTCMonth() !== m - 1 ||
+    utc.getUTCDate() !== d
+  ) {
+    return dateStr;
+  }
+  const weekday = isEn ? EN_WEEKDAYS[utc.getUTCDay()] : VI_WEEKDAYS[utc.getUTCDay()];
+  const dd = String(d).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  return `${weekday}, ${dd}/${mm}/${y}`;
+}
 
 function resolveInitialCheckIn(raw: string | undefined, today: string): string {
   if (raw && DATE_RE.test(raw) && raw >= today) {
@@ -168,21 +188,21 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
           </div>
 
           {/* 3 Core Fields */}
-          <div className="flex-1 grid grid-cols-2 md:grid-cols-3 lg:flex lg:items-center gap-4 lg:gap-6 xl:gap-8 lg:px-6 xl:px-8 py-3 lg:py-5">
+          <div className="flex-1 grid grid-cols-2 md:grid-cols-3 lg:flex lg:items-center gap-3 sm:gap-4 lg:gap-6 xl:gap-8 lg:px-6 xl:px-8 py-3 lg:py-5">
             {/* Cơ sở / Location */}
-            <div className="col-span-2 md:col-span-1 flex-1 min-w-[160px]">
+            <div className="col-span-2 md:col-span-1 flex-1 min-w-0 lg:min-w-[160px]">
               <label
                 htmlFor="bookingbar-location"
-                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1"
+                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-0.5"
               >
                 {isEn ? 'Property' : 'Cơ sở'}
               </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
+              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors">
                 <select
                   id="bookingbar-location"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-5"
+                  className="w-full text-base md:text-sm min-h-[44px] text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
                 >
                   <option value="all">
                     {isEn ? 'All properties' : 'Tất cả cơ sở'}
@@ -202,8 +222,8 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                   )}
                 </select>
                 <ChevronDown
-                  size={14}
-                  className="absolute right-0 top-1 text-gray-400 pointer-events-none"
+                  size={16}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
                 />
               </div>
             </div>
@@ -212,21 +232,37 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
             <div className="hidden lg:block w-[1px] h-9 bg-gray-200" />
 
             {/* Ngày / Date */}
-            <div className="col-span-1 flex-1 min-w-[140px]">
+            <div className="col-span-1 flex-1 min-w-0 lg:min-w-[150px]">
               <label
                 htmlFor="bookingbar-date"
-                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1"
+                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-0.5"
               >
                 {isEn ? 'Date' : 'Ngày'}
               </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
+              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors">
+                <div
+                  aria-hidden="true"
+                  className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.02em] sm:tracking-normal text-text-dark font-medium select-none pointer-events-none"
+                >
+                  <span className="truncate">
+                    {formatDisplayDate(checkIn, isEn)}
+                  </span>
+                  <Calendar size={14} className="text-gray-400 shrink-0" />
+                </div>
                 <input
                   id="bookingbar-date"
                   type="date"
                   value={checkIn}
                   min={today}
-                  onChange={(e) => setCheckIn(e.target.value)}
-                  className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none cursor-pointer"
+                  onChange={(e) => setCheckIn(e.target.value || today)}
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.();
+                    } catch {
+                      // Fallback to browser default date picker behavior
+                    }
+                  }}
+                  className="absolute inset-0 w-full h-full opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
                   required
                 />
               </div>
@@ -236,19 +272,19 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
             <div className="hidden lg:block w-[1px] h-9 bg-gray-200" />
 
             {/* Số khách / Guests */}
-            <div className="col-span-1 flex-1 min-w-[130px]">
+            <div className="col-span-1 flex-1 min-w-0 lg:min-w-[130px]">
               <label
                 htmlFor="bookingbar-guests"
-                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-1"
+                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-0.5"
               >
                 {isEn ? 'Guests' : 'Số khách'}
               </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors pb-1">
+              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors">
                 <select
                   id="bookingbar-guests"
                   value={guests}
                   onChange={(e) => setGuests(e.target.value)}
-                  className="w-full text-xs md:text-sm text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-5"
+                  className="w-full text-base md:text-sm min-h-[44px] text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
                 >
                   {GUEST_OPTIONS.map((value) => (
                     <option key={value} value={value}>
@@ -257,8 +293,8 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                   ))}
                 </select>
                 <ChevronDown
-                  size={14}
-                  className="absolute right-0 top-1 text-gray-400 pointer-events-none"
+                  size={16}
+                  className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
                 />
               </div>
             </div>
@@ -268,7 +304,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
           <div className="lg:pl-6 pt-2 lg:pt-0 flex justify-center lg:justify-end">
             <button
               type="submit"
-              className="w-full lg:w-auto px-8 py-3.5 bg-primary-gold hover:bg-[#b09349] text-white text-xs md:text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer"
+              className="w-full lg:w-auto min-h-[48px] px-8 py-3 bg-primary-gold hover:bg-[#b09349] text-white text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center"
             >
               {isEn ? 'Find Rooms' : 'Tìm phòng trống'}
             </button>

@@ -9,12 +9,21 @@ export interface FloatingContactProps {
   hotline?: string;
 }
 
+const HIDDEN_PATH_PREFIXES = ['/admin', '/checkout', '/thank-you'] as const;
+
 export function FloatingContact({
   zaloPhone,
   hotline,
 }: FloatingContactProps = {}) {
   const pathname = usePathname();
-  if (pathname?.startsWith('/admin')) return null;
+  if (
+    pathname &&
+    HIDDEN_PATH_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+    )
+  ) {
+    return null;
+  }
 
   const fallbackPhone = process.env.NEXT_PUBLIC_ZALO_PHONE || DEFAULT_HOTLINE;
   const resolvedZalo = zaloPhone?.trim() || fallbackPhone;
@@ -25,24 +34,24 @@ export function FloatingContact({
   );
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex flex-col gap-2.5">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col gap-2">
       <a
         href={zaloUrl}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat Zalo 23 Residence"
-        className="w-12 h-12 rounded-full bg-[#0068FF] text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center"
+        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0068FF] text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center"
         title="Chat Zalo nhanh"
       >
-        <MessageCircle size={22} />
+        <MessageCircle className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
       </a>
       <a
         href={`tel:${resolvedHotline}`}
         aria-label={`Gọi hotline ${resolvedHotline}`}
-        className="w-12 h-12 rounded-full bg-primary-gold text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center"
+        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-primary-gold text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center"
         title={`Hotline ${resolvedHotline}`}
       >
-        <Phone size={20} />
+        <Phone className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
       </a>
     </div>
   );
