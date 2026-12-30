@@ -3,10 +3,12 @@ import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
 import {
   AlertTriangle,
+  ArrowRight,
   Check,
   CheckCircle2,
   Clock,
   FileText,
+  Home,
   MessageCircle,
   Phone,
   Sparkles,
@@ -88,14 +90,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
   if (!bookingId) {
     return (
       <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <h1 className="text-2xl font-heading text-text-dark mb-6">
+        <h1 className="text-2xl font-heading text-[#171310] mb-6">
           {t('missingBookingId')}
         </h1>
         <Link
           href="/"
-          className="inline-block px-6 py-3 bg-text-dark text-white uppercase text-xs tracking-widest font-semibold hover:bg-primary-gold transition-colors duration-300"
+          className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
         >
-          {t('backToHome')}
+          {isEn ? 'Back to Home' : 'Về trang chủ'}
         </Link>
       </div>
     );
@@ -117,14 +119,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
   if (!booking) {
     return (
       <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <h1 className="text-2xl font-heading text-text-dark mb-6">
+        <h1 className="text-2xl font-heading text-[#171310] mb-6">
           {t('notFound')}
         </h1>
         <Link
           href="/"
-          className="inline-block px-6 py-3 bg-text-dark text-white uppercase text-xs tracking-widest font-semibold hover:bg-primary-gold transition-colors duration-300"
+          className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
         >
-          {t('backToHome')}
+          {isEn ? 'Back to Home' : 'Về trang chủ'}
         </Link>
       </div>
     );
@@ -172,6 +174,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
         : getPackageLabel(booking.bookingType, locale);
 
   const maskedPhone = maskPhone(booking.guest.phone);
+  const holdTimeHm = booking.expiresAt ? formatVnHm(booking.expiresAt) : null;
   const formattedExpiresAt = booking.expiresAt
     ? formatVietnamDateTime(booking.expiresAt, locale)
     : null;
@@ -195,111 +198,453 @@ export default async function ThankYouPage({ searchParams }: Props) {
       ? booking.room.property.nameEn
       : booking.room.property.name;
 
+  const headerTitle = holdExpired
+    ? isEn
+      ? 'Hold Expired'
+      : 'Hết hạn giữ chỗ'
+    : isPaid
+      ? isEn
+        ? 'Paid & Confirmed'
+        : 'Đã thanh toán'
+      : isEn
+        ? 'Booking Successful'
+        : 'Đặt phòng thành công';
+
+  const statusBadgeText = holdExpired
+    ? isEn
+      ? 'Hold Expired'
+      : 'Hết hạn giữ chỗ'
+    : isPaid
+      ? isEn
+        ? 'Paid'
+        : 'Đã thanh toán'
+      : isEn
+        ? 'Awaiting Payment'
+        : 'Chờ thanh toán';
+
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 font-sans">
-      <BookingProgress currentStep={3} />
-      <div className="container mx-auto px-4 max-w-2xl text-center">
-        <div className="bg-white p-8 md:p-12 shadow-lg border-t-4 border-[#cba858] relative overflow-hidden">
-          {/* Decorative Elements */}
-          <div className="absolute top-0 left-0 w-16 h-16 border-t border-l border-[#cba858] opacity-25 m-2" />
-          <div className="absolute top-0 right-0 w-16 h-16 border-t border-r border-[#cba858] opacity-25 m-2" />
+    <div className="min-h-screen bg-[#FDFBF7] pt-3 sm:pt-6 pb-14 font-sans">
+      <div className="hidden sm:block">
+        <BookingProgress currentStep={3} />
+      </div>
 
-          <div
-            className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 ${
-              holdExpired
-                ? 'bg-red-50 text-red-600'
-                : isPaid
-                  ? 'bg-green-50 text-green-600'
-                  : 'bg-amber-50 text-amber-600'
-            }`}
-          >
-            {holdExpired ? (
-              <AlertTriangle className="h-10 w-10" />
-            ) : (
-              <Check className="h-10 w-10" />
-            )}
-          </div>
+      <div className="container mx-auto px-3 sm:px-4 max-w-2xl">
+        <div className="bg-white p-5 sm:p-8 md:p-10 shadow-lg border border-[#cba858]/20 border-t-4 border-t-[#cba858] rounded-sm relative overflow-hidden">
+          {/* Subtle Luxury Corner Accents */}
+          <div className="pointer-events-none absolute top-0 left-0 w-10 h-10 sm:w-14 sm:h-14 border-t border-l border-[#cba858]/25 m-2" />
+          <div className="pointer-events-none absolute top-0 right-0 w-10 h-10 sm:w-14 sm:h-14 border-t border-r border-[#cba858]/25 m-2" />
 
-          <div className="flex flex-col md:flex-row justify-between items-center mb-2 gap-4">
-            <h1 className="text-2xl md:text-3xl font-heading text-[#171310] uppercase tracking-widest text-center md:text-left">
-              {holdExpired ? t('expiredTitle') : t('successTitle')}
-            </h1>
-            <Link
-              href="/"
-              className="px-6 py-2 border border-[#cba858] text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-300 text-xs uppercase tracking-widest font-semibold rounded-sm shrink-0"
+          {/* 1. Compact Header: Status Icon + Short Title + Hold Pill + Booking Code */}
+          <div className="flex items-start gap-3 sm:gap-4 text-left">
+            <div
+              className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center shrink-0 border ${
+                holdExpired
+                  ? 'bg-red-50 text-red-600 border-red-200'
+                  : isPaid
+                    ? 'bg-green-50 text-green-600 border-green-200'
+                    : 'bg-[#fcf8ec] text-[#8a6d29] border-[#cba858]/50'
+              }`}
             >
-              {t('backToHome')}
-            </Link>
-          </div>
-          <p className="text-gray-500 mb-6 text-sm text-center md:text-left">
-            {holdExpired ? t('expiredDesc') : t('successDesc')}
-          </p>
+              {holdExpired ? (
+                <AlertTriangle className="h-5 w-5 sm:h-6 sm:w-6" />
+              ) : isPaid ? (
+                <CheckCircle2 className="h-5 w-5 sm:h-6 sm:w-6" />
+              ) : (
+                <Check className="h-5 w-5 sm:h-6 sm:w-6" />
+              )}
+            </div>
 
-          {/* Status & Hold Timer Banner */}
-          <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 mb-6">
-            {isPaid ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-green-100 text-green-800 border border-green-200">
-                <CheckCircle2 size={14} />
-                {t('statusPaid')}
-              </span>
-            ) : holdExpired ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-red-100 text-red-700 border border-red-200">
-                <AlertTriangle size={14} />
-                {t('statusExpired')}
-              </span>
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-amber-100 text-amber-800 border border-amber-200">
-                  <Clock size={14} />
-                  {t('statusPending')}
-                </span>
-                {formattedExpiresAt && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-50 text-amber-900 border border-amber-200">
-                    <Clock size={13} />
-                    {t('holdUntil', { time: formattedExpiresAt })}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-lg sm:text-2xl font-heading text-[#171310] uppercase tracking-wider leading-tight">
+                {headerTitle}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                {isPaid ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-green-100 text-green-800 border border-green-200">
+                    <CheckCircle2 size={12} />
+                    {statusBadgeText}
                   </span>
+                ) : holdExpired ? (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-red-100 text-red-700 border border-red-200">
+                    <AlertTriangle size={12} />
+                    {statusBadgeText}
+                  </span>
+                ) : (
+                  <>
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-200">
+                      <Clock size={12} />
+                      {statusBadgeText}
+                    </span>
+                    {holdTimeHm && (
+                      <span
+                        title={formattedExpiresAt ?? undefined}
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#171310] text-[#e6c88a] border border-[#cba858]/50"
+                      >
+                        <Clock size={12} className="text-[#cba858]" />
+                        {isEn
+                          ? `Hold until ${holdTimeHm}`
+                          : `Giữ phòng đến ${holdTimeHm}`}
+                      </span>
+                    )}
+                  </>
                 )}
-              </>
-            )}
+              </div>
+            </div>
           </div>
 
-          {/* Booking Summary */}
-          <div className="bg-[#FDFBF7] border border-[#cba858]/25 p-6 rounded-sm text-left mb-8 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">
-                  {t('bookingId')}
-                </p>
-                <p className="text-lg font-mono text-[#8a6d29] break-all">
-                  {booking.id}
-                </p>
-              </div>
+          {/* Compact Booking Code Bar right in view */}
+          <div className="mt-3.5 mb-4 sm:mb-5 bg-[#FDFBF7] border border-[#cba858]/30 rounded-sm px-3 py-2 flex items-center justify-between gap-2 text-left">
+            <div className="min-w-0 flex items-center gap-2">
+              <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
+                {isEn ? 'Booking ID' : 'Mã đơn'}:
+              </span>
+              <span className="font-mono text-xs sm:text-sm font-bold text-[#8a6d29] truncate">
+                {booking.id}
+              </span>
+            </div>
+            <div className="shrink-0">
               <CopyButton
                 value={booking.id}
                 copyLabel={copyLabel}
                 copiedLabel={copiedLabel}
               />
             </div>
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* 2. Primary Action Block (ABOVE Booking Summary for instant mobile action) */}
+          {!isPaid && !holdExpired ? (
+            vietQrUrl ? (
+              <section className="bg-[#fcf8ec] border border-[#cba858]/45 rounded-sm p-4 sm:p-5 text-left mb-5 sm:mb-6">
+                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e6d093]/70">
+                  <h2 className="font-heading text-sm sm:text-base font-semibold text-[#171310] uppercase tracking-wider">
+                    {isEn ? 'Quick VietQR Transfer' : 'Chuyển khoản nhanh VietQR'}
+                  </h2>
+                  <span className="text-sm sm:text-base font-bold text-[#8a6d29] whitespace-nowrap">
+                    {formattedAmount}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-[192px_1fr] gap-4 items-center mt-3.5">
+                  {/* QR Code */}
+                  <div className="flex flex-col items-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={vietQrUrl}
+                      alt="VietQR"
+                      className="w-44 sm:w-48 h-auto rounded-md border border-[#e6d093] bg-white p-1.5 shadow-sm"
+                    />
+                    <p className="text-[11px] text-gray-600 mt-1.5 text-center leading-snug">
+                      {isEn
+                        ? 'Scan with banking app to auto-fill'
+                        : 'Quét mã để tự điền số tiền & nội dung'}
+                    </p>
+                  </div>
+
+                  {/* Transfer Info + 1-Tap Copy Buttons */}
+                  <div className="min-w-0 space-y-2 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-[#e6d093]/60 text-xs">
+                      <span className="font-semibold text-[#171310] uppercase tracking-wide">
+                        {bankId}
+                      </span>
+                      {accountName && (
+                        <span className="text-gray-600 font-medium truncate">
+                          {accountName}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e6d093]/50">
+                      <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
+                        {isEn ? 'Account No.' : 'STK'}
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-sm font-bold text-[#8a6d29] tracking-wide truncate">
+                          {accountNo}
+                        </span>
+                        <div className="shrink-0">
+                          <CopyButton
+                            value={cleanAccountNo}
+                            copyLabel={copyLabel}
+                            copiedLabel={copiedLabel}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e6d093]/50">
+                      <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
+                        {isEn ? 'Amount' : 'Số tiền'}
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm sm:text-base font-bold text-red-700 whitespace-nowrap">
+                          {formattedAmount}
+                        </span>
+                        <div className="shrink-0">
+                          <CopyButton
+                            value={rawAmount}
+                            copyLabel={copyLabel}
+                            copiedLabel={copiedLabel}
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                      <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
+                        {isEn ? 'Note' : 'Nội dung CK'}
+                      </span>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-mono text-xs sm:text-sm font-semibold text-[#171310] truncate">
+                          {booking.id}
+                        </span>
+                        <div className="shrink-0">
+                          <CopyButton
+                            value={booking.id}
+                            copyLabel={copyLabel}
+                            copiedLabel={copiedLabel}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Prominent 1-Tap Zalo Confirm CTA + Hotline right underneath */}
+                <div className="mt-4 pt-3.5 border-t border-[#e6d093]/70 flex flex-col sm:flex-row items-stretch gap-2.5">
+                  <a
+                    href={zaloUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] transition-colors"
+                  >
+                    <MessageCircle size={17} className="shrink-0" />
+                    <span>
+                      {isEn
+                        ? 'Confirm Payment via Zalo'
+                        : 'Xác nhận chuyển khoản qua Zalo'}
+                    </span>
+                  </a>
+                  <a
+                    href={`tel:${hotline}`}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#171310] text-[#e6c88a] border border-[#cba858]/50 text-xs sm:text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors shrink-0"
+                  >
+                    <Phone size={15} className="shrink-0" />
+                    <span>Hotline: {hotline}</span>
+                  </a>
+                </div>
+              </section>
+            ) : (
+              <section className="bg-[#fcf8ec] border border-[#cba858]/45 rounded-sm p-4 sm:p-5 text-left mb-5 sm:mb-6 space-y-3">
+                <div>
+                  <h2 className="font-heading text-sm sm:text-base font-semibold text-[#171310] uppercase tracking-wider">
+                    {t('contactToConfirmTitle')}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-gray-700 mt-1">
+                    {t('contactToConfirmDesc')}
+                  </p>
+                </div>
+
+                <div className="space-y-2 text-sm pt-1">
+                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e6d093]/50">
+                    <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
+                      {isEn ? 'Amount' : 'Số tiền'}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm sm:text-base font-bold text-red-700 whitespace-nowrap">
+                        {formattedAmount}
+                      </span>
+                      <CopyButton
+                        value={rawAmount}
+                        copyLabel={copyLabel}
+                        copiedLabel={copiedLabel}
+                      />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
+                      {isEn ? 'Note' : 'Nội dung CK'}
+                    </span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-xs sm:text-sm font-semibold text-[#171310] truncate">
+                        {booking.id}
+                      </span>
+                      <div className="shrink-0">
+                        <CopyButton
+                          value={booking.id}
+                          copyLabel={copyLabel}
+                          copiedLabel={copiedLabel}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-[#e6d093]/70 flex flex-col sm:flex-row items-stretch gap-2.5">
+                  <a
+                    href={zaloUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] transition-colors"
+                  >
+                    <MessageCircle size={17} className="shrink-0" />
+                    <span>{t('chatZalo')}</span>
+                  </a>
+                  <a
+                    href={`tel:${hotline}`}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#171310] text-[#e6c88a] border border-[#cba858]/50 text-xs sm:text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors shrink-0"
+                  >
+                    <Phone size={15} className="shrink-0" />
+                    <span>Hotline: {hotline}</span>
+                  </a>
+                </div>
+              </section>
+            )
+          ) : isPaid ? (
+            <section className="bg-green-50 border border-green-200 rounded-sm p-4 sm:p-5 text-left mb-5 sm:mb-6 space-y-3.5">
+              <div className="flex items-start gap-3">
+                <CheckCircle2
+                  className="text-green-600 shrink-0 mt-0.5"
+                  size={20}
+                />
+                <div>
+                  <h2 className="font-heading text-base font-semibold text-green-900 uppercase tracking-wider">
+                    {t('paidConfirmTitle')}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-green-800 mt-0.5">
+                    {t('paidConfirmDesc')}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-1">
+                <a
+                  href={zaloUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#0057d6] transition-colors"
+                >
+                  <MessageCircle size={16} className="shrink-0" />
+                  <span>{t('chatZalo')}</span>
+                </a>
+                <a
+                  href={`tel:${hotline}`}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-[#171310] text-[#e6c88a] border border-[#cba858]/50 text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors shrink-0"
+                >
+                  <Phone size={15} className="shrink-0" />
+                  <span>Hotline: {hotline}</span>
+                </a>
+              </div>
+            </section>
+          ) : (
+            <section className="bg-red-50 border border-red-200 rounded-sm p-4 sm:p-5 text-left mb-5 sm:mb-6 space-y-3.5">
+              <div className="flex items-start gap-3">
+                <AlertTriangle
+                  className="text-red-600 shrink-0 mt-0.5"
+                  size={20}
+                />
+                <div>
+                  <h2 className="font-heading text-base font-semibold text-red-900 uppercase tracking-wider">
+                    {t('expiredTitle')}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-red-800 mt-0.5">
+                    {t('expiredDesc')}
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-1">
+                <Link
+                  href="/search"
+                  className="inline-flex items-center justify-center min-h-[42px] px-5 py-2 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors"
+                >
+                  {t('rebookNow')}
+                </Link>
+                <a
+                  href={zaloUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#0057d6] transition-colors"
+                >
+                  <MessageCircle size={16} className="shrink-0" />
+                  <span>{t('chatZalo')}</span>
+                </a>
+                <a
+                  href={`tel:${hotline}`}
+                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-white text-[#171310] border border-[#cba858]/60 text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#fcf8ec] transition-colors shrink-0"
+                >
+                  <Phone size={15} className="shrink-0" />
+                  <span>{hotline}</span>
+                </a>
+              </div>
+            </section>
+          )}
+
+          {/* 3. Compact Booking Summary Card (BELOW Payment / Status Action) */}
+          <section className="bg-[#FDFBF7] border border-[#cba858]/25 rounded-sm p-4 sm:p-5 text-left space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a6d29]">
+                {isEn ? 'Booking Summary' : 'Chi tiết đặt phòng'}
+              </h2>
+              <span className="text-xs font-medium text-gray-500">
+                {packageLabel}
+              </span>
+            </div>
+
+            {/* Room & Property */}
+            <div>
+              <p className="font-heading text-base sm:text-lg font-semibold text-[#171310] leading-snug">
+                {roomName}
+              </p>
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+                {propertyName}
+              </p>
+            </div>
+
+            {/* VN Check-in -> Check-out */}
+            <div className="bg-white border border-[#cba858]/20 rounded-sm px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
               <div>
-                <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">
+                <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">
+                  {isEn ? 'Check-in (VN)' : 'Nhận phòng'}
+                </span>
+                <span className="font-semibold text-[#171310]">
+                  {formattedCheckIn}
+                </span>
+              </div>
+              <ArrowRight
+                size={15}
+                className="hidden sm:block text-[#cba858] shrink-0"
+              />
+              <div className="sm:text-right">
+                <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">
+                  {isEn ? 'Check-out (VN)' : 'Trả phòng'}
+                </span>
+                <span className="font-semibold text-[#171310]">
+                  {formattedCheckOut}
+                </span>
+              </div>
+            </div>
+
+            {/* Guest (Name + Masked Phone only) & Total */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-[#cba858]/20">
+              <div>
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-0.5">
                   {t('guest')}
                 </p>
-                <p className="font-semibold text-[#171310]">
+                <p className="text-sm font-semibold text-[#171310]">
                   {booking.guest.lastName} {booking.guest.firstName}
                 </p>
-                <p className="text-sm text-gray-600 font-mono">{maskedPhone}</p>
+                <p className="text-xs sm:text-sm text-gray-600 font-mono">
+                  {maskedPhone}
+                </p>
               </div>
-              <div>
-                <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold mb-1">
+              <div className="sm:text-right">
+                <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-0.5">
                   {t('totalPrice')}
                 </p>
-                <p className="font-bold text-[#8a6d29] text-lg">
+                <p className="font-bold text-[#8a6d29] text-base sm:text-lg">
                   {formattedAmount}
                 </p>
                 <p
-                  className={`text-xs mt-1 font-semibold ${
+                  className={`text-xs font-semibold ${
                     isPaid
                       ? 'text-green-700'
                       : holdExpired
@@ -307,42 +652,18 @@ export default async function ThankYouPage({ searchParams }: Props) {
                         : 'text-amber-700'
                   }`}
                 >
-                  {isPaid
-                    ? t('statusPaid')
-                    : holdExpired
-                      ? t('statusExpired')
-                      : t('statusPending')}
+                  {statusBadgeText}
                 </p>
               </div>
             </div>
 
-            <div className="border-t border-[#cba858]/20 pt-4 mt-2 space-y-1.5">
-              <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">
-                {t('roomDetails')}
-              </p>
-              <p className="font-heading text-base font-semibold text-[#171310]">
-                {roomName} — {propertyName}
-              </p>
-              <p className="text-xs text-gray-500">
-                <span className="font-semibold uppercase tracking-wider">
-                  {t('package')}:
-                </span>{' '}
-                <span className="text-[#171310] font-medium">
-                  {packageLabel}
-                </span>
-              </p>
-              <p className="text-sm text-gray-700 font-medium">
-                {formattedCheckIn} ➔ {formattedCheckOut}
-              </p>
-            </div>
-
-            {/* Combo Breakdown (Dark-Gold Boutique Card when comboBreakdown exists) */}
+            {/* Dark-Gold Combo Breakdown (when comboBreakdown exists) */}
             {comboSegments.length > 0 && (
-              <div className="mt-4 bg-[#171310] text-[#FDFBF7] border border-[#cba858]/40 rounded-sm p-4 space-y-2.5">
+              <div className="bg-[#171310] text-[#FDFBF7] border border-[#cba858]/40 rounded-sm p-3.5 sm:p-4 space-y-2">
                 <div className="flex items-center justify-between border-b border-[#cba858]/25 pb-2">
-                  <span className="text-[11px] uppercase tracking-[0.16em] text-[#e6c88a] font-semibold inline-flex items-center gap-1.5">
+                  <span className="text-[11px] uppercase tracking-[0.14em] text-[#e6c88a] font-semibold inline-flex items-center gap-1.5">
                     <Sparkles size={12} className="text-[#cba858]" />
-                    {isEn ? 'Combo Price Breakdown' : 'Chi tiết gói Combo áp dụng'}
+                    {isEn ? 'Combo Breakdown' : 'Chi tiết gói Combo'}
                   </span>
                   <span className="text-[10px] text-[#FDFBF7]/60">
                     {comboSegments.length}{' '}
@@ -365,7 +686,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     return (
                       <div
                         key={`${seg.label}-${idx}`}
-                        className="py-2 flex items-center justify-between gap-3 text-xs"
+                        className="py-1.5 flex items-center justify-between gap-3 text-xs"
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
@@ -405,252 +726,31 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 )}
               </div>
             )}
-          </div>
 
-          {/* Payment / Status Action Block */}
-          {isPaid ? (
-            <div className="bg-green-50 p-6 rounded-sm text-left mb-8 border border-green-200">
-              <div className="flex items-start gap-3">
-                <CheckCircle2
-                  className="text-green-600 shrink-0 mt-0.5"
-                  size={22}
-                />
-                <div>
-                  <h3 className="font-heading text-lg text-green-800 mb-1 uppercase tracking-wider">
-                    {t('paidConfirmTitle')}
-                  </h3>
-                  <p className="text-sm text-green-700">
-                    {t('paidConfirmDesc')}
-                  </p>
-                </div>
-              </div>
-            </div>
-          ) : holdExpired ? (
-            <div className="bg-red-50 p-6 rounded-sm text-left mb-8 border border-red-200 space-y-4">
-              <div className="flex items-start gap-3">
-                <AlertTriangle
-                  className="text-red-600 shrink-0 mt-0.5"
-                  size={22}
-                />
-                <div>
-                  <h3 className="font-heading text-lg text-red-800 mb-1 uppercase tracking-wider">
-                    {t('expiredTitle')}
-                  </h3>
-                  <p className="text-sm text-red-700">{t('expiredDesc')}</p>
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-3 pt-1">
-                <Link
-                  href="/search"
-                  className="inline-flex items-center justify-center px-5 py-2.5 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors"
-                >
-                  {t('rebookNow')}
-                </Link>
-              </div>
-            </div>
-          ) : vietQrUrl ? (
-            <div className="bg-[#fcf8ec] p-6 rounded-sm text-left mb-8 border border-[#e6d093]">
-              <h3 className="font-heading text-lg text-[#8a6d29] mb-2 uppercase tracking-wider">
-                {t('paymentInstructions')}
-              </h3>
-              <p className="text-sm text-gray-700 mb-4">{t('paymentDesc')}</p>
-
-              {formattedExpiresAt && (
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-100/70 border border-amber-300/80 rounded-sm px-3 py-2 mb-5">
-                  <Clock size={14} className="shrink-0" />
-                  <span>{t('holdUntil', { time: formattedExpiresAt })}</span>
-                </div>
-              )}
-
-              <div className="flex flex-col items-center mb-6">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={vietQrUrl}
-                  alt="VietQR"
-                  className="w-56 sm:w-64 h-auto rounded-md border border-[#e6d093] bg-white p-2 shadow-sm"
-                />
-                <p className="text-xs text-gray-600 mt-2 text-center">
-                  {t('vietQrScanHint')}
+            {/* Cancellation Policy (from SiteSetting if configured) */}
+            {cancellationPolicy && (
+              <div className="bg-white border border-[#cba858]/25 rounded-sm p-3.5 text-left">
+                <h3 className="text-[11px] font-semibold uppercase tracking-wider text-[#8a6d29] mb-1 inline-flex items-center gap-1.5">
+                  <FileText size={13} />
+                  {isEn ? 'Cancellation Policy' : 'Chính sách hủy & đổi lịch'}
+                </h3>
+                <p className="text-xs text-gray-600 whitespace-pre-line leading-relaxed">
+                  {cancellationPolicy}
                 </p>
               </div>
+            )}
+          </section>
 
-              <div className="space-y-3 text-sm text-gray-800 font-medium">
-                <div className="flex items-center justify-between gap-2 border-b border-[#e6d093]/50 pb-2">
-                  <span className="text-gray-500 uppercase text-xs tracking-wider">
-                    {t('bank')}:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold">{bankId}</span>
-                    <CopyButton
-                      value={bankId}
-                      copyLabel={copyLabel}
-                      copiedLabel={copiedLabel}
-                    />
-                  </div>
-                </div>
-
-                {accountName && (
-                  <div className="flex items-center justify-between gap-2 border-b border-[#e6d093]/50 pb-2">
-                    <span className="text-gray-500 uppercase text-xs tracking-wider">
-                      {t('accountName')}:
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold">{accountName}</span>
-                      <CopyButton
-                        value={accountName}
-                        copyLabel={copyLabel}
-                        copiedLabel={copiedLabel}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-2 border-b border-[#e6d093]/50 pb-2">
-                  <span className="text-gray-500 uppercase text-xs tracking-wider">
-                    {t('accountNo')}:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#8a6d29] tracking-wider font-mono">
-                      {accountNo}
-                    </span>
-                    <CopyButton
-                      value={cleanAccountNo}
-                      copyLabel={copyLabel}
-                      copiedLabel={copiedLabel}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 border-b border-[#e6d093]/50 pb-2">
-                  <span className="text-gray-500 uppercase text-xs tracking-wider">
-                    {t('transferMessage')}:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs sm:text-sm break-all">
-                      {booking.id}
-                    </span>
-                    <CopyButton
-                      value={booking.id}
-                      copyLabel={copyLabel}
-                      copiedLabel={copiedLabel}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-gray-500 uppercase text-xs tracking-wider">
-                    {t('amount')}:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-red-600 text-base">
-                      {formattedAmount}
-                    </span>
-                    <CopyButton
-                      value={rawAmount}
-                      copyLabel={copyLabel}
-                      copiedLabel={copiedLabel}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-[#fcf8ec] p-6 rounded-sm text-left mb-8 border border-[#e6d093] space-y-4">
-              <h3 className="font-heading text-lg text-[#8a6d29] uppercase tracking-wider">
-                {t('contactToConfirmTitle')}
-              </h3>
-              <p className="text-sm text-gray-700">
-                {t('contactToConfirmDesc')}
-              </p>
-
-              {formattedExpiresAt && (
-                <div className="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-100/70 border border-amber-300/80 rounded-sm px-3 py-2">
-                  <Clock size={14} className="shrink-0" />
-                  <span>{t('holdUntil', { time: formattedExpiresAt })}</span>
-                </div>
-              )}
-
-              <div className="space-y-2.5 text-sm text-gray-800 font-medium pt-1">
-                <div className="flex items-center justify-between gap-2 border-b border-[#e6d093]/50 pb-2">
-                  <span className="text-gray-500 uppercase text-xs tracking-wider">
-                    {t('transferMessage')}:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs sm:text-sm break-all">
-                      {booking.id}
-                    </span>
-                    <CopyButton
-                      value={booking.id}
-                      copyLabel={copyLabel}
-                      copiedLabel={copiedLabel}
-                    />
-                  </div>
-                </div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-gray-500 uppercase text-xs tracking-wider">
-                    {t('amount')}:
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-red-600 text-base">
-                      {formattedAmount}
-                    </span>
-                    <CopyButton
-                      value={rawAmount}
-                      copyLabel={copyLabel}
-                      copiedLabel={copiedLabel}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Cancellation Policy (from SiteSetting if configured) */}
-          {cancellationPolicy && (
-            <div className="bg-[#FDFBF7] border border-[#cba858]/30 rounded-sm p-4 text-left mb-8">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-[#8a6d29] mb-1.5 inline-flex items-center gap-1.5">
-                <FileText size={13} />
-                {isEn ? 'Cancellation Policy' : 'Chính sách hủy & đổi lịch'}
-              </h3>
-              <p className="text-xs text-gray-600 whitespace-pre-line leading-relaxed">
-                {cancellationPolicy}
-              </p>
-            </div>
-          )}
-
-          {/* Hotline & Zalo CTA */}
-          <div className="border-t border-gray-200 pt-6 mb-6">
-            <p className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-3">
-              {t('needHelp')}
-            </p>
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
-              <a
-                href={zaloUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#0068FF] text-white text-xs uppercase tracking-widest font-semibold rounded-sm hover:opacity-90 transition-opacity"
-              >
-                <MessageCircle size={16} />
-                <span>{t('chatZalo')}</span>
-              </a>
-              <a
-                href={`tel:${hotline}`}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#cba858] text-[#171310] text-xs uppercase tracking-widest font-bold rounded-sm hover:bg-[#d8b76a] transition-colors"
-              >
-                <Phone size={16} />
-                <span>
-                  {t('callHotline')}: {hotline}
-                </span>
-              </a>
-            </div>
+          {/* Back to Home Link */}
+          <div className="mt-5 sm:mt-6 text-center">
+            <Link
+              href="/"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
+            >
+              <Home size={14} />
+              <span>{isEn ? 'Back to Home' : 'Về trang chủ'}</span>
+            </Link>
           </div>
-
-          <Link
-            href="/"
-            className="inline-block px-8 py-4 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
-          >
-            {t('backToHome')}
-          </Link>
         </div>
       </div>
     </div>
