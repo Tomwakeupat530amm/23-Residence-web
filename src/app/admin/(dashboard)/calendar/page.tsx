@@ -40,8 +40,8 @@ export default async function CalendarPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  // Auto-sync Dayladau when stale (> 2 min); never throws
-  await ensureDayladauFresh();
+  // Auto-sync Dayladau when stale (> 5 min); never throws
+  await ensureDayladauFresh(300_000);
 
   const resolvedParams = await searchParams;
   const startParam = resolvedParams.start;
