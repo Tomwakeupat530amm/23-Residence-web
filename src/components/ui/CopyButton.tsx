@@ -28,9 +28,9 @@ export function CopyButton({
     <button
       type="button"
       onClick={handleCopy}
-      className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium rounded border border-[#e6d093] text-[#8a6d29] hover:bg-[#e6d093]/30 transition-colors cursor-pointer"
+      className="inline-flex items-center justify-center gap-1.5 min-h-[38px] px-3 py-1.5 text-xs font-semibold rounded-md border border-[#e6d093] text-[#8a6d29] bg-white/80 hover:bg-[#e6d093]/30 active:scale-95 transition-all cursor-pointer shrink-0"
     >
-      {copied ? <Check size={12} /> : <Copy size={12} />}
+      {copied ? <Check size={14} /> : <Copy size={14} />}
       <span>{copied ? copiedLabel : copyLabel}</span>
     </button>
   );

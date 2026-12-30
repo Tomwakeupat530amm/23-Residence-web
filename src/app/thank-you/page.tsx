@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   Clock,
+  Download,
   FileText,
   Home,
   MessageCircle,
@@ -223,7 +224,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
         : 'Chờ thanh toán';
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-3 sm:pt-6 pb-14 font-sans">
+    <div className="min-h-screen bg-[#FDFBF7] pt-3 sm:pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] font-sans">
       <div className="hidden sm:block">
         <BookingProgress currentStep={3} />
       </div>
@@ -295,11 +296,11 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
           {/* Compact Booking Code Bar right in view */}
           <div className="mt-3.5 mb-4 sm:mb-5 bg-[#FDFBF7] border border-[#cba858]/30 rounded-sm px-3 py-2 flex items-center justify-between gap-2 text-left">
-            <div className="min-w-0 flex items-center gap-2">
+            <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
                 {isEn ? 'Booking ID' : 'Mã đơn'}:
               </span>
-              <span className="font-mono text-xs sm:text-sm font-bold text-[#8a6d29] truncate">
+              <span className="font-mono text-xs sm:text-sm font-bold text-[#8a6d29] min-w-0 break-all">
                 {booking.id}
               </span>
             </div>
@@ -325,86 +326,98 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-[192px_1fr] gap-4 items-center mt-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-[216px_1fr] gap-4 items-center mt-3.5">
                   {/* QR Code */}
                   <div className="flex flex-col items-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={vietQrUrl}
                       alt="VietQR"
-                      className="w-44 sm:w-48 h-auto rounded-md border border-[#e6d093] bg-white p-1.5 shadow-sm"
+                      className="w-48 sm:w-52 max-w-full h-auto rounded-md border border-[#e6d093] bg-white p-1.5 shadow-sm"
                     />
+                    <a
+                      href={vietQrUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      download={`vietqr-${booking.id}.png`}
+                      className="mt-2.5 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-sm bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] text-xs font-semibold tracking-wide transition-all"
+                    >
+                      <Download size={15} className="shrink-0" />
+                      <span>
+                        {isEn ? 'Save / open QR image' : 'Lưu / mở ảnh QR'}
+                      </span>
+                    </a>
                     <p className="text-[11px] text-gray-600 mt-1.5 text-center leading-snug">
                       {isEn
-                        ? 'Scan with banking app to auto-fill'
-                        : 'Quét mã để tự điền số tiền & nội dung'}
+                        ? 'Open banking app → Scan QR → Pick saved image'
+                        : 'Mở app ngân hàng → Quét QR → Chọn ảnh vừa lưu'}
                     </p>
                   </div>
 
                   {/* Transfer Info + 1-Tap Copy Buttons */}
-                  <div className="min-w-0 space-y-2 text-sm">
+                  <div className="min-w-0 space-y-2.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-[#e6d093]/60 text-xs">
                       <span className="font-semibold text-[#171310] uppercase tracking-wide">
                         {bankId}
                       </span>
                       {accountName && (
-                        <span className="text-gray-600 font-medium truncate">
+                        <span className="text-gray-600 font-medium break-words">
                           {accountName}
                         </span>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e6d093]/50">
-                      <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
-                        {isEn ? 'Account No.' : 'STK'}
-                      </span>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-sm font-bold text-[#8a6d29] tracking-wide truncate">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50">
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
+                          {isEn ? 'Account No.' : 'STK'}
+                        </span>
+                        <span className="block font-mono text-sm font-bold text-[#8a6d29] tracking-wide min-w-0 break-all">
                           {accountNo}
                         </span>
-                        <div className="shrink-0">
-                          <CopyButton
-                            value={cleanAccountNo}
-                            copyLabel={copyLabel}
-                            copiedLabel={copiedLabel}
-                          />
-                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <CopyButton
+                          value={cleanAccountNo}
+                          copyLabel={copyLabel}
+                          copiedLabel={copiedLabel}
+                        />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e6d093]/50">
-                      <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
-                        {isEn ? 'Amount' : 'Số tiền'}
-                      </span>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm sm:text-base font-bold text-red-700 whitespace-nowrap">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50">
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
+                          {isEn ? 'Amount' : 'Số tiền'}
+                        </span>
+                        <span className="block text-sm sm:text-base font-bold text-red-700 break-words">
                           {formattedAmount}
                         </span>
-                        <div className="shrink-0">
-                          <CopyButton
-                            value={rawAmount}
-                            copyLabel={copyLabel}
-                            copiedLabel={copiedLabel}
-                          />
-                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <CopyButton
+                          value={rawAmount}
+                          copyLabel={copyLabel}
+                          copiedLabel={copiedLabel}
+                        />
                       </div>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
-                        {isEn ? 'Note' : 'Nội dung CK'}
-                      </span>
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="font-mono text-xs sm:text-sm font-semibold text-[#171310] truncate">
+                      <div className="min-w-0 flex-1">
+                        <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
+                          {isEn ? 'Note' : 'Nội dung CK'}
+                        </span>
+                        <span className="block font-mono text-xs sm:text-sm font-semibold text-[#171310] min-w-0 break-all">
                           {booking.id}
                         </span>
-                        <div className="shrink-0">
-                          <CopyButton
-                            value={booking.id}
-                            copyLabel={copyLabel}
-                            copiedLabel={copiedLabel}
-                          />
-                        </div>
+                      </div>
+                      <div className="shrink-0">
+                        <CopyButton
+                          value={booking.id}
+                          copyLabel={copyLabel}
+                          copiedLabel={copiedLabel}
+                        />
                       </div>
                     </div>
                   </div>
@@ -416,9 +429,9 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     href={zaloUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] transition-colors"
+                    className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all"
                   >
-                    <MessageCircle size={17} className="shrink-0" />
+                    <MessageCircle size={18} className="shrink-0" />
                     <span>
                       {isEn
                         ? 'Confirm Payment via Zalo'
@@ -427,9 +440,9 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   </a>
                   <a
                     href={`tel:${hotline}`}
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#171310] text-[#e6c88a] border border-[#cba858]/50 text-xs sm:text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors shrink-0"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0"
                   >
-                    <Phone size={15} className="shrink-0" />
+                    <Phone size={16} className="shrink-0" />
                     <span>Hotline: {hotline}</span>
                   </a>
                 </div>
@@ -445,15 +458,17 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   </p>
                 </div>
 
-                <div className="space-y-2 text-sm pt-1">
-                  <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-[#e6d093]/50">
-                    <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
-                      {isEn ? 'Amount' : 'Số tiền'}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm sm:text-base font-bold text-red-700 whitespace-nowrap">
+                <div className="space-y-2.5 text-sm pt-1">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50">
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
+                        {isEn ? 'Amount' : 'Số tiền'}
+                      </span>
+                      <span className="block text-sm sm:text-base font-bold text-red-700 break-words">
                         {formattedAmount}
                       </span>
+                    </div>
+                    <div className="shrink-0">
                       <CopyButton
                         value={rawAmount}
                         copyLabel={copyLabel}
@@ -462,20 +477,20 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     </div>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
-                      {isEn ? 'Note' : 'Nội dung CK'}
-                    </span>
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="font-mono text-xs sm:text-sm font-semibold text-[#171310] truncate">
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
+                        {isEn ? 'Note' : 'Nội dung CK'}
+                      </span>
+                      <span className="block font-mono text-xs sm:text-sm font-semibold text-[#171310] min-w-0 break-all">
                         {booking.id}
                       </span>
-                      <div className="shrink-0">
-                        <CopyButton
-                          value={booking.id}
-                          copyLabel={copyLabel}
-                          copiedLabel={copiedLabel}
-                        />
-                      </div>
+                    </div>
+                    <div className="shrink-0">
+                      <CopyButton
+                        value={booking.id}
+                        copyLabel={copyLabel}
+                        copiedLabel={copiedLabel}
+                      />
                     </div>
                   </div>
                 </div>
@@ -485,16 +500,16 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     href={zaloUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] transition-colors"
+                    className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all"
                   >
-                    <MessageCircle size={17} className="shrink-0" />
+                    <MessageCircle size={18} className="shrink-0" />
                     <span>{t('chatZalo')}</span>
                   </a>
                   <a
                     href={`tel:${hotline}`}
-                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 bg-[#171310] text-[#e6c88a] border border-[#cba858]/50 text-xs sm:text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors shrink-0"
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0"
                   >
-                    <Phone size={15} className="shrink-0" />
+                    <Phone size={16} className="shrink-0" />
                     <span>Hotline: {hotline}</span>
                   </a>
                 </div>
@@ -521,16 +536,16 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   href={zaloUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#0057d6] transition-colors"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold rounded-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all"
                 >
-                  <MessageCircle size={16} className="shrink-0" />
+                  <MessageCircle size={18} className="shrink-0" />
                   <span>{t('chatZalo')}</span>
                 </a>
                 <a
                   href={`tel:${hotline}`}
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-[#171310] text-[#e6c88a] border border-[#cba858]/50 text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors shrink-0"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0"
                 >
-                  <Phone size={15} className="shrink-0" />
+                  <Phone size={16} className="shrink-0" />
                   <span>Hotline: {hotline}</span>
                 </a>
               </div>
@@ -554,7 +569,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
               <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-1">
                 <Link
                   href="/search"
-                  className="inline-flex items-center justify-center min-h-[42px] px-5 py-2 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors"
+                  className="w-full sm:w-auto inline-flex items-center justify-center min-h-[48px] px-5 py-3 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all"
                 >
                   {t('rebookNow')}
                 </Link>
@@ -562,16 +577,16 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   href={zaloUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex-1 inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-[#0068FF] text-white text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#0057d6] transition-colors"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold rounded-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all"
                 >
-                  <MessageCircle size={16} className="shrink-0" />
+                  <MessageCircle size={18} className="shrink-0" />
                   <span>{t('chatZalo')}</span>
                 </a>
                 <a
                   href={`tel:${hotline}`}
-                  className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 py-2 bg-white text-[#171310] border border-[#cba858]/60 text-xs sm:text-sm font-semibold rounded-sm hover:bg-[#fcf8ec] transition-colors shrink-0"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-white text-[#171310] border border-[#171310]/30 text-sm font-semibold rounded-sm hover:bg-[#fcf8ec] active:scale-[0.98] transition-all shrink-0"
                 >
-                  <Phone size={15} className="shrink-0" />
+                  <Phone size={16} className="shrink-0" />
                   <span>{hotline}</span>
                 </a>
               </div>
