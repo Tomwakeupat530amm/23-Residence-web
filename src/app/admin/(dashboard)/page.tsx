@@ -6,10 +6,8 @@ import {
   BedDouble,
   LogIn,
   LogOut,
-  CalendarPlus,
   Clock,
   Sparkles,
-  Mail,
   ArrowRight,
   ChevronRight,
 } from 'lucide-react';
@@ -114,62 +112,41 @@ export default async function AdminDashboard() {
 
   const [
     monthlyPaidAgg,
-    monthlyProjectedAgg,
     occupiedRooms,
     activeRooms,
-    bookingsToday,
     pendingBookingsCount,
     cleaningRoomsCount,
-    unreadMessagesCount,
     todayCheckInList,
     todayCheckOutList,
   ] = await Promise.all([
-    // 1. Doanh thu tháng (đã thu) - theo ngày nhận phòng (VN time)
+    // 1. Doanh thu tháng (đã thu) & số đơn đã thanh toán - theo ngày nhận phòng (VN time)
     prisma.booking.aggregate({
       _sum: { totalPrice: true },
+      _count: { _all: true },
       where: {
         paymentStatus: 'PAID',
         status: { notIn: ['CANCELLED', 'NO_SHOW'] },
         checkIn: { gte: monthStart, lte: monthEnd },
       },
     }),
-    // 2. Dự kiến tháng (non-cancelled, non-no-show, non-expired) - theo ngày nhận phòng (VN time)
-    prisma.booking.aggregate({
-      _sum: { totalPrice: true },
-      where: {
-        ...activeOperationalBookingWhere,
-        checkIn: { gte: monthStart, lte: monthEnd },
-      },
-    }),
-    // 3a. Phòng đang ở
+    // 2a. Phòng đang ở
     prisma.room.count({
       where: { status: 'OCCUPIED' },
     }),
-    // 3b. Tổng phòng đang hoạt động (không bảo trì)
+    // 2b. Tổng phòng đang hoạt động (không bảo trì)
     prisma.room.count({
       where: { status: { not: 'MAINTENANCE' } },
     }),
-    // 4. Booking mới hôm nay (VN time)
-    prisma.booking.count({
-      where: {
-        ...activeOperationalBookingWhere,
-        createdAt: { gte: todayStart, lte: todayEnd },
-      },
-    }),
-    // 5a. Chờ xác nhận (chưa hết hạn)
+    // 3a. Chờ xác nhận (chưa hết hạn)
     prisma.booking.count({
       where: {
         status: 'PENDING',
         OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
       },
     }),
-    // 5b. Buồng phòng cần dọn
+    // 3b. Buồng phòng cần dọn
     prisma.room.count({
       where: { status: 'CLEANING' },
-    }),
-    // 5c. Tin nhắn chưa đọc
-    prisma.contactMessage.count({
-      where: { status: 'UNREAD' },
     }),
     // Danh sách Check-in hôm nay (VN time, loại bỏ hủy / no-show / hết hạn)
     prisma.booking.findMany({
@@ -192,7 +169,9 @@ export default async function AdminDashboard() {
   ]);
 
   const monthlyPaidRevenue = monthlyPaidAgg._sum.totalPrice ?? 0;
-  const monthlyProjectedRevenue = monthlyProjectedAgg._sum.totalPrice ?? 0;
+  const monthlyPaidCount = monthlyPaidAgg._count._all;
+  const monthlyAvgOrderValue =
+    monthlyPaidCount > 0 ? Math.round(monthlyPaidRevenue / monthlyPaidCount) : 0;
   const occupancyRate =
     activeRooms > 0 ? Math.round((occupiedRooms / activeRooms) * 100) : 0;
   const checkInsToday = todayCheckInList.length;
@@ -238,21 +217,21 @@ export default async function AdminDashboard() {
           </p>
         </div>
 
-        {/* Dự kiến tháng */}
+        {/* Trung bình mỗi đơn */}
         <div className="rounded-xl border border-stone-200/80 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Dự kiến tháng
+              Trung bình mỗi đơn
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
               <TrendingUp className="h-4 w-4" />
             </span>
           </div>
           <p className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-[#2C261F] tabular-nums">
-            {formatVnd(monthlyProjectedRevenue)}
+            {formatVnd(monthlyAvgOrderValue)}
           </p>
           <p className="mt-1 text-xs text-stone-500">
-            Đơn hợp lệ (trừ hủy / no-show) · Theo ngày nhận phòng tháng {month}/{year}
+            Trung bình của {monthlyPaidCount} đơn tháng {month}/{year}
           </p>
         </div>
 
@@ -284,7 +263,7 @@ export default async function AdminDashboard() {
       </div>
 
       {/* Operational Today Counters */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="flex items-center justify-between rounded-xl border border-stone-200/80 bg-white px-5 py-4 shadow-2xs">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
@@ -312,24 +291,10 @@ export default async function AdminDashboard() {
             <LogOut className="h-5 w-5" />
           </span>
         </div>
-
-        <div className="flex items-center justify-between rounded-xl border border-stone-200/80 bg-white px-5 py-4 shadow-2xs">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Booking mới hôm nay
-            </p>
-            <p className="mt-1 text-2xl font-bold text-[#2C261F] tabular-nums">
-              {bookingsToday}
-            </p>
-          </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#cba858]/15 text-[#9a7b2e]">
-            <CalendarPlus className="h-5 w-5" />
-          </span>
-        </div>
       </div>
 
       {/* Actionable Quick Row */}
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Link
           href="/admin/bookings?status=PENDING"
           className="group flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/50 px-4 py-3.5 hover:border-amber-300 hover:bg-amber-50 transition-colors"
@@ -362,7 +327,9 @@ export default async function AdminDashboard() {
               <Sparkles className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-xs font-medium text-rose-800/80">Cần dọn</p>
+              <p className="text-xs font-medium text-rose-800/80">
+                Buồng phòng cần dọn
+              </p>
               <p className="text-lg font-bold text-rose-900 tabular-nums leading-tight">
                 {cleaningRoomsCount}{' '}
                 <span className="text-xs font-normal text-rose-800/80">
@@ -372,29 +339,6 @@ export default async function AdminDashboard() {
             </div>
           </div>
           <ChevronRight className="h-4 w-4 text-rose-600 transition-transform group-hover:translate-x-0.5" />
-        </Link>
-
-        <Link
-          href="/admin/messages"
-          className="group flex items-center justify-between rounded-xl border border-blue-200/80 bg-blue-50/50 px-4 py-3.5 hover:border-blue-300 hover:bg-blue-50 transition-colors"
-        >
-          <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
-              <Mail className="h-4 w-4" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-blue-800/80">
-                Tin chưa đọc
-              </p>
-              <p className="text-lg font-bold text-blue-900 tabular-nums leading-tight">
-                {unreadMessagesCount}{' '}
-                <span className="text-xs font-normal text-blue-800/80">
-                  tin nhắn
-                </span>
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="h-4 w-4 text-blue-600 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </div>
 
