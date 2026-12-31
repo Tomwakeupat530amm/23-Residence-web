@@ -1261,9 +1261,9 @@ export default function CalendarGrid({
             style={{ width: `${STICKY_COL_WIDTH + totalHours * HOUR_CELL_WIDTH}px` }}
           >
             {/* Header Row 1: Day Group Headers */}
-            <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-20">
+            <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-30">
               <div
-                className="shrink-0 px-3 py-2 border-r border-stone-700/80 sticky left-0 z-30 bg-[#171310] flex items-center justify-between"
+                className="shrink-0 px-3 py-2 border-r border-stone-700/80 sticky left-0 z-40 bg-[#171310] flex items-center justify-between"
                 style={{ width: `${STICKY_COL_WIDTH}px` }}
               >
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#e3c882]">
@@ -1292,9 +1292,9 @@ export default function CalendarGrid({
             </div>
 
             {/* Header Row 2: Hour Ticks (00..23 x 4) */}
-            <div className="flex border-b border-stone-200 bg-[#FDFBF7] sticky top-0 z-20">
+            <div className="flex border-b border-stone-200 bg-[#FDFBF7] sticky top-0 z-30">
               <div
-                className="shrink-0 px-3 py-1.5 border-r border-stone-200 sticky left-0 z-30 bg-[#FDFBF7] text-[11px] font-medium text-stone-500 flex items-center"
+                className="shrink-0 px-3 py-1.5 border-r border-stone-200 sticky left-0 z-40 bg-[#FDFBF7] text-[11px] font-medium text-stone-500 flex items-center"
                 style={{ width: `${STICKY_COL_WIDTH}px` }}
               >
                 Click ô trống để đặt / khóa
@@ -1330,7 +1330,7 @@ export default function CalendarGrid({
               {/* Vertical Current-Time Indicator Line */}
               {currentTimeHourOffsetPx !== null && (
                 <div
-                  className="pointer-events-none absolute top-0 bottom-0 z-20"
+                  className="pointer-events-none absolute top-0 bottom-0 z-[15]"
                   style={{
                     left: `${STICKY_COL_WIDTH + currentTimeHourOffsetPx}px`,
                   }}
@@ -1347,9 +1347,9 @@ export default function CalendarGrid({
               {properties.map((property) => (
                 <React.Fragment key={property.id}>
                   {/* Property Group Header */}
-                  <div className="flex border-b border-stone-200 bg-stone-100/90">
+                  <div className="flex border-b border-stone-200 bg-stone-100">
                     <div
-                      className="sticky left-0 z-10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100/95 border-r border-stone-200"
+                      className="shrink-0 sticky left-0 z-20 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100 border-r border-stone-200 shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)]"
                       style={{ width: `${STICKY_COL_WIDTH}px` }}
                     >
                       {property.name}
@@ -1379,7 +1379,7 @@ export default function CalendarGrid({
                       >
                         {/* Sticky Left Room Column */}
                         <div
-                          className="shrink-0 px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-10 bg-white group-hover:bg-[#FDFBF7] flex items-center gap-2 transition-colors"
+                          className="shrink-0 h-full px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-20 bg-white group-hover:bg-[#FDFBF7] shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] flex items-center gap-2 transition-colors"
                           style={{ width: `${STICKY_COL_WIDTH}px` }}
                         >
                           {room.images[0] ? (
@@ -1412,7 +1412,7 @@ export default function CalendarGrid({
 
                         {/* 96 Hour Cells + Positioned Overlay Bars */}
                         <div
-                          className="relative flex shrink-0"
+                          className="relative z-0 flex shrink-0 overflow-hidden"
                           style={{ width: `${totalHours * HOUR_CELL_WIDTH}px` }}
                         >
                           {hourlyDays.map((day, dayIdx) =>
@@ -1466,7 +1466,7 @@ export default function CalendarGrid({
                                       propertyName: property.name,
                                     });
                                   }}
-                                  className={`absolute z-10 flex items-center gap-1.5 px-2 text-left text-[11px] font-medium text-stone-800 border border-stone-400/90 shadow-2xs hover:brightness-95 transition-all cursor-pointer overflow-hidden ${
+                                  className={`absolute z-[1] flex items-center gap-1.5 px-2 text-left text-[11px] font-medium text-stone-800 border border-stone-400/90 shadow-2xs hover:brightness-95 hover:z-[5] transition-all cursor-pointer overflow-hidden ${
                                     item.isCutLeft ? 'rounded-l-none border-l-0' : 'rounded-l-lg'
                                   } ${
                                     item.isCutRight ? 'rounded-r-none border-r-0' : 'rounded-r-lg'
@@ -1507,7 +1507,7 @@ export default function CalendarGrid({
                                   e.stopPropagation();
                                   setSelectedBookingId(booking.id);
                                 }}
-                                className={`absolute z-10 flex flex-col justify-center px-2 text-left border shadow-xs hover:brightness-105 hover:z-20 transition-all cursor-pointer overflow-hidden ${
+                                className={`absolute z-[1] flex flex-col justify-center px-2 text-left border shadow-xs hover:brightness-105 hover:z-[5] transition-all cursor-pointer overflow-hidden ${
                                   item.isCutLeft ? 'rounded-l-none border-l-0' : 'rounded-l-lg'
                                 } ${
                                   item.isCutRight ? 'rounded-r-none border-r-0' : 'rounded-r-lg'
@@ -1515,7 +1515,7 @@ export default function CalendarGrid({
                                   isPendingHold
                                     ? 'ring-2 ring-amber-400 animate-pulse'
                                     : ''
-                                } ${isCheckedOut ? 'opacity-65' : ''}`}
+                                } ${isCheckedOut ? 'saturate-50 brightness-95' : ''}`}
                                 style={{
                                   left: `${item.leftPx}px`,
                                   width: `${item.widthPx}px`,
@@ -1578,9 +1578,9 @@ export default function CalendarGrid({
             style={{ width: `${STICKY_COL_WIDTH + loadedDays * dayCellWidth}px` }}
           >
             {/* Sticky Day Header */}
-            <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-20">
+            <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-30">
               <div
-                className="shrink-0 px-3 py-2.5 border-r border-stone-700/80 sticky left-0 z-30 bg-[#171310] flex items-center"
+                className="shrink-0 px-3 py-2.5 border-r border-stone-700/80 sticky left-0 z-40 bg-[#171310] flex items-center"
                 style={{ width: `${STICKY_COL_WIDTH}px` }}
               >
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#e3c882]">
@@ -1620,9 +1620,9 @@ export default function CalendarGrid({
             {properties.map((property) => (
               <React.Fragment key={property.id}>
                 {/* Property Header */}
-                <div className="flex border-b border-stone-200 bg-stone-100/90">
+                <div className="flex border-b border-stone-200 bg-stone-100">
                   <div
-                    className="sticky left-0 z-10 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100/95 border-r border-stone-200"
+                    className="shrink-0 sticky left-0 z-20 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100 border-r border-stone-200 shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)]"
                     style={{ width: `${STICKY_COL_WIDTH}px` }}
                   >
                     {property.name}
@@ -1652,7 +1652,7 @@ export default function CalendarGrid({
                     >
                       {/* Sticky Left Room Column */}
                       <div
-                        className="shrink-0 px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-10 bg-white group-hover:bg-[#FDFBF7] flex items-center gap-2 transition-colors"
+                        className="shrink-0 h-full px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-20 bg-white group-hover:bg-[#FDFBF7] shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] flex items-center gap-2 transition-colors"
                         style={{ width: `${STICKY_COL_WIDTH}px` }}
                       >
                         {room.images[0] ? (
@@ -1685,7 +1685,7 @@ export default function CalendarGrid({
 
                       {/* Day Cells + Overlay Bars */}
                       <div
-                        className="relative flex shrink-0"
+                        className="relative z-0 flex shrink-0 overflow-hidden"
                         style={{ width: `${loadedDays * dayCellWidth}px` }}
                       >
                         {daysList.map((day) => {
@@ -1747,9 +1747,9 @@ export default function CalendarGrid({
                                     propertyName: property.name,
                                   });
                                 }}
-                                className={`absolute z-10 flex items-center gap-1 ${
+                                className={`absolute z-[1] flex items-center gap-1 ${
                                   isNarrow ? 'px-1.5' : 'px-2'
-                                } text-left text-[11px] font-medium text-stone-800 border border-stone-400/90 shadow-2xs hover:brightness-95 transition-all cursor-pointer overflow-hidden ${
+                                } text-left text-[11px] font-medium text-stone-800 border border-stone-400/90 shadow-2xs hover:brightness-95 hover:z-[5] transition-all cursor-pointer overflow-hidden ${
                                   item.isCutLeft ? 'rounded-l-none border-l-0' : 'rounded-l-lg'
                                 } ${
                                   item.isCutRight ? 'rounded-r-none border-r-0' : 'rounded-r-lg'
@@ -1789,9 +1789,9 @@ export default function CalendarGrid({
                                 e.stopPropagation();
                                 setSelectedBookingId(booking.id);
                               }}
-                              className={`absolute z-10 flex flex-col justify-center ${
+                              className={`absolute z-[1] flex flex-col justify-center ${
                                 isNarrow ? 'px-1.5' : 'px-2'
-                              } text-left border shadow-xs hover:brightness-105 hover:z-20 transition-all cursor-pointer overflow-hidden ${
+                              } text-left border shadow-xs hover:brightness-105 hover:z-[5] transition-all cursor-pointer overflow-hidden ${
                                 item.isCutLeft ? 'rounded-l-none border-l-0' : 'rounded-l-lg'
                               } ${
                                 item.isCutRight ? 'rounded-r-none border-r-0' : 'rounded-r-lg'
@@ -1799,7 +1799,7 @@ export default function CalendarGrid({
                                 isPendingHold
                                   ? 'ring-2 ring-amber-400 animate-pulse'
                                   : ''
-                              } ${isCheckedOut ? 'opacity-65' : ''}`}
+                              } ${isCheckedOut ? 'saturate-50 brightness-95' : ''}`}
                               style={{
                                 left: `${item.leftPx}px`,
                                 width: `${item.widthPx}px`,
@@ -1854,7 +1854,7 @@ export default function CalendarGrid({
           onClick={handleLoadEarlier}
           className={`absolute left-[208px] ${
             viewMode === 'hour' ? 'top-[76px]' : 'top-14'
-          } z-30 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
+          } z-40 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
           title="Tải thêm dữ liệu trước đó"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -1867,7 +1867,7 @@ export default function CalendarGrid({
           onClick={handleLoadLater}
           className={`absolute right-3 ${
             viewMode === 'hour' ? 'top-[76px]' : 'top-14'
-          } z-30 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
+          } z-40 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
           title="Tải thêm dữ liệu sau đó"
         >
           <span>Tải thêm sau</span>
