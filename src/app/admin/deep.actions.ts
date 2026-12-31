@@ -1312,6 +1312,51 @@ export async function updateSiteSettings(
   const tiktokUrl = formData.has('tiktokUrl')
     ? getOptionalPlainString(formData, 'tiktokUrl')
     : current.tiktokUrl;
+  const instagramUrl = formData.has('instagramUrl')
+    ? getOptionalPlainString(formData, 'instagramUrl')
+    : current.instagramUrl;
+  if (instagramUrl) {
+    if (!/^https?:\/\//i.test(instagramUrl)) {
+      return {
+        success: false,
+        error: 'Link Instagram nhận bill phải bắt đầu bằng https:// hoặc http://.',
+      };
+    }
+    try {
+      new URL(instagramUrl);
+    } catch {
+      return {
+        success: false,
+        error: 'Link Instagram nhận bill không đúng định dạng URL.',
+      };
+    }
+  }
+
+  const customQrUrl = formData.has('customQrUrl')
+    ? getOptionalPlainString(formData, 'customQrUrl')
+    : current.customQrUrl;
+  if (customQrUrl) {
+    const isHttpUrl = /^https?:\/\//i.test(customQrUrl);
+    const isLocalImage = customQrUrl.startsWith('/images/');
+    if (!isHttpUrl && !isLocalImage) {
+      return {
+        success: false,
+        error:
+          'Ảnh QR thanh toán tĩnh phải bắt đầu bằng https://, http:// hoặc /images/.',
+      };
+    }
+    if (isHttpUrl) {
+      try {
+        new URL(customQrUrl);
+      } catch {
+        return {
+          success: false,
+          error: 'Đường dẫn ảnh QR thanh toán tĩnh không đúng định dạng URL.',
+        };
+      }
+    }
+  }
+
   const mapEmbedUrl = formData.has('mapEmbedUrl')
     ? getOptionalPlainString(formData, 'mapEmbedUrl')
     : current.mapEmbedUrl;
@@ -1411,6 +1456,33 @@ export async function updateSiteSettings(
     hourlyOvertimeRate = parsed.value;
   }
 
+  let extraHourPrice =
+    typeof current.extraHourPrice === 'number' &&
+    Number.isFinite(current.extraHourPrice) &&
+    current.extraHourPrice > 0
+      ? current.extraHourPrice
+      : 80000;
+  if (formData.has('extraHourPrice')) {
+    const rawExtraHourPrice = getTrimmedString(formData, 'extraHourPrice');
+    if (!rawExtraHourPrice) {
+      extraHourPrice = 80000;
+    } else {
+      const parsed = parseOptionalNumber(formData, 'extraHourPrice');
+      if (
+        parsed.invalid ||
+        parsed.value === null ||
+        !Number.isFinite(parsed.value) ||
+        parsed.value <= 0
+      ) {
+        return {
+          success: false,
+          error: 'Giá giờ thêm cố định phải là số dương hợp lệ (VNĐ/giờ).',
+        };
+      }
+      extraHourPrice = Math.round(parsed.value);
+    }
+  }
+
   let openHour = current.openHour;
   if (formData.has('openHour')) {
     const parsed = parseOptionalInt(formData, 'openHour');
@@ -1459,6 +1531,8 @@ export async function updateSiteSettings(
     address,
     facebookUrl,
     tiktokUrl,
+    instagramUrl,
+    customQrUrl,
     mapEmbedUrl,
     vietqrBankId,
     vietqrAccountNo,
@@ -1468,6 +1542,7 @@ export async function updateSiteSettings(
     slotStepMinutes,
     weekendDays,
     hourlyOvertimeRate,
+    extraHourPrice,
     openHour,
     closeHour,
     cancellationPolicy,

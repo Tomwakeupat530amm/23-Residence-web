@@ -12,14 +12,31 @@ interface GalleryPhoto {
   title: string | null;
 }
 
+function getRowGridCols(count: number): string {
+  if (count <= 1) return 'grid-cols-1';
+  if (count === 2) return 'grid-cols-2';
+  if (count === 3 || count === 6) return 'grid-cols-2 md:grid-cols-3';
+  if (count === 5) return 'grid-cols-2 md:grid-cols-5';
+  return 'grid-cols-2 md:grid-cols-4';
+}
+
+function getRowImageSizes(count: number): string {
+  if (count <= 1) return '100vw';
+  if (count === 2) return '50vw';
+  if (count === 3 || count === 6) return '(max-width: 768px) 50vw, 33.33vw';
+  if (count === 5) return '(max-width: 768px) 50vw, 20vw';
+  return '(max-width: 768px) 50vw, 25vw';
+}
+
 export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
   const t = useTranslations('Gallery');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  // Divide images into two rows for mosaic effect if there are enough
-  const midpoint = Math.ceil(images.length / 2);
+  // Split into two balanced edge-to-edge editorial rows when there are 5+ photos
+  const shouldSplitRows = images.length >= 5;
+  const midpoint = shouldSplitRows ? Math.ceil(images.length / 2) : images.length;
   const galleryRow1 = images.slice(0, midpoint);
-  const galleryRow2 = images.slice(midpoint);
+  const galleryRow2 = shouldSplitRows ? images.slice(midpoint) : [];
 
   // Keyboard navigation for lightbox
   useEffect(() => {
@@ -28,9 +45,13 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
       if (e.key === 'Escape') {
         setLightboxIndex(null);
       } else if (e.key === 'ArrowRight') {
-        setLightboxIndex((prev) => (prev !== null ? (prev + 1) % images.length : null));
+        setLightboxIndex((prev) =>
+          prev !== null ? (prev + 1) % images.length : null
+        );
       } else if (e.key === 'ArrowLeft') {
-        setLightboxIndex((prev) => (prev !== null ? (prev - 1 + images.length) % images.length : null));
+        setLightboxIndex((prev) =>
+          prev !== null ? (prev - 1 + images.length) % images.length : null
+        );
       }
     };
 
@@ -50,10 +71,18 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
     };
   }, [lightboxIndex]);
 
+  const row1GridClass = getRowGridCols(galleryRow1.length);
+  const row1Sizes = getRowImageSizes(galleryRow1.length);
+  const row2GridClass = getRowGridCols(galleryRow2.length);
+  const row2Sizes = getRowImageSizes(galleryRow2.length);
+
   return (
-    <section id="gallery" className="pt-20 md:pt-28 pb-0 bg-white text-text-dark relative font-sans overflow-hidden">
-      {/* Header Container */}
-      <div className="container mx-auto px-6 md:px-12 text-center mb-12 md:mb-16">
+    <section
+      id="gallery"
+      className="w-full pt-20 md:pt-28 pb-0 bg-white text-text-dark relative font-sans overflow-x-clip"
+    >
+      {/* Elegantly Padded Section Heading */}
+      <div className="max-w-7xl mx-auto px-4 md:px-8 text-center mb-10 md:mb-14">
         <div className="inline-flex items-center gap-2 mb-3">
           <span className="text-primary-gold text-xs">◆</span>
           <h4 className="text-primary-gold uppercase tracking-[0.25em] text-xs md:text-sm font-semibold">
@@ -71,89 +100,127 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
       </div>
 
       {images.length === 0 ? (
-        <div className="container mx-auto px-6 text-center pb-20">
+        <div className="max-w-7xl mx-auto px-4 md:px-8 text-center pb-20">
           <div className="inline-block p-8 bg-gray-50 rounded-2xl border border-gray-100 border-dashed">
             <p className="text-gray-400 font-light italic">{t('updating')}</p>
           </div>
         </div>
       ) : (
-        <>
-          {/* Full-Bleed Mosaic Grid */}
-          <div className="w-full flex flex-col gap-[2px] md:gap-[3px]">
-        
-        {/* Row 1: Tall / Portrait Photos */}
-        {galleryRow1.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px] md:gap-[3px]">
-            {galleryRow1.map((photo, idx) => (
-              <motion.div
-                key={`row1-${photo.id}`}
-                onClick={() => setLightboxIndex(idx)}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, delay: (idx % 4) * 0.1 }}
-                className="group relative h-64 sm:h-80 md:h-[420px] lg:h-[480px] overflow-hidden cursor-pointer bg-bg-light"
-              >
-                <Image
-                  src={photo.url}
-                  alt={photo.title || 'Gallery image'}
-                  fill
-                  sizes="(max-width: 768px) 50vw, 25vw"
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  quality={70}
-                />
-                <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                  <div className="w-11 h-11 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300 shadow-lg">
-                    <Plus size={22} className="text-white" />
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
+        /* Full-Bleed Edge-to-Edge Mosaic Strip (zero horizontal padding) */
+        <div className="w-full max-w-none px-0 mx-0 flex flex-col gap-[2px] md:gap-[3px]">
+          {/* Row 1: Editorial Portrait Aspect Ratio */}
+          {galleryRow1.length > 0 && (
+            <div className={`w-full grid ${row1GridClass} gap-[2px] md:gap-[3px]`}>
+              {galleryRow1.map((photo, idx) => {
+                const isLastOddMobile =
+                  galleryRow1.length > 1 &&
+                  galleryRow1.length % 2 === 1 &&
+                  idx === galleryRow1.length - 1;
+                return (
+                  <motion.button
+                    key={`row1-${photo.id}`}
+                    type="button"
+                    onClick={() => setLightboxIndex(idx)}
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.55, delay: (idx % 4) * 0.08 }}
+                    className={`group relative w-full overflow-hidden cursor-pointer bg-bg-light text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-gold ${
+                      isLastOddMobile
+                        ? 'col-span-2 md:col-span-1 aspect-[16/10] md:aspect-[4/5]'
+                        : 'aspect-[4/5]'
+                    }`}
+                    aria-label={photo.title || `Xem ảnh ${idx + 1}`}
+                  >
+                    <Image
+                      src={photo.url}
+                      alt={photo.title || 'Gallery image'}
+                      fill
+                      sizes={isLastOddMobile ? '(max-width: 768px) 100vw, 25vw' : row1Sizes}
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      quality={75}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                      <div className="w-11 h-11 rounded-full bg-white/25 backdrop-blur-md border border-white/30 flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300 shadow-lg">
+                        <Plus size={22} className="text-white" />
+                      </div>
+                      {photo.title && (
+                        <span className="absolute bottom-3 left-3 right-3 text-xs md:text-sm font-medium text-white/95 truncate drop-shadow-sm">
+                          {photo.title}
+                        </span>
+                      )}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
 
-        {/* Row 2: Landscape / Shorter Photos */}
-        {galleryRow2.length > 0 && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-[2px] md:gap-[3px]">
-            {galleryRow2.map((photo, idx) => (
-              <motion.div
-                key={`row2-${photo.id}`}
-                onClick={() => setLightboxIndex(galleryRow1.length + idx)}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.6, delay: (idx % 4) * 0.1 }}
-                className="group relative h-44 sm:h-56 md:h-[250px] lg:h-[300px] overflow-hidden cursor-pointer bg-bg-light"
-              >
-                <Image
-                  src={photo.url}
-                  alt={photo.title || 'Gallery image'}
-                  fill
-                  sizes="(max-width: 768px) 50vw, 25vw"
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
-                  quality={70}
-                />
-                <div className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
-                  <div className="w-10 h-10 rounded-full bg-white/30 backdrop-blur-md flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300 shadow-lg">
-                    <Plus size={20} className="text-white" />
-                  </div>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-        )}
-
-      </div>
-        </>
+          {/* Row 2: Cinematic Landscape Aspect Ratio */}
+          {galleryRow2.length > 0 && (
+            <div className={`w-full grid ${row2GridClass} gap-[2px] md:gap-[3px]`}>
+              {galleryRow2.map((photo, idx) => {
+                const globalIndex = galleryRow1.length + idx;
+                const isLastOddMobile =
+                  galleryRow2.length > 1 &&
+                  galleryRow2.length % 2 === 1 &&
+                  idx === galleryRow2.length - 1;
+                return (
+                  <motion.button
+                    key={`row2-${photo.id}`}
+                    type="button"
+                    onClick={() => setLightboxIndex(globalIndex)}
+                    initial={{ opacity: 0, y: 24 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true }}
+                    transition={{ duration: 0.55, delay: (idx % 4) * 0.08 }}
+                    className={`group relative w-full overflow-hidden cursor-pointer bg-bg-light text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-gold ${
+                      isLastOddMobile
+                        ? 'col-span-2 md:col-span-1 aspect-[16/9] md:aspect-[4/3]'
+                        : 'aspect-[4/3]'
+                    }`}
+                    aria-label={photo.title || `Xem ảnh ${globalIndex + 1}`}
+                  >
+                    <Image
+                      src={photo.url}
+                      alt={photo.title || 'Gallery image'}
+                      fill
+                      sizes={isLastOddMobile ? '(max-width: 768px) 100vw, 25vw' : row2Sizes}
+                      className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                      quality={75}
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-black/15 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center">
+                      <div className="w-10 h-10 rounded-full bg-white/25 backdrop-blur-md border border-white/30 flex items-center justify-center transform scale-75 group-hover:scale-100 transition-transform duration-300 shadow-lg">
+                        <Plus size={20} className="text-white" />
+                      </div>
+                      {photo.title && (
+                        <span className="absolute bottom-3 left-3 right-3 text-xs md:text-sm font-medium text-white/95 truncate drop-shadow-sm">
+                          {photo.title}
+                        </span>
+                      )}
+                    </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {/* ================= FULLSCREEN LIGHTBOX MODAL ================= */}
       {lightboxIndex !== null && images[lightboxIndex] && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-4 animate-in fade-in duration-200">
-          
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxIndex(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-4 animate-in fade-in duration-200"
+        >
           <button
             type="button"
-            onClick={() => setLightboxIndex(null)}
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex(null);
+            }}
             className="absolute top-6 right-6 z-50 w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20"
             aria-label="Đóng ảnh"
           >
@@ -162,7 +229,12 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
 
           <button
             type="button"
-            onClick={() => setLightboxIndex((prev) => (prev !== null ? (prev - 1 + images.length) % images.length : null))}
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex((prev) =>
+                prev !== null ? (prev - 1 + images.length) % images.length : null
+              );
+            }}
             className="absolute left-4 md:left-8 top-1/2 -translate-y-1/2 z-50 w-12 h-12 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shadow-lg"
             aria-label="Ảnh trước"
           >
@@ -171,17 +243,25 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
 
           <button
             type="button"
-            onClick={() => setLightboxIndex((prev) => (prev !== null ? (prev + 1) % images.length : null))}
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightboxIndex((prev) =>
+                prev !== null ? (prev + 1) % images.length : null
+              );
+            }}
             className="absolute right-4 md:right-8 top-1/2 -translate-y-1/2 z-50 w-12 h-12 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shadow-lg"
             aria-label="Ảnh sau"
           >
             <ChevronRight size={24} />
           </button>
 
-          <div className="w-full h-full max-w-[95vw] max-h-[90vh] flex flex-col items-center justify-center">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full h-full max-w-[95vw] max-h-[90vh] flex flex-col items-center justify-center"
+          >
             <div className="relative w-full h-[85vh] md:h-[90vh]">
-              <Image 
-                src={images[lightboxIndex].url} 
+              <Image
+                src={images[lightboxIndex].url}
                 alt={images[lightboxIndex].title || 'Gallery image'}
                 fill
                 sizes="100vw"
@@ -189,7 +269,7 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
                 quality={100}
               />
             </div>
-            
+
             <div className="mt-4 text-center">
               {images[lightboxIndex].title && (
                 <h4 className="font-heading text-lg md:text-xl font-bold text-white">
@@ -201,7 +281,6 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
               </div>
             </div>
           </div>
-
         </div>
       )}
     </section>
