@@ -25,7 +25,6 @@ import {
 export interface AdminShellCounts {
   pendingBookings: number;
   cleaningRooms: number;
-  unreadMessages: number;
 }
 
 export interface AdminShellProps {
@@ -43,7 +42,7 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   badgeKey?: BadgeKey;
-  badgeTone?: 'amber' | 'rose' | 'blue';
+  badgeTone?: 'amber' | 'rose';
   exact?: boolean;
 }
 
@@ -102,8 +101,6 @@ const NAV_ITEMS: NavItem[] = [
     href: '/admin/messages',
     label: 'Hộp thư',
     icon: Mail,
-    badgeKey: 'unreadMessages',
-    badgeTone: 'blue',
   },
   {
     href: '/admin/settings',
@@ -113,7 +110,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 function getBadgeClasses(
-  tone: 'amber' | 'rose' | 'blue' | undefined,
+  tone: 'amber' | 'rose' | undefined,
   isActive: boolean
 ): string {
   if (isActive) {
@@ -122,8 +119,6 @@ function getBadgeClasses(
         return 'bg-[#cba858]/25 text-[#f3dca0] ring-1 ring-[#cba858]/40';
       case 'rose':
         return 'bg-rose-400/25 text-rose-200 ring-1 ring-rose-300/35';
-      case 'blue':
-        return 'bg-sky-400/25 text-sky-200 ring-1 ring-sky-300/35';
       default:
         return 'bg-white/15 text-white';
     }
@@ -133,8 +128,6 @@ function getBadgeClasses(
       return 'bg-amber-100 text-amber-800';
     case 'rose':
       return 'bg-rose-100 text-rose-700';
-    case 'blue':
-      return 'bg-blue-100 text-blue-700';
     default:
       return 'bg-stone-100 text-stone-700';
   }

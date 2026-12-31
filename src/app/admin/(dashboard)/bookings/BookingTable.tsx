@@ -193,30 +193,52 @@ export default function BookingTable({
   }, [initialBookings, searchQuery]);
 
   const summary = useMemo(() => {
+    let activeCount = 0;
+    let excludedCount = 0;
     let totalValue = 0;
     let paidValue = 0;
     let paidCount = 0;
     let unpaidValue = 0;
-    let unpaidCount = 0;
+    let unpaidOnlyValue = 0;
+    let unpaidOnlyCount = 0;
+    let partialValue = 0;
+    let partialCount = 0;
 
     for (const b of filteredBookings) {
+      if (b.status === 'CANCELLED' || b.status === 'NO_SHOW') {
+        excludedCount += 1;
+        continue;
+      }
+
+      activeCount += 1;
       totalValue += b.totalPrice;
+
       if (b.paymentStatus === 'PAID') {
         paidValue += b.totalPrice;
         paidCount += 1;
-      } else if (b.paymentStatus === 'UNPAID' || b.paymentStatus === 'PARTIAL') {
+      } else if (b.paymentStatus === 'UNPAID') {
         unpaidValue += b.totalPrice;
-        unpaidCount += 1;
+        unpaidOnlyValue += b.totalPrice;
+        unpaidOnlyCount += 1;
+      } else if (b.paymentStatus === 'PARTIAL') {
+        unpaidValue += b.totalPrice;
+        partialValue += b.totalPrice;
+        partialCount += 1;
       }
     }
 
     return {
       count: filteredBookings.length,
+      activeCount,
+      excludedCount,
       totalValue,
       paidValue,
       paidCount,
       unpaidValue,
-      unpaidCount,
+      unpaidOnlyValue,
+      unpaidOnlyCount,
+      partialValue,
+      partialCount,
     };
   }, [filteredBookings]);
 
@@ -330,8 +352,13 @@ export default function BookingTable({
           <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
             Số đơn
           </div>
-          <div className="mt-1 text-2xl font-bold text-gray-900">
+          <div className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">
             {summary.count.toLocaleString('vi-VN')}
+          </div>
+          <div className="mt-0.5 text-xs text-gray-500">
+            {summary.excludedCount > 0
+              ? `${summary.activeCount.toLocaleString('vi-VN')} hợp lệ · ${summary.excludedCount.toLocaleString('vi-VN')} hủy/no-show`
+              : `${summary.activeCount.toLocaleString('vi-VN')} đơn hợp lệ`}
           </div>
         </div>
 
@@ -339,8 +366,11 @@ export default function BookingTable({
           <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
             Tổng giá trị
           </div>
-          <div className="mt-1 text-2xl font-bold text-primary-gold">
+          <div className="mt-1 text-2xl font-bold text-primary-gold tabular-nums">
             {Math.round(summary.totalValue).toLocaleString('vi-VN')} ₫
+          </div>
+          <div className="mt-0.5 text-xs text-gray-500">
+            Không tính đơn hủy / no-show
           </div>
         </div>
 
@@ -348,23 +378,32 @@ export default function BookingTable({
           <div className="text-xs font-semibold uppercase tracking-wider text-green-700">
             Đã thu (PAID)
           </div>
-          <div className="mt-1 text-2xl font-bold text-green-700">
+          <div className="mt-1 text-2xl font-bold text-green-700 tabular-nums">
             {Math.round(summary.paidValue).toLocaleString('vi-VN')} ₫
           </div>
           <div className="mt-0.5 text-xs text-gray-500">
-            {summary.paidCount.toLocaleString('vi-VN')} đơn
+            {summary.paidCount.toLocaleString('vi-VN')} đơn đã thanh toán đủ
           </div>
         </div>
 
         <div className="bg-white rounded-lg shadow-sm border border-amber-100 p-4">
           <div className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-            Chưa thu (UNPAID/PARTIAL)
+            Cần đối soát / Chưa TT
           </div>
-          <div className="mt-1 text-2xl font-bold text-amber-700">
+          <div className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
             {Math.round(summary.unpaidValue).toLocaleString('vi-VN')} ₫
           </div>
-          <div className="mt-0.5 text-xs text-gray-500">
-            {summary.unpaidCount.toLocaleString('vi-VN')} đơn
+          <div className="mt-0.5 text-xs text-gray-600">
+            {summary.unpaidOnlyCount.toLocaleString('vi-VN')} chưa thanh toán ·{' '}
+            {summary.partialCount.toLocaleString('vi-VN')} đã cọc (cần trừ cọc)
+          </div>
+          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 tabular-nums">
+            <span>
+              Chưa TT: {Math.round(summary.unpaidOnlyValue).toLocaleString('vi-VN')} ₫
+            </span>
+            <span>
+              Đã cọc: {Math.round(summary.partialValue).toLocaleString('vi-VN')} ₫
+            </span>
           </div>
         </div>
       </div>

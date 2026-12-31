@@ -21,7 +21,7 @@ export default async function AdminDashboardLayout({
 
   const now = new Date();
 
-  const [pendingBookings, cleaningRooms, unreadMessages] = await Promise.all([
+  const [pendingBookings, cleaningRooms] = await Promise.all([
     prisma.booking.count({
       where: {
         status: 'PENDING',
@@ -30,9 +30,6 @@ export default async function AdminDashboardLayout({
     }),
     prisma.room.count({
       where: { status: 'CLEANING' },
-    }),
-    prisma.contactMessage.count({
-      where: { status: 'UNREAD' },
     }),
   ]);
 
@@ -43,7 +40,6 @@ export default async function AdminDashboardLayout({
       counts={{
         pendingBookings,
         cleaningRooms,
-        unreadMessages,
       }}
       logoutAction={logout}
     >
