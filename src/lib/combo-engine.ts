@@ -61,10 +61,13 @@ export interface RoomForQuote {
   weekendHourlyRate?: number | null;
 }
 
+export const DEFAULT_EXTRA_HOUR_PRICE = 80000;
+
 export interface QuoteSettings {
   slotStepMinutes?: number;
   weekendDays?: number[]; // default [5, 6, 0] (Fri-Sun)
-  hourlyOvertimeRate?: number; // default 0.15
+  hourlyOvertimeRate?: number; // legacy fallback (unused when extraHourPrice is set)
+  extraHourPrice?: number; // fixed price per extra hour (default 80,000 VND)
 }
 
 export interface ComboSegment {
@@ -206,9 +209,12 @@ export function getHourlyUnitPrice(
     const wkMult = room.weekendMultiplier && room.weekendMultiplier > 1 ? room.weekendMultiplier : 1.15;
     return Math.round(isWeekend ? room.hourlyRate * wkMult : room.hourlyRate);
   }
-  const rate = settings?.hourlyOvertimeRate && settings.hourlyOvertimeRate > 0 ? settings.hourlyOvertimeRate : 0.15;
-  const wkMult = room.weekendMultiplier && room.weekendMultiplier > 1 ? room.weekendMultiplier : 1.15;
-  return Math.round(room.price * rate * (isWeekend ? wkMult : 1.0));
+  // Fixed rule from meeting 30/12: default 80,000 VND per extra hour (no percentage math)
+  const fixedPrice =
+    typeof settings?.extraHourPrice === 'number' && settings.extraHourPrice > 0
+      ? settings.extraHourPrice
+      : DEFAULT_EXTRA_HOUR_PRICE;
+  return Math.round(fixedPrice);
 }
 
 export function calculateOptimalComboQuote(params: {
@@ -395,6 +401,45 @@ export function calculateOptimalComboQuote(params: {
                   price: finalPrice,
                 },
               };
+            }
+
+            // Consecutive-night bridge for cross-day DAILY stays (e.g. 1/1 14:00 -> 3/1 11:00):
+            // Bridge the daytime turnover gap (11:00 -> 14:00) at 0đ when staying into the next night.
+            if (combo.crossDay && combo.code === 'DAILY' && wEnd.getTime() < endAt.getTime()) {
+              const nextNightStart = parseVietnamDateTime(endDateStr, combo.startTime);
+              if (
+                nextNightStart.getTime() > wEnd.getTime() &&
+                nextNightStart.getTime() < endAt.getTime()
+              ) {
+                const bridgeIdx = Math.min(
+                  totalSteps,
+                  Math.floor((nextNightStart.getTime() - startAt.getTime()) / stepMs)
+                );
+                if (bridgeIdx > endIdx && dp[i] + finalPrice < dp[bridgeIdx]) {
+                  const bridgeEnd = times[bridgeIdx];
+                  const bridgeEndParts = fmtParts(bridgeEnd);
+                  dp[bridgeIdx] = dp[i] + finalPrice;
+                  parent[bridgeIdx] = {
+                    prev: i,
+                    seg: {
+                      type: 'COMBO',
+                      comboId: combo.id,
+                      comboCode: combo.code,
+                      label: combo.name,
+                      labelEn: combo.nameEn || combo.name,
+                      startAt: tStart.toISOString(),
+                      endAt: bridgeEnd.toISOString(),
+                      displayStart: `${startParts.dateStr} ${startParts.timeStr}`,
+                      displayEnd: `${bridgeEndParts.dateStr} ${bridgeEndParts.timeStr}`,
+                      isWeekend: wIsWk,
+                      basePrice,
+                      specialMultiplier: wMult,
+                      specialRuleName: wRule?.name,
+                      price: finalPrice,
+                    },
+                  };
+                }
+              }
             }
           }
         }

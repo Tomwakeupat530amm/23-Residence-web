@@ -243,6 +243,7 @@ export async function GET(request: Request) {
         zaloPhone: settings.zaloPhone,
         hotline: settings.hotline,
         hourlyOvertimeRate: settings.hourlyOvertimeRate,
+        extraHourPrice: settings.extraHourPrice,
       },
       windowStart: windowStart.toISOString(),
       windowEnd: windowEnd.toISOString(),

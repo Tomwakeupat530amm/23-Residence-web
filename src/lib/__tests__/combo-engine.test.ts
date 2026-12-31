@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateOptimalComboQuote,
+  DEFAULT_EXTRA_HOUR_PRICE,
+  getHourlyUnitPrice,
   isWeekendDay,
   type ComboDefinition,
   type RoomComboOverride,
@@ -121,5 +123,35 @@ describe('combo-engine (real Phòng 501 sheet)', () => {
     });
     assert.equal(q.totalPrice, Math.round(820000 * 1.25));
     assert.equal(q.segments[0].specialRuleName, 'Lễ 30/4');
+  });
+
+  it('uses flat 80,000 VND per extra hour by default (no percentage math)', () => {
+    const roomNoHourly: RoomForQuote = {
+      id: 'room_plain',
+      propertyId: 'prop_dt',
+      roomType: 'STUDIO',
+      price: 729000,
+    };
+    assert.equal(DEFAULT_EXTRA_HOUR_PRICE, 80000);
+    assert.equal(getHourlyUnitPrice(roomNoHourly, false), 80000);
+    assert.equal(getHourlyUnitPrice(roomNoHourly, true), 80000);
+    assert.equal(getHourlyUnitPrice(roomNoHourly, false, { extraHourPrice: 90000 }), 90000);
+  });
+
+  it('prices multi-day Daily stays cleanly (1/1 14:00 -> 3/1 11:00 = 2 nights)', () => {
+    const roomNoHourly: RoomForQuote = {
+      id: 'room_501',
+      propertyId: 'prop_dt',
+      roomType: 'STUDIO',
+      price: 770000,
+    };
+    const q = calculateOptimalComboQuote({
+      room: roomNoHourly,
+      startAt: parseVietnamDateTime('2027-01-01', '14:00'), // Fri (weekend)
+      endAt: parseVietnamDateTime('2027-01-03', '11:00'),   // Sun (2 nights: Fri + Sat)
+      combos,
+      overrides: overrides501,
+    });
+    assert.equal(q.totalPrice, 820000 * 2);
   });
 });

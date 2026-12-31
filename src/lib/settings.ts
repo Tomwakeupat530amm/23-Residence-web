@@ -9,6 +9,8 @@ export interface SiteSettingsDTO {
   address: string;
   facebookUrl: string | null;
   tiktokUrl: string | null;
+  instagramUrl: string | null;
+  customQrUrl: string | null;
   mapEmbedUrl: string | null;
   vietqrBankId: string | null;
   vietqrAccountNo: string | null;
@@ -18,6 +20,7 @@ export interface SiteSettingsDTO {
   slotStepMinutes: number;
   weekendDays: number[];
   hourlyOvertimeRate: number;
+  extraHourPrice: number;
   openHour: number;
   closeHour: number;
   cancellationPolicy: string | null;
@@ -35,6 +38,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   address: 'Số 92, Đào Tấn, Ba Đình, Hà Nội',
   facebookUrl: null,
   tiktokUrl: null,
+  instagramUrl: null,
+  customQrUrl: null,
   mapEmbedUrl: null,
   vietqrBankId: process.env.VIETQR_BANK_ID || null,
   vietqrAccountNo: process.env.VIETQR_ACCOUNT_NO || null,
@@ -44,6 +49,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   slotStepMinutes: 60,
   weekendDays: [5, 6, 0], // Fri - Sun
   hourlyOvertimeRate: 0.15,
+  extraHourPrice: 80000,
   openHour: 0,
   closeHour: 24,
   cancellationPolicy: null,

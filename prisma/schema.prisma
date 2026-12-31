@@ -89,6 +89,7 @@ model Room {
   bookings    Booking[]
   comboOverrides RoomPricingOverride[]
   blocks      RoomBlock[]
+  cleaningTickets CleaningTicket[]
 
   @@unique([externalSource, externalListingId])
 }
@@ -212,6 +213,27 @@ model RoomBlock {
   @@unique([externalSource, externalId])
 }
 
+model CleaningTicket {
+  id          String    @id @default(cuid())
+  roomId      String
+  bookingId   String?
+  type        String    @default("STAYOVER") // STAYOVER, CHECKOUT, DEEP
+  status      String    @default("PENDING") // PENDING, IN_PROGRESS, DONE, CANCELLED
+  assignee    String?
+  fee         Float     @default(0)
+  scheduledAt DateTime?
+  completedAt DateTime?
+  note        String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  room        Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+
+  @@index([roomId, status])
+  @@index([assignee, completedAt])
+  @@index([status, createdAt])
+}
+
 model SiteSetting {
   id                    String   @id @default("default")
   hotline               String   @default("0363883051")
@@ -220,6 +242,8 @@ model SiteSetting {
   address               String   @default("Số 92, Đào Tấn, Ba Đình, Hà Nội")
   facebookUrl           String?
   tiktokUrl             String?
+  instagramUrl          String?
+  customQrUrl           String?
   mapEmbedUrl           String?
   vietqrBankId          String?
   vietqrAccountNo       String?
@@ -229,6 +253,7 @@ model SiteSetting {
   slotStepMinutes       Int      @default(60)
   weekendDays           Int[]    @default([5, 6, 0])
   hourlyOvertimeRate    Float    @default(0.15)
+  extraHourPrice        Float    @default(80000)
   openHour              Int      @default(0)
   closeHour             Int      @default(24)
   cancellationPolicy    String?
