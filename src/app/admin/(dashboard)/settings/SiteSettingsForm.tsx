@@ -44,6 +44,26 @@ function formatHour(hour: number): string {
   return `${String(hour).padStart(2, '0')}:00`;
 }
 
+function isValidHttpUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed || !/^https?:\/\//i.test(trimmed)) return false;
+  try {
+    new URL(trimmed);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isValidQrUrl(raw: string): boolean {
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('/images/')) {
+    return trimmed.length > '/images/'.length;
+  }
+  return isValidHttpUrl(trimmed);
+}
+
 const inputBaseClass =
   'w-full px-3.5 py-2 border border-stone-300 rounded-lg text-sm text-[#171310] bg-white placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#cba858]/35 focus:border-[#cba858] transition-colors';
 
@@ -63,11 +83,14 @@ export default function SiteSettingsForm({
     initialSettings.facebookUrl || ''
   );
   const [tiktokUrl, setTiktokUrl] = useState(initialSettings.tiktokUrl || '');
+  const [instagramUrl, setInstagramUrl] = useState(
+    initialSettings.instagramUrl || ''
+  );
   const [mapEmbedUrl, setMapEmbedUrl] = useState(
     initialSettings.mapEmbedUrl || ''
   );
 
-  // Section 2: Thanh toán VietQR
+  // Section 2: Thanh toán VietQR & QR tĩnh
   const [vietqrBankId, setVietqrBankId] = useState(
     initialSettings.vietqrBankId || ''
   );
@@ -76,6 +99,12 @@ export default function SiteSettingsForm({
   );
   const [vietqrAccountName, setVietqrAccountName] = useState(
     initialSettings.vietqrAccountName || ''
+  );
+  const [customQrUrl, setCustomQrUrl] = useState(
+    initialSettings.customQrUrl || ''
+  );
+  const [qrPreviewFailedUrl, setQrPreviewFailedUrl] = useState<string | null>(
+    null
   );
 
   // Section 3: Quy tắc đặt phòng & Lưới giờ
@@ -90,6 +119,9 @@ export default function SiteSettingsForm({
   );
   const [weekendDays, setWeekendDays] = useState<number[]>(() =>
     normalizeWeekendDays(initialSettings.weekendDays)
+  );
+  const [extraHourPrice, setExtraHourPrice] = useState(
+    String(initialSettings.extraHourPrice ?? 80000)
   );
   const [hourlyOvertimeRate, setHourlyOvertimeRate] = useState(
     String(initialSettings.hourlyOvertimeRate ?? 0.15)
@@ -129,16 +161,20 @@ export default function SiteSettingsForm({
     setAddress(initialSettings.address || '');
     setFacebookUrl(initialSettings.facebookUrl || '');
     setTiktokUrl(initialSettings.tiktokUrl || '');
+    setInstagramUrl(initialSettings.instagramUrl || '');
     setMapEmbedUrl(initialSettings.mapEmbedUrl || '');
     setVietqrBankId(initialSettings.vietqrBankId || '');
     setVietqrAccountNo(initialSettings.vietqrAccountNo || '');
     setVietqrAccountName(initialSettings.vietqrAccountName || '');
+    setCustomQrUrl(initialSettings.customQrUrl || '');
+    setQrPreviewFailedUrl(null);
     setSlotStepMinutes(initialSettings.slotStepMinutes === 30 ? 30 : 60);
     setCleaningBufferMinutes(
       String(initialSettings.cleaningBufferMinutes ?? 60)
     );
     setHoldMinutes(String(initialSettings.holdMinutes ?? 30));
     setWeekendDays(normalizeWeekendDays(initialSettings.weekendDays));
+    setExtraHourPrice(String(initialSettings.extraHourPrice ?? 80000));
     setHourlyOvertimeRate(String(initialSettings.hourlyOvertimeRate ?? 0.15));
     setOpenHour(String(initialSettings.openHour ?? 0));
     setCloseHour(String(initialSettings.closeHour ?? 24));
@@ -169,6 +205,24 @@ export default function SiteSettingsForm({
     const parsedHold = Number.parseInt(holdMinutes, 10);
     if (!Number.isFinite(parsedHold) || parsedHold < 5 || parsedHold > 1440) {
       setError('Thời gian giữ chỗ đơn PENDING phải từ 5 đến 1440 phút.');
+      return;
+    }
+
+    if (instagramUrl.trim() && !isValidHttpUrl(instagramUrl)) {
+      setError('Link Instagram nhận bill phải bắt đầu bằng https:// hoặc http://.');
+      return;
+    }
+
+    if (customQrUrl.trim() && !isValidQrUrl(customQrUrl)) {
+      setError(
+        'Ảnh QR thanh toán tĩnh phải bắt đầu bằng https://, http:// hoặc /images/.'
+      );
+      return;
+    }
+
+    const parsedExtraHourPrice = Number(extraHourPrice.replace(/,/g, '').trim());
+    if (!Number.isFinite(parsedExtraHourPrice) || parsedExtraHourPrice <= 0) {
+      setError('Giá giờ thêm cố định phải là số dương hợp lệ (VNĐ/giờ).');
       return;
     }
 
@@ -206,6 +260,7 @@ export default function SiteSettingsForm({
       formData.set('address', address.trim());
       formData.set('facebookUrl', facebookUrl.trim());
       formData.set('tiktokUrl', tiktokUrl.trim());
+      formData.set('instagramUrl', instagramUrl.trim());
       formData.set('mapEmbedUrl', mapEmbedUrl.trim());
 
       formData.set('vietqrBankId', vietqrBankId.trim().toUpperCase());
@@ -214,11 +269,13 @@ export default function SiteSettingsForm({
         vietqrAccountNo.replace(/\s+/g, '').trim()
       );
       formData.set('vietqrAccountName', vietqrAccountName.trim());
+      formData.set('customQrUrl', customQrUrl.trim());
 
       formData.set('slotStepMinutes', String(slotStepMinutes));
       formData.set('cleaningBufferMinutes', String(parsedCleaning));
       formData.set('holdMinutes', String(parsedHold));
       formData.set('weekendDays', weekendDays.join(','));
+      formData.set('extraHourPrice', String(Math.round(parsedExtraHourPrice)));
       formData.set('hourlyOvertimeRate', String(parsedOvertime));
       formData.set('openHour', String(parsedOpen));
       formData.set('closeHour', String(parsedClose));
@@ -248,6 +305,16 @@ export default function SiteSettingsForm({
   const overtimePercentLabel = Number.isFinite(parsedOvertimePreview)
     ? `${Math.round(parsedOvertimePreview * 100)}%`
     : '—';
+
+  const parsedExtraHourPreview = Number(extraHourPrice.replace(/,/g, '').trim());
+  const extraHourPreviewLabel =
+    Number.isFinite(parsedExtraHourPreview) && parsedExtraHourPreview > 0
+      ? `${Math.round(parsedExtraHourPreview).toLocaleString('vi-VN')}₫`
+      : '—';
+
+  const trimmedCustomQrUrl = customQrUrl.trim();
+  const hasValidCustomQrPreview = isValidQrUrl(trimmedCustomQrUrl);
+  const qrPreviewFailed = qrPreviewFailedUrl === trimmedCustomQrUrl;
 
   const selectedWeekendLabels = WEEKDAY_OPTIONS.filter((opt) =>
     weekendDays.includes(opt.day)
@@ -432,6 +499,24 @@ export default function SiteSettingsForm({
             </div>
 
             <div>
+              <label htmlFor="site-instagram" className={labelBaseClass}>
+                Link Instagram nhận bill
+              </label>
+              <input
+                id="site-instagram"
+                name="instagramUrl"
+                type="url"
+                value={instagramUrl}
+                onChange={(e) => setInstagramUrl(e.target.value)}
+                placeholder="https://instagram.com/23residence"
+                className={inputBaseClass}
+              />
+              <p className="text-[11px] text-stone-500 mt-1">
+                Hiển thị nút &ldquo;Gửi bill qua Instagram&rdquo; trên trang xác nhận thanh toán.
+              </p>
+            </div>
+
+            <div className="md:col-span-2 lg:col-span-3">
               <label htmlFor="site-map" className={labelBaseClass}>
                 Google Maps Embed URL
               </label>
@@ -520,6 +605,57 @@ export default function SiteSettingsForm({
               <p className="text-[11px] text-stone-500 mt-1">
                 Khuyến nghị in hoa, không dấu giống tên trên ngân hàng.
               </p>
+            </div>
+          </div>
+
+          {/* Static Custom QR Image URL + Live Preview */}
+          <div className="pt-4 border-t border-stone-200/70">
+            <div className="flex flex-col sm:flex-row sm:items-start gap-4">
+              <div className="flex-1 min-w-0">
+                <label htmlFor="site-custom-qr" className={labelBaseClass}>
+                  Ảnh QR thanh toán tĩnh (URL)
+                </label>
+                <input
+                  id="site-custom-qr"
+                  name="customQrUrl"
+                  type="text"
+                  value={customQrUrl}
+                  onChange={(e) => setCustomQrUrl(e.target.value)}
+                  placeholder="https://..."
+                  className={inputBaseClass}
+                />
+                <p className="text-[11px] text-stone-500 mt-1.5">
+                  Nếu điền, trang thanh toán sẽ ưu tiên hiện ảnh QR này thay vì
+                  VietQR tự tạo. (Chấp nhận <code className="font-mono">https://</code>,{' '}
+                  <code className="font-mono">http://</code> hoặc{' '}
+                  <code className="font-mono">/images/...</code>)
+                </p>
+              </div>
+
+              {hasValidCustomQrPreview && (
+                <div className="shrink-0 flex flex-col items-center">
+                  <div className="w-24 h-24 rounded-lg border border-[#cba858]/45 bg-white p-1.5 shadow-xs flex items-center justify-center overflow-hidden">
+                    {qrPreviewFailed ? (
+                      <span className="text-[10px] text-center text-stone-400 leading-tight px-1">
+                        Không tải được ảnh
+                      </span>
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={trimmedCustomQrUrl}
+                        alt="Xem trước ảnh QR thanh toán tĩnh"
+                        onError={() =>
+                          setQrPreviewFailedUrl(trimmedCustomQrUrl)
+                        }
+                        className="w-full h-full object-contain rounded-sm"
+                      />
+                    )}
+                  </div>
+                  <span className="text-[10px] font-medium text-[#8c6f2b] mt-1">
+                    Xem trước QR
+                  </span>
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -616,6 +752,42 @@ export default function SiteSettingsForm({
               <p className="text-[11px] text-stone-500 mt-1">
                 Sau thời gian này đơn chưa thanh toán tự hết hạn giữ chỗ (mặc định
                 30 phút).
+              </p>
+            </div>
+
+            {/* extraHourPrice */}
+            <div>
+              <div className="flex items-center justify-between mb-1.5 gap-2">
+                <label
+                  htmlFor="site-extra-hour-price"
+                  className="text-sm font-medium text-[#2C261F]"
+                >
+                  Giá giờ thêm cố định (VNĐ/giờ)
+                </label>
+                <span className="text-[11px] font-semibold text-[#8c6f2b] bg-[#cba858]/15 px-2 py-0.5 rounded-full whitespace-nowrap">
+                  = {extraHourPreviewLabel} / giờ
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  id="site-extra-hour-price"
+                  name="extraHourPrice"
+                  type="number"
+                  min={1}
+                  step={1}
+                  required
+                  value={extraHourPrice}
+                  onChange={(e) => setExtraHourPrice(e.target.value)}
+                  placeholder="80000"
+                  className={`${inputBaseClass} pr-16`}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-stone-400">
+                  VNĐ/giờ
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500 mt-1">
+                Áp dụng cố định cho mọi phòng chưa đặt giá giờ riêng — không tính
+                theo %.
               </p>
             </div>
 
