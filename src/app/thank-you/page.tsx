@@ -664,7 +664,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
             activeQrUrl ? (
               <section className="bg-[#fcf8ec] border border-[#cba858]/45 rounded-sm p-4 sm:p-5 text-left mb-5 sm:mb-6">
                 <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e6d093]/70">
-                  <h2 className="font-heading text-sm sm:text-base font-semibold text-[#171310] uppercase tracking-wider">
+                  <h2 className="min-w-0 font-heading text-sm sm:text-base font-semibold text-[#171310] uppercase tracking-wider">
                     {isUsingCustomQr
                       ? isEn
                         ? 'Scan QR to Pay'
@@ -673,7 +673,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                         ? 'Quick VietQR Transfer'
                         : 'Chuyển khoản nhanh VietQR'}
                   </h2>
-                  <span className="text-sm sm:text-base font-bold text-[#8a6d29] whitespace-nowrap">
+                  <span className="shrink-0 text-sm sm:text-base font-bold text-[#8a6d29] whitespace-nowrap tabular-nums">
                     {formattedAmount}
                   </span>
                 </div>
@@ -1163,10 +1163,10 @@ export default async function ThankYouPage({ searchParams }: Props) {
           {/* 3. Compact Booking Summary Card (BELOW Payment / Status Action) */}
           <section className="bg-[#FDFBF7] border border-[#cba858]/25 rounded-sm p-3.5 sm:p-5 text-left space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a6d29]">
+              <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a6d29] shrink-0">
                 {isEn ? 'Booking Summary' : 'Chi tiết đặt phòng'}
               </h2>
-              <span className="text-xs font-medium text-gray-500">
+              <span className="text-xs font-medium text-gray-600 min-w-0 break-words">
                 {packageLabel}
               </span>
             </div>
@@ -1210,11 +1210,11 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
             {/* VN Check-in -> Check-out */}
             <div className="bg-white border border-[#cba858]/20 rounded-sm px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
-              <div>
-                <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">
+              <div className="min-w-0">
+                <span className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold block">
                   {isEn ? 'Check-in (VN)' : 'Nhận phòng'}
                 </span>
-                <span className="font-semibold text-[#171310]">
+                <span className="font-semibold text-[#171310] break-words">
                   {formattedCheckIn}
                 </span>
               </div>
@@ -1222,11 +1222,11 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 size={15}
                 className="hidden sm:block text-[#cba858] shrink-0"
               />
-              <div className="sm:text-right">
-                <span className="text-[10px] uppercase tracking-wider text-gray-400 font-semibold block">
+              <div className="min-w-0 sm:text-right">
+                <span className="text-[10px] uppercase tracking-wider text-gray-500 font-semibold block">
                   {isEn ? 'Check-out (VN)' : 'Trả phòng'}
                 </span>
-                <span className="font-semibold text-[#171310]">
+                <span className="font-semibold text-[#171310] break-words">
                   {formattedCheckOut}
                 </span>
               </div>
@@ -1235,7 +1235,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
             {/* Guest (Name + Masked Phone only) & Total */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-[#cba858]/20">
               <div className="min-w-0">
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-0.5">
+                <p className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-0.5">
                   {t('guest')}
                 </p>
                 <p className="text-sm font-semibold text-[#171310] break-words">
@@ -1246,25 +1246,25 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 </p>
               </div>
               <div className="min-w-0 sm:text-right">
-                <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-0.5">
+                <p className="text-[10px] text-gray-500 uppercase tracking-wider font-semibold mb-0.5">
                   {t('totalPrice')}
                 </p>
                 {hasLosOrDiscount && originalSubtotal && (
-                  <p className="text-xs line-through text-gray-400 leading-tight">
+                  <p className="text-xs line-through text-gray-500 leading-tight tabular-nums">
                     {formatVnd(originalSubtotal)}
                   </p>
                 )}
-                <p className="font-bold text-[#8a6d29] text-base sm:text-lg leading-tight">
+                <p className="font-bold text-[#8a6d29] text-base sm:text-lg leading-tight tabular-nums">
                   {formattedAmount}
                 </p>
                 {hasLosOrDiscount && (
                   <div className="mt-1 flex sm:justify-end">
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 max-w-full">
+                    <span className="inline-flex max-w-full items-start gap-1 px-2.5 py-1 rounded-lg sm:rounded-full text-[11px] font-semibold leading-snug bg-emerald-50 text-emerald-800 border border-emerald-200">
                       <Sparkles
                         size={11}
-                        className="text-emerald-600 shrink-0"
+                        className="text-emerald-600 shrink-0 mt-0.5"
                       />
-                      <span className="truncate">
+                      <span className="min-w-0 break-words text-left">
                         {discountLabel} · -{formatVnd(effectiveDiscountAmount)}
                       </span>
                     </span>
@@ -1288,11 +1288,13 @@ export default async function ThankYouPage({ searchParams }: Props) {
             {comboSegments.length > 0 && (
               <div className="bg-[#171310] text-[#FDFBF7] border border-[#cba858]/40 rounded-sm p-3 sm:p-4 space-y-2">
                 <div className="flex items-center justify-between gap-2 border-b border-[#cba858]/25 pb-2">
-                  <span className="text-[11px] uppercase tracking-[0.14em] text-[#e6c88a] font-semibold inline-flex items-center gap-1.5">
-                    <Sparkles size={12} className="text-[#cba858]" />
-                    {isEn ? 'Combo Breakdown' : 'Chi tiết gói Combo'}
+                  <span className="min-w-0 text-[11px] uppercase tracking-[0.14em] text-[#e6c88a] font-semibold inline-flex items-center gap-1.5">
+                    <Sparkles size={12} className="text-[#cba858] shrink-0" />
+                    <span className="truncate">
+                      {isEn ? 'Combo Breakdown' : 'Chi tiết gói Combo'}
+                    </span>
                   </span>
-                  <span className="text-[10px] text-[#FDFBF7]/60 whitespace-nowrap">
+                  <span className="text-[10px] text-[#FDFBF7]/70 whitespace-nowrap shrink-0">
                     {isMultiNight
                       ? isEn
                         ? `${effectiveNightCount} nights`
@@ -1324,7 +1326,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-[#FDFBF7]">
+                            <span className="font-semibold text-[#FDFBF7] break-words">
                               {isEn ? seg.labelEn : seg.label}
                             </span>
                             {seg.specialRuleName && (
@@ -1333,7 +1335,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                               </span>
                             )}
                           </div>
-                          <p className="text-[11px] text-[#FDFBF7]/60 mt-0.5">
+                          <p className="text-[11px] text-[#FDFBF7]/65 mt-0.5">
                             {timeRange ? `${timeRange} • ` : ''}
                             {seg.isWeekend
                               ? isEn
@@ -1344,7 +1346,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                                 : 'Thứ 2–T5'}
                           </p>
                         </div>
-                        <span className="font-semibold text-[#e6c88a] whitespace-nowrap">
+                        <span className="font-semibold text-[#e6c88a] whitespace-nowrap shrink-0 tabular-nums">
                           {formatVnd(seg.price)}
                         </span>
                       </div>
@@ -1353,27 +1355,34 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 </div>
 
                 {hasLosOrDiscount && (
-                  <div className="pt-2 border-t border-[#cba858]/25 space-y-1.5 text-xs">
+                  <div className="pt-2 border-t border-[#cba858]/25 space-y-2 text-xs">
                     {originalSubtotal && (
-                      <div className="flex justify-between gap-2 text-[#FDFBF7]/60">
+                      <div className="flex justify-between gap-2 text-[#FDFBF7]/70">
                         <span>{isEn ? 'Subtotal' : 'Tạm tính'}</span>
-                        <span className="line-through">
+                        <span className="line-through text-[#FDFBF7]/65 tabular-nums shrink-0">
                           {formatVnd(originalSubtotal)}
                         </span>
                       </div>
                     )}
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-emerald-300">
-                      <span className="inline-flex items-center gap-1 font-medium">
-                        <Sparkles size={11} className="shrink-0" />
-                        <span>{discountLabel}</span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-sm bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-1.5 text-emerald-200">
+                      <span className="inline-flex min-w-0 items-start gap-1.5 font-medium leading-snug">
+                        <Sparkles
+                          size={11}
+                          className="text-emerald-300 shrink-0 mt-0.5"
+                        />
+                        <span className="min-w-0 break-words">
+                          {discountLabel}
+                        </span>
                       </span>
-                      <span className="font-semibold whitespace-nowrap">
+                      <span className="font-semibold whitespace-nowrap shrink-0 tabular-nums text-emerald-200">
                         -{formatVnd(effectiveDiscountAmount)}
                       </span>
                     </div>
                     <div className="flex justify-between gap-2 pt-1.5 border-t border-[#cba858]/20 font-semibold text-[#e6c88a]">
                       <span>{isEn ? 'Total payment' : 'Tổng thanh toán'}</span>
-                      <span className="whitespace-nowrap">{formattedAmount}</span>
+                      <span className="whitespace-nowrap shrink-0 tabular-nums">
+                        {formattedAmount}
+                      </span>
                     </div>
                   </div>
                 )}
@@ -1398,7 +1407,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
           <div className="mt-5 sm:mt-6 text-center">
             <Link
               href="/"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
             >
               <Home size={14} />
               <span>{isEn ? 'Back to Home' : 'Về trang chủ'}</span>

@@ -145,11 +145,17 @@ function RoomDetailDrawerInner({
     }
   }, [safeActiveIndex]);
 
-  // Body scroll lock & keyboard Escape / lightbox arrow navigation
+  // Body scroll lock isolated from lightbox state so stepping photos never flickers scrollbars
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
 
+  // Keyboard Escape / lightbox arrow navigation
+  useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -184,7 +190,6 @@ function RoomDetailDrawerInner({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [lightboxIndex, onClose, validImages.length]);
@@ -331,12 +336,12 @@ function RoomDetailDrawerInner({
               onImageClick={handleOpenLightbox}
               priority
               topLeftBadge={
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#171310]/80 backdrop-blur-sm border border-[#cba858]/40 px-2.5 py-1 text-[11px] font-semibold text-[#FDFBF7]">
+                <span className="inline-flex max-w-full items-center gap-1 rounded-full bg-[#171310]/80 backdrop-blur-sm border border-[#cba858]/40 px-2.5 py-1 text-[11px] font-semibold text-[#FDFBF7]">
                   <MapPin
-                    className="h-3 w-3 text-[#cba858]"
+                    className="h-3 w-3 shrink-0 text-[#cba858]"
                     aria-hidden="true"
                   />
-                  {room.propertyName}
+                  <span className="truncate">{room.propertyName}</span>
                 </span>
               }
               topRightBadge={
@@ -348,7 +353,7 @@ function RoomDetailDrawerInner({
                       handleOpenLightbox(safeActiveIndex);
                     }}
                     aria-label="Xem ảnh toàn màn hình"
-                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[#171310]/75 hover:bg-[#171310] backdrop-blur-sm border border-[#cba858]/35 px-3 py-1 text-[11px] font-semibold text-[#FDFBF7] transition-colors cursor-pointer"
+                    className="inline-flex min-h-[36px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-[#171310]/75 hover:bg-[#171310] backdrop-blur-sm border border-[#cba858]/35 px-3 py-1 text-[11px] font-semibold text-[#FDFBF7] transition-colors cursor-pointer"
                   >
                     <Maximize2
                       className="h-3.5 w-3.5 text-[#cba858]"
@@ -521,64 +526,66 @@ function RoomDetailDrawerInner({
             {room.comboPrices && room.comboPrices.length > 0 && (
               <section className="space-y-3 border-t border-[#e8dfd0] pt-5">
                 <div className="flex items-baseline justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <Clock
-                      className="h-4 w-4 text-[#cba858]"
+                      className="h-4 w-4 shrink-0 text-[#cba858]"
                       aria-hidden="true"
                     />
                     <h4 className="text-sm font-semibold text-[#171310]">
                       Bảng giá theo khung giờ
                     </h4>
                   </div>
-                  <span className="text-[11px] font-medium text-[#7b6b58]">
+                  <span className="shrink-0 text-[11px] font-medium text-[#7b6b58]">
                     Đơn vị: VNĐ
                   </span>
                 </div>
 
                 <div className="overflow-hidden rounded-2xl border border-[#e8dfd0] bg-white shadow-xs">
-                  <table className="w-full border-collapse text-left text-xs sm:text-sm">
-                    <thead>
-                      <tr className="border-b border-[#e8dfd0] bg-[#F7F2E9] text-[11px] font-semibold uppercase tracking-wide text-[#6b5a46]">
-                        <th className="px-3.5 py-2.5">Gói lưu trú</th>
-                        <th className="px-3 py-2.5 text-right whitespace-nowrap">
-                          Thứ 2 – T5
-                        </th>
-                        <th className="px-3.5 py-2.5 text-right whitespace-nowrap text-[#8a6518]">
-                          Thứ 6 – CN
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#e8dfd0]/70">
-                      {room.comboPrices.map((combo) => (
-                        <tr
-                          key={combo.code}
-                          className="hover:bg-[#FDFBF7] transition-colors"
-                        >
-                          <td className="px-3.5 py-2.5 align-top">
-                            <p className="font-semibold text-[#171310]">
-                              {combo.name}
-                            </p>
-                            {combo.timeHint && (
-                              <p className="mt-0.5 text-[11px] text-[#7b6b58]">
-                                {combo.timeHint}
-                              </p>
-                            )}
-                          </td>
-                          <td className="px-3 py-2.5 text-right font-semibold text-[#171310] tabular-nums whitespace-nowrap align-middle">
-                            {formatVnd(combo.weekdayPrice)}
-                          </td>
-                          <td className="px-3.5 py-2.5 text-right font-semibold text-[#8a6518] tabular-nums whitespace-nowrap align-middle bg-[#cba858]/[0.06]">
-                            {formatVnd(combo.weekendPrice)}
-                          </td>
+                  <div className="w-full overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs sm:text-sm">
+                      <thead>
+                        <tr className="border-b border-[#e8dfd0] bg-[#F7F2E9] text-[11px] font-semibold uppercase tracking-wide text-[#6b5a46]">
+                          <th className="px-2.5 sm:px-3.5 py-2.5">Gói lưu trú</th>
+                          <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">
+                            Thứ 2 – T5
+                          </th>
+                          <th className="px-2.5 sm:px-3.5 py-2.5 text-right whitespace-nowrap text-[#8a6518]">
+                            Thứ 6 – CN
+                          </th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody className="divide-y divide-[#e8dfd0]/70">
+                        {room.comboPrices.map((combo) => (
+                          <tr
+                            key={combo.code}
+                            className="hover:bg-[#FDFBF7] transition-colors"
+                          >
+                            <td className="px-2.5 sm:px-3.5 py-2.5 align-top">
+                              <p className="font-semibold text-[#171310]">
+                                {combo.name}
+                              </p>
+                              {combo.timeHint && (
+                                <p className="mt-0.5 text-[11px] text-[#7b6b58]">
+                                  {combo.timeHint}
+                                </p>
+                              )}
+                            </td>
+                            <td className="px-2.5 sm:px-3 py-2.5 text-right font-semibold text-[#171310] tabular-nums whitespace-nowrap align-middle">
+                              {formatVnd(combo.weekdayPrice)}
+                            </td>
+                            <td className="px-2.5 sm:px-3.5 py-2.5 text-right font-semibold text-[#8a6518] tabular-nums whitespace-nowrap align-middle bg-[#cba858]/[0.06]">
+                              {formatVnd(combo.weekendPrice)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
 
                   {extraHourPrice > 0 && (
-                    <div className="flex items-center justify-between gap-2 border-t border-[#e8dfd0] bg-[#FDFBF7] px-3.5 py-2.5 text-xs text-[#5a4a37]">
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#e8dfd0] bg-[#FDFBF7] px-3 sm:px-3.5 py-2.5 text-xs text-[#5a4a37]">
                       <span className="font-medium">Phụ thu ở thêm giờ</span>
-                      <span className="font-semibold text-[#171310] tabular-nums">
+                      <span className="shrink-0 font-semibold text-[#171310] tabular-nums">
                         Giờ thêm: +{formatVnd(extraHourPrice)}/giờ
                       </span>
                     </div>
@@ -685,11 +692,11 @@ function RoomDetailDrawerInner({
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               {selectedPrice != null && selectedPrice > 0 ? (
-                <p className="text-lg sm:text-xl font-bold text-[#171310] tabular-nums leading-tight">
+                <p className="text-lg sm:text-xl font-bold text-[#171310] tabular-nums leading-tight truncate">
                   {formatVnd(selectedPrice)}
                 </p>
               ) : (
-                <p className="text-sm font-semibold text-[#171310] leading-tight">
+                <p className="text-sm font-semibold text-[#171310] leading-tight truncate">
                   Xem lịch & chọn giờ
                 </p>
               )}
@@ -698,7 +705,7 @@ function RoomDetailDrawerInner({
                   {selectedRangeLabel}
                 </p>
               ) : (
-                <p className="mt-0.5 text-[11px] text-[#8a7a67]">
+                <p className="mt-0.5 text-[11px] text-[#8a7a67] truncate">
                   Giá minh bạch · Không phụ phí ẩn
                 </p>
               )}
@@ -725,7 +732,7 @@ function RoomDetailDrawerInner({
               <button
                 type="button"
                 onClick={() => onBookNow(room.id)}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#171310] px-5 py-2.5 text-sm font-semibold text-[#FDFBF7] border border-[#cba858]/50 shadow-sm hover:bg-[#2a221c] hover:border-[#cba858] active:scale-[0.99] transition-all cursor-pointer"
+                className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#171310] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#FDFBF7] border border-[#cba858]/50 shadow-sm hover:bg-[#2a221c] hover:border-[#cba858] active:scale-[0.99] transition-all cursor-pointer"
               >
                 <span>Đặt ngay</span>
                 <ArrowRight
@@ -753,9 +760,9 @@ function RoomDetailDrawerInner({
           {/* Lightbox top bar */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex shrink-0 items-center justify-between gap-3 px-4 py-3 sm:px-6 border-b border-white/10"
+            className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:px-6 border-b border-white/10"
           >
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-[#cba858] tabular-nums">
                 {lightboxIndex + 1} / {validImages.length}
               </p>
@@ -768,7 +775,7 @@ function RoomDetailDrawerInner({
               type="button"
               onClick={() => setLightboxIndex(null)}
               aria-label="Đóng xem ảnh toàn màn hình"
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDFBF7] hover:bg-white/20 transition-colors cursor-pointer"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDFBF7] hover:bg-white/20 transition-colors cursor-pointer"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
