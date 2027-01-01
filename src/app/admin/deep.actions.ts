@@ -1483,6 +1483,69 @@ export async function updateSiteSettings(
     }
   }
 
+  const currentWithLos = current as typeof current & {
+    losDiscount3NightsPct?: number;
+    losDiscount7NightsPct?: number;
+  };
+
+  let losDiscount3NightsPct =
+    typeof currentWithLos.losDiscount3NightsPct === 'number' &&
+    Number.isFinite(currentWithLos.losDiscount3NightsPct) &&
+    currentWithLos.losDiscount3NightsPct >= 0 &&
+    currentWithLos.losDiscount3NightsPct <= 50
+      ? currentWithLos.losDiscount3NightsPct
+      : 0;
+  if (formData.has('losDiscount3NightsPct')) {
+    const rawLos3 = getTrimmedString(formData, 'losDiscount3NightsPct');
+    if (!rawLos3) {
+      losDiscount3NightsPct = 0;
+    } else {
+      const parsed = parseOptionalNumber(formData, 'losDiscount3NightsPct');
+      if (
+        parsed.invalid ||
+        parsed.value === null ||
+        !Number.isFinite(parsed.value) ||
+        parsed.value < 0 ||
+        parsed.value > 50
+      ) {
+        return {
+          success: false,
+          error: 'Mức giảm giá ở từ 3 đêm phải là số hợp lệ từ 0% đến 50%.',
+        };
+      }
+      losDiscount3NightsPct = Math.round(parsed.value * 100) / 100;
+    }
+  }
+
+  let losDiscount7NightsPct =
+    typeof currentWithLos.losDiscount7NightsPct === 'number' &&
+    Number.isFinite(currentWithLos.losDiscount7NightsPct) &&
+    currentWithLos.losDiscount7NightsPct >= 0 &&
+    currentWithLos.losDiscount7NightsPct <= 50
+      ? currentWithLos.losDiscount7NightsPct
+      : 0;
+  if (formData.has('losDiscount7NightsPct')) {
+    const rawLos7 = getTrimmedString(formData, 'losDiscount7NightsPct');
+    if (!rawLos7) {
+      losDiscount7NightsPct = 0;
+    } else {
+      const parsed = parseOptionalNumber(formData, 'losDiscount7NightsPct');
+      if (
+        parsed.invalid ||
+        parsed.value === null ||
+        !Number.isFinite(parsed.value) ||
+        parsed.value < 0 ||
+        parsed.value > 50
+      ) {
+        return {
+          success: false,
+          error: 'Mức giảm giá ở từ 7 đêm phải là số hợp lệ từ 0% đến 50%.',
+        };
+      }
+      losDiscount7NightsPct = Math.round(parsed.value * 100) / 100;
+    }
+  }
+
   let openHour = current.openHour;
   if (formData.has('openHour')) {
     const parsed = parseOptionalInt(formData, 'openHour');
@@ -1543,6 +1606,8 @@ export async function updateSiteSettings(
     weekendDays,
     hourlyOvertimeRate,
     extraHourPrice,
+    losDiscount3NightsPct,
+    losDiscount7NightsPct,
     openHour,
     closeHour,
     cancellationPolicy,
