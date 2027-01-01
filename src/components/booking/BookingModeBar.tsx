@@ -86,14 +86,14 @@ export function BookingModeBar({
   return (
     <div
       className={cn(
-        'w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+        'w-full min-w-0 overflow-x-auto sm:overflow-visible [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
         className
       )}
     >
       <div
         role="tablist"
         aria-label={isEn ? 'Booking mode' : 'Hình thức đặt phòng'}
-        className="inline-flex min-w-full sm:flex sm:w-full items-stretch gap-1 rounded-2xl border border-[#e8dfd0] bg-[#FDFBF7] p-1 shadow-[0_1px_2px_rgba(23,19,16,0.04)]"
+        className="inline-flex min-w-full sm:flex sm:w-full items-stretch gap-1 sm:gap-1.5 rounded-2xl border border-[#e8dfd0] bg-[#FDFBF7] p-1 shadow-[0_1px_2px_rgba(23,19,16,0.04)]"
       >
         {MODE_TABS.map((tab, index) => {
           const Icon = tab.icon;
@@ -118,7 +118,7 @@ export function BookingModeBar({
               onClick={() => onChange(tab.id)}
               onKeyDown={(e) => handleKeyDown(e, index)}
               className={cn(
-                'group relative flex flex-1 min-w-max sm:min-w-0 min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 py-1.5 sm:px-4 text-left transition-all duration-200 cursor-pointer select-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cba858]/70',
+                'group relative flex flex-1 min-w-max sm:min-w-0 min-h-[44px] items-center justify-center gap-2 rounded-xl px-3 py-2 sm:px-4 text-left transition-all duration-200 cursor-pointer select-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cba858]/70',
                 isActive
                   ? 'bg-[#171310] text-[#FDFBF7] shadow-sm ring-1 ring-[#cba858]/40'
                   : 'bg-transparent text-[#171310]/85 hover:bg-[#f4eee3] hover:text-[#171310]'
@@ -134,13 +134,13 @@ export function BookingModeBar({
                 )}
               />
 
-              <span className="flex flex-col items-start leading-tight">
-                <span className="flex items-center gap-1.5 text-[13px] sm:text-sm font-semibold tracking-[-0.01em]">
-                  <span>{label}</span>
+              <span className="flex flex-col items-start leading-tight min-w-0">
+                <span className="flex items-center gap-1.5 max-w-full text-[13px] sm:text-sm font-semibold tracking-[-0.01em]">
+                  <span className="truncate">{label}</span>
                   {hasCount && (
                     <span
                       className={cn(
-                        'inline-flex items-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none transition-colors',
+                        'inline-flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums leading-none transition-colors',
                         isActive
                           ? isEmptyCount
                             ? 'bg-[#FDFBF7]/10 text-[#FDFBF7]/45'
@@ -156,7 +156,7 @@ export function BookingModeBar({
                 </span>
                 <span
                   className={cn(
-                    'text-[10px] sm:text-[11px] font-medium tracking-[0.01em] transition-colors',
+                    'max-w-full truncate text-[10px] sm:text-[11px] font-medium tracking-[0.01em] transition-colors',
                     isActive
                       ? 'text-[#FDFBF7]/70'
                       : 'text-[#6e5417]/75 group-hover:text-[#6e5417]'
