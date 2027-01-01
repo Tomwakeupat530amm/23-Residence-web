@@ -21,6 +21,8 @@ export interface SiteSettingsDTO {
   weekendDays: number[];
   hourlyOvertimeRate: number;
   extraHourPrice: number;
+  losDiscount3NightsPct: number;
+  losDiscount7NightsPct: number;
   openHour: number;
   closeHour: number;
   cancellationPolicy: string | null;
@@ -50,11 +52,20 @@ export const DEFAULT_SITE_SETTINGS: SiteSettingsDTO = {
   weekendDays: [5, 6, 0], // Fri - Sun
   hourlyOvertimeRate: 0.15,
   extraHourPrice: 80000,
+  losDiscount3NightsPct: 0,
+  losDiscount7NightsPct: 0,
   openHour: 0,
   closeHour: 24,
   cancellationPolicy: null,
   cancellationPolicyEn: null,
 };
+
+function clampLosDiscountPct(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return 0;
+  }
+  return Math.min(50, Math.max(0, value));
+}
 
 export async function getSiteSettings(): Promise<SiteSettingsDTO> {
   try {
@@ -62,9 +73,19 @@ export async function getSiteSettings(): Promise<SiteSettingsDTO> {
       where: { id: 'default' },
     });
     if (!row) return DEFAULT_SITE_SETTINGS;
+    const rowWithLos = row as typeof row & {
+      losDiscount3NightsPct?: number | null;
+      losDiscount7NightsPct?: number | null;
+    };
     return {
       ...DEFAULT_SITE_SETTINGS,
       ...row,
+      losDiscount3NightsPct: clampLosDiscountPct(
+        rowWithLos.losDiscount3NightsPct
+      ),
+      losDiscount7NightsPct: clampLosDiscountPct(
+        rowWithLos.losDiscount7NightsPct
+      ),
       vietqrBankId: row.vietqrBankId || process.env.VIETQR_BANK_ID || null,
       vietqrAccountNo:
         row.vietqrAccountNo || process.env.VIETQR_ACCOUNT_NO || null,

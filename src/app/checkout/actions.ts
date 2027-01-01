@@ -15,6 +15,7 @@ import {
 } from '@/lib/booking';
 import {
   calculateOptimalComboQuote,
+  computeLosDiscount,
   type ComboSegment,
 } from '@/lib/combo-engine';
 import { getSiteSettings } from '@/lib/settings';
@@ -245,6 +246,7 @@ export async function createBooking(formData: FormData) {
   }
 
   let totalPrice: number;
+  let discountAmount = 0;
   let resolvedBookingType: string;
   let comboBreakdown: ComboSegment[] | undefined;
   let packageLabelForTelegram: string;
@@ -273,9 +275,12 @@ export async function createBooking(formData: FormData) {
       overrides,
       specialDateRules,
       settings,
+      losDiscount3NightsPct: settings.losDiscount3NightsPct,
+      losDiscount7NightsPct: settings.losDiscount7NightsPct,
     });
 
     totalPrice = quote.totalPrice;
+    discountAmount = quote.losDiscount?.amount ?? 0;
     resolvedBookingType = quote.primaryComboCode;
     comboBreakdown = quote.segments;
     packageLabelForTelegram = quote.primaryLabel;
@@ -284,7 +289,18 @@ export async function createBooking(formData: FormData) {
   } else {
     const resolvedWindow = legacyWindow as BookingWindow;
     const price = calculateBookingPrice(room, resolvedWindow);
-    totalPrice = price.totalPrice;
+    if (resolvedWindow.bookingType === 'DAILY' && resolvedWindow.nights >= 3) {
+      const los = computeLosDiscount({
+        nights: resolvedWindow.nights,
+        subtotal: price.totalPrice,
+        losDiscount3NightsPct: settings.losDiscount3NightsPct,
+        losDiscount7NightsPct: settings.losDiscount7NightsPct,
+      });
+      discountAmount = los.amount;
+      totalPrice = Math.max(0, price.totalPrice - los.amount);
+    } else {
+      totalPrice = price.totalPrice;
+    }
     resolvedBookingType = resolvedWindow.bookingType;
     packageLabelForTelegram = getPackageLabel(resolvedWindow.bookingType, 'vi');
     displayCheckIn = resolvedWindow.displayCheckIn;
@@ -409,6 +425,7 @@ export async function createBooking(formData: FormData) {
               checkIn,
               checkOut,
               totalPrice,
+              discountAmount,
               comboBreakdown: comboBreakdown
                 ? (comboBreakdown as unknown as Prisma.InputJsonValue)
                 : undefined,

@@ -254,6 +254,8 @@ model SiteSetting {
   weekendDays           Int[]    @default([5, 6, 0])
   hourlyOvertimeRate    Float    @default(0.15)
   extraHourPrice        Float    @default(80000)
+  losDiscount3NightsPct Float    @default(0)
+  losDiscount7NightsPct Float    @default(0)
   openHour              Int      @default(0)
   closeHour             Int      @default(24)
   cancellationPolicy    String?

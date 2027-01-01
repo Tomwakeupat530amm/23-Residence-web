@@ -2,10 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   calculateOptimalComboQuote,
+  computeLosDiscount,
   DEFAULT_EXTRA_HOUR_PRICE,
   getHourlyUnitPrice,
   isWeekendDay,
+  summarizeNightlyBreakdown,
   type ComboDefinition,
+  type NightlyBreakdownItem,
   type RoomComboOverride,
   type RoomForQuote,
 } from '../combo-engine';
@@ -153,5 +156,219 @@ describe('combo-engine (real Phòng 501 sheet)', () => {
       overrides: overrides501,
     });
     assert.equal(q.totalPrice, 820000 * 2);
+  });
+
+  describe('computeLosDiscount', () => {
+    it('returns zero discount for fewer than 3 nights or 0% settings', () => {
+      assert.deepEqual(
+        computeLosDiscount({
+          nights: 2,
+          subtotal: 1640000,
+          losDiscount3NightsPct: 5,
+          losDiscount7NightsPct: 10,
+        }),
+        { minNights: 0, pct: 0, amount: 0, label: null }
+      );
+
+      assert.deepEqual(
+        computeLosDiscount({
+          nights: 5,
+          subtotal: 3850000,
+          losDiscount3NightsPct: 0,
+          losDiscount7NightsPct: 0,
+        }),
+        { minNights: 0, pct: 0, amount: 0, label: null }
+      );
+    });
+
+    it('applies 3-night tier for 3..6 nights and 7-night tier for >= 7 nights', () => {
+      const d3 = computeLosDiscount({
+        nights: 3,
+        subtotal: 2460000,
+        losDiscount3NightsPct: 5,
+        losDiscount7NightsPct: 10,
+      });
+      assert.deepEqual(d3, {
+        minNights: 3,
+        pct: 5,
+        amount: 123000,
+        label: 'Ở từ 3 đêm (-5%)',
+      });
+
+      const d7 = computeLosDiscount({
+        nights: 7,
+        subtotal: 5540000,
+        losDiscount3NightsPct: 5,
+        losDiscount7NightsPct: 10,
+      });
+      assert.deepEqual(d7, {
+        minNights: 7,
+        pct: 10,
+        amount: 554000,
+        label: 'Ở từ 7 đêm (-10%)',
+      });
+    });
+
+    it('picks the higher active eligible discount % so longer stays are never penalized', () => {
+      const d = computeLosDiscount({
+        nights: 7,
+        subtotal: 5000000,
+        losDiscount3NightsPct: 8,
+        losDiscount7NightsPct: 5,
+      });
+      assert.equal(d.pct, 8);
+      assert.equal(d.amount, 400000);
+      assert.equal(d.minNights, 3);
+
+      const dOnly3 = computeLosDiscount({
+        nights: 8,
+        subtotal: 5000000,
+        losDiscount3NightsPct: 5,
+        losDiscount7NightsPct: 0,
+      });
+      assert.equal(dOnly3.pct, 5);
+      assert.equal(dOnly3.amount, 250000);
+      assert.equal(dOnly3.minNights, 3);
+    });
+
+    it('clamps discount percentages to [0, 50]', () => {
+      const capped = computeLosDiscount({
+        nights: 7,
+        subtotal: 1000000,
+        losDiscount7NightsPct: 80,
+      });
+      assert.equal(capped.pct, 50);
+      assert.equal(capped.amount, 500000);
+
+      const neg = computeLosDiscount({
+        nights: 4,
+        subtotal: 1000000,
+        losDiscount3NightsPct: -10,
+      });
+      assert.equal(neg.pct, 0);
+      assert.equal(neg.amount, 0);
+    });
+  });
+
+  describe('summarizeNightlyBreakdown', () => {
+    it('summarizes mixed weekday + weekend nights cleanly', () => {
+      const items: NightlyBreakdownItem[] = [
+        { dateStr: '2026-12-31', isWeekend: false, price: 770000, comboName: 'Ngày đêm (14h-11h)' },
+        { dateStr: '2027-01-01', isWeekend: true, price: 820000, comboName: 'Ngày đêm (14h-11h)' },
+        { dateStr: '2027-01-02', isWeekend: true, price: 820000, comboName: 'Ngày đêm (14h-11h)' },
+      ];
+      const summary = summarizeNightlyBreakdown(items);
+      assert.equal(summary.totalNights, 3);
+      assert.equal(summary.weekdayCount, 1);
+      assert.equal(summary.weekendCount, 2);
+      assert.equal(summary.weekdayTotal, 770000);
+      assert.equal(summary.weekendTotal, 1640000);
+      assert.equal(summary.total, 2410000);
+      assert.equal(summary.avgPerNight, Math.round(2410000 / 3));
+      assert.equal(
+        summary.summaryText,
+        '1 đêm T2–T5 (770.000₫) + 2 đêm T6–CN (820.000₫)'
+      );
+    });
+
+    it('handles empty list safely', () => {
+      const summary = summarizeNightlyBreakdown([]);
+      assert.equal(summary.totalNights, 0);
+      assert.equal(summary.total, 0);
+      assert.equal(summary.summaryText, '');
+    });
+  });
+
+  describe('calculateOptimalComboQuote with LOS discounts', () => {
+    const roomNoHourly: RoomForQuote = {
+      id: 'room_501',
+      propertyId: 'prop_dt',
+      roomType: 'STUDIO',
+      price: 770000,
+    };
+
+    it('keeps 0% LOS discount backwards-compatible while populating nightlyBreakdown', () => {
+      // Thu 2026-12-31 (770k) + Fri 2027-01-01 (820k) + Sat 2027-01-02 (820k) = 2,410,000
+      const q = calculateOptimalComboQuote({
+        room: roomNoHourly,
+        startAt: parseVietnamDateTime('2026-12-31', '14:00'),
+        endAt: parseVietnamDateTime('2027-01-03', '11:00'),
+        combos,
+        overrides: overrides501,
+      });
+      assert.equal(q.nightCount, 3);
+      assert.equal(q.nightlyBreakdown?.length, 3);
+      assert.equal(q.subtotalBeforeDiscount, 2410000);
+      assert.equal(q.losDiscount?.amount, 0);
+      assert.equal(q.totalPrice, 2410000);
+    });
+
+    it('applies 5% LOS discount for 3-night DAILY stay', () => {
+      const q = calculateOptimalComboQuote({
+        room: roomNoHourly,
+        startAt: parseVietnamDateTime('2026-12-31', '14:00'),
+        endAt: parseVietnamDateTime('2027-01-03', '11:00'),
+        combos,
+        overrides: overrides501,
+        losDiscount3NightsPct: 5,
+        losDiscount7NightsPct: 10,
+      });
+      assert.equal(q.nightCount, 3);
+      assert.equal(q.subtotalBeforeDiscount, 2410000);
+      assert.equal(q.losDiscount?.minNights, 3);
+      assert.equal(q.losDiscount?.pct, 5);
+      assert.equal(q.losDiscount?.amount, Math.round(2410000 * 0.05));
+      assert.equal(q.totalPrice, 2410000 - Math.round(2410000 * 0.05));
+    });
+
+    it('applies 10% LOS discount for 7-night DAILY stay via settings', () => {
+      // 2026-12-28 Mon -> 2027-01-04 Mon = 4 weekdays (770k) + 3 weekend nights Fri-Sun (820k)
+      const expectedBefore = 4 * 770000 + 3 * 820000;
+      const q = calculateOptimalComboQuote({
+        room: roomNoHourly,
+        startAt: parseVietnamDateTime('2026-12-28', '14:00'),
+        endAt: parseVietnamDateTime('2027-01-04', '11:00'),
+        combos,
+        overrides: overrides501,
+        settings: {
+          losDiscount3NightsPct: 5,
+          losDiscount7NightsPct: 10,
+        },
+      });
+      assert.equal(q.nightCount, 7);
+      assert.equal(q.nightlyBreakdown?.length, 7);
+      assert.equal(q.subtotalBeforeDiscount, expectedBefore);
+      assert.equal(q.losDiscount?.minNights, 7);
+      assert.equal(q.losDiscount?.pct, 10);
+      assert.equal(q.losDiscount?.amount, Math.round(expectedBefore * 0.1));
+      assert.equal(q.totalPrice, expectedBefore - Math.round(expectedBefore * 0.1));
+    });
+
+    it('does NOT apply LOS discount to 3-hour, 4-hour, DAYTIME, or 1-night OVERNIGHT combos', () => {
+      const q3h = calculateOptimalComboQuote({
+        room: room501,
+        startAt: parseVietnamDateTime('2026-12-29', '10:00'),
+        endAt: parseVietnamDateTime('2026-12-29', '13:00'),
+        combos,
+        overrides: overrides501,
+        losDiscount3NightsPct: 10,
+        losDiscount7NightsPct: 20,
+      });
+      assert.equal(q3h.totalPrice, 340000);
+      assert.equal(q3h.losDiscount?.amount, 0);
+      assert.equal(q3h.nightCount, 0);
+
+      const qNight = calculateOptimalComboQuote({
+        room: room501,
+        startAt: parseVietnamDateTime('2027-01-01', '22:00'),
+        endAt: parseVietnamDateTime('2027-01-02', '10:00'),
+        combos,
+        overrides: overrides501,
+        losDiscount3NightsPct: 10,
+        losDiscount7NightsPct: 20,
+      });
+      assert.equal(qNight.totalPrice, 680000);
+      assert.equal(qNight.losDiscount?.amount, 0);
+    });
   });
 });

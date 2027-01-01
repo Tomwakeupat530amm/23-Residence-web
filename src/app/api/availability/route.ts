@@ -119,6 +119,7 @@ export async function GET(request: Request) {
               name: true,
               nameEn: true,
               slug: true,
+              address: true,
               cleaningBufferMinutes: true,
             },
           },
@@ -150,6 +151,26 @@ export async function GET(request: Request) {
 
     const windowStartMs = windowStart.getTime();
     const windowEndMs = windowEnd.getTime();
+    const comboCodeById = new Map(combos.map((c) => [c.id, c.code]));
+    const overridesByRoomId = new Map<
+      string,
+      {
+        comboId: string;
+        comboCode?: string;
+        weekdayPrice: number;
+        weekendPrice: number;
+      }[]
+    >();
+    for (const ov of overrides) {
+      const list = overridesByRoomId.get(ov.roomId) ?? [];
+      list.push({
+        comboId: ov.comboId,
+        comboCode: comboCodeById.get(ov.comboId),
+        weekdayPrice: ov.weekdayPrice,
+        weekendPrice: ov.weekendPrice,
+      });
+      overridesByRoomId.set(ov.roomId, list);
+    }
 
     const formattedRooms = rooms.map((room) => {
       const bufferMinutes =
@@ -212,12 +233,17 @@ export async function GET(request: Request) {
         propertyName: room.property.name,
         propertyNameEn: room.property.nameEn,
         propertySlug: room.property.slug,
+        propertyAddress: room.property.address,
         name: room.name,
         nameEn: room.nameEn,
+        description: room.description,
+        descriptionEn: room.descriptionEn,
+        amenities: room.amenities,
         roomType: room.roomType,
         capacity: room.capacity,
         area: room.area,
         bedType: room.bedType,
+        bedTypeEn: room.bedTypeEn,
         images: room.images,
         price: room.price,
         price2h: room.price2h,
@@ -228,6 +254,7 @@ export async function GET(request: Request) {
         weekendHourlyRate: room.weekendHourlyRate,
         weekendMultiplier: room.weekendMultiplier,
         cleaningBufferMinutes: bufferMinutes,
+        roomPricingOverrides: overridesByRoomId.get(room.id) ?? [],
         busyIntervals,
       };
     });
@@ -244,6 +271,10 @@ export async function GET(request: Request) {
         hotline: settings.hotline,
         hourlyOvertimeRate: settings.hourlyOvertimeRate,
         extraHourPrice: settings.extraHourPrice,
+        losDiscount3NightsPct: settings.losDiscount3NightsPct,
+        losDiscount7NightsPct: settings.losDiscount7NightsPct,
+        cancellationPolicy: settings.cancellationPolicy,
+        cancellationPolicyEn: settings.cancellationPolicyEn,
       },
       windowStart: windowStart.toISOString(),
       windowEnd: windowEnd.toISOString(),
