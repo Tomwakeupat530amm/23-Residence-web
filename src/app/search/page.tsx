@@ -10,6 +10,7 @@ import {
   type TimelineRoom,
 } from '@/components/booking/CinemaRoomTimeline';
 import {
+  addDaysToDateStr,
   buildActiveBookingOverlapWhere,
   getVietnamDateParts,
   getVietnamTodayStr,
@@ -29,6 +30,8 @@ type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
+type InitialSearchMode = 'hourly' | 'overnight' | 'daily';
+
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function getSingleParam(
@@ -36,11 +39,31 @@ function getSingleParam(
 ): string | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
   if (!raw || raw === 'undefined' || raw === 'null') return undefined;
-  return raw;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
+}
+
+function parseModeParam(raw?: string): InitialSearchMode | undefined {
+  if (!raw) return undefined;
+  const lower = raw.toLowerCase();
+  if (lower === 'hourly' || lower === 'overnight' || lower === 'daily') {
+    return lower;
+  }
+  return undefined;
+}
+
+function diffDays(fromDateStr: string, toDateStr: string): number {
+  try {
+    const a = parseVietnamDateTime(fromDateStr, '12:00').getTime();
+    const b = parseVietnamDateTime(toDateStr, '12:00').getTime();
+    return Math.round((b - a) / (24 * 60 * 60_000));
+  } catch {
+    return 0;
+  }
 }
 
 export default async function SearchPage({ searchParams }: Props) {
@@ -53,16 +76,19 @@ export default async function SearchPage({ searchParams }: Props) {
   const todayVN = getVietnamTodayStr(now);
 
   const locationParam =
-    getSingleParam(params.location) ||
     getSingleParam(params.property) ||
+    getSingleParam(params.location) ||
     'all';
+  const modeParam = parseModeParam(getSingleParam(params.mode));
   const roomIdParam = getSingleParam(params.roomId);
   const startAtParam = getSingleParam(params.startAt);
   const endAtParam = getSingleParam(params.endAt);
-  const dateParam = getSingleParam(params.date) || getSingleParam(params.checkIn);
+  const checkInParam = getSingleParam(params.checkIn);
+  const dateParam = checkInParam || getSingleParam(params.date);
   const checkOutParam = getSingleParam(params.checkOut);
   const checkInTimeParam = getSingleParam(params.checkInTime);
-  const bookingTypeParam = getSingleParam(params.bookingType);
+  const comboParam =
+    getSingleParam(params.combo) || getSingleParam(params.bookingType);
 
   const guestsRaw = getSingleParam(params.guests);
   const adultsRaw = getSingleParam(params.adults) || '2';
@@ -74,11 +100,35 @@ export default async function SearchPage({ searchParams }: Props) {
     ? Math.max(1, parseInt(guestsRaw, 10) || 2)
     : adultsNum + childrenNum;
 
-  // Resolve initial date + optional preselected startAt/endAt
+  const hasExplicitQuery = Boolean(
+    modeParam ||
+      dateParam ||
+      checkOutParam ||
+      startAtParam ||
+      endAtParam ||
+      comboParam ||
+      roomIdParam ||
+      guestsRaw ||
+      getSingleParam(params.adults) ||
+      getSingleParam(params.property) ||
+      getSingleParam(params.location)
+  );
+
+  // Resolve initial mode, date range, and optional preselected startAt/endAt
   let initialStartAtIso: string | undefined;
   let initialEndAtIso: string | undefined;
   let initialPresetCode: string | undefined;
   let initialDate = todayVN;
+  let initialCheckOutDate: string | undefined;
+  let initialMode: InitialSearchMode = modeParam ?? 'hourly';
+
+  if (dateParam && DATE_RE.test(dateParam)) {
+    initialDate = dateParam >= todayVN ? dateParam : todayVN;
+  }
+
+  if (checkOutParam && DATE_RE.test(checkOutParam) && checkOutParam > initialDate) {
+    initialCheckOutDate = checkOutParam;
+  }
 
   if (startAtParam && endAtParam) {
     const s = new Date(startAtParam);
@@ -86,18 +136,53 @@ export default async function SearchPage({ searchParams }: Props) {
     if (!Number.isNaN(s.getTime()) && !Number.isNaN(e.getTime()) && e > s) {
       initialStartAtIso = s.toISOString();
       initialEndAtIso = e.toISOString();
-      const sDate = getVietnamDateParts(s).dateStr;
-      initialDate = sDate >= todayVN ? sDate : todayVN;
+      const sParts = getVietnamDateParts(s);
+      const eParts = getVietnamDateParts(e);
+      initialDate = sParts.dateStr >= todayVN ? sParts.dateStr : todayVN;
+      const dayGap = diffDays(sParts.dateStr, eParts.dateStr);
+      if (dayGap >= 1) {
+        initialCheckOutDate = eParts.dateStr;
+      }
+      if (!modeParam) {
+        const sHm = `${pad2(sParts.hour)}:${pad2(sParts.minute)}`;
+        const eHm = `${pad2(eParts.hour)}:${pad2(eParts.minute)}`;
+        if (dayGap === 1 && sHm === '22:00' && eHm === '10:00') {
+          initialMode = 'overnight';
+          initialPresetCode = 'OVERNIGHT';
+        } else if (
+          dayGap >= 2 ||
+          (dayGap === 1 && sHm === '14:00' && eParts.hour >= 11 && eParts.hour <= 17)
+        ) {
+          initialMode = 'daily';
+          initialPresetCode = 'DAILY';
+        } else {
+          initialMode = 'hourly';
+        }
+      }
     }
-  } else if (dateParam && DATE_RE.test(dateParam)) {
-    initialDate = dateParam >= todayVN ? dateParam : todayVN;
-    if (bookingTypeParam) {
-      const normalizedType = normalizeBookingType(bookingTypeParam);
+  } else {
+    const upperCombo = comboParam?.toUpperCase();
+    if (!modeParam) {
+      if (upperCombo === 'OVERNIGHT') {
+        initialMode = 'overnight';
+      } else if (upperCombo === 'DAILY' || Boolean(initialCheckOutDate)) {
+        initialMode = 'daily';
+      } else if (
+        upperCombo === '2_HOURS' ||
+        upperCombo === '4_HOURS' ||
+        upperCombo === 'DAYTIME'
+      ) {
+        initialMode = 'hourly';
+      }
+    }
+
+    if (upperCombo) {
+      const normalizedType = normalizeBookingType(upperCombo);
       initialPresetCode = normalizedType;
       try {
         const win = resolveBookingWindow({
           checkIn: initialDate,
-          checkOut: checkOutParam || undefined,
+          checkOut: initialCheckOutDate || undefined,
           bookingType: normalizedType,
           checkInTime: checkInTimeParam || undefined,
           now,
@@ -105,8 +190,42 @@ export default async function SearchPage({ searchParams }: Props) {
         });
         initialStartAtIso = win.checkIn.toISOString();
         initialEndAtIso = win.checkOut.toISOString();
+        if (normalizedType === 'DAILY') {
+          initialCheckOutDate = win.checkOutDateStr;
+        }
       } catch {
-        // fallback to timeline defaults
+        // fallback to client defaults
+      }
+    } else if (initialMode === 'daily') {
+      initialPresetCode = 'DAILY';
+      const co = initialCheckOutDate ?? addDaysToDateStr(initialDate, 1);
+      initialCheckOutDate = co;
+      try {
+        const win = resolveBookingWindow({
+          checkIn: initialDate,
+          checkOut: co,
+          bookingType: 'DAILY',
+          now,
+          allowPast: true,
+        });
+        initialStartAtIso = win.checkIn.toISOString();
+        initialEndAtIso = win.checkOut.toISOString();
+      } catch {
+        // fallback to client defaults
+      }
+    } else if (initialMode === 'overnight') {
+      initialPresetCode = 'OVERNIGHT';
+      try {
+        const win = resolveBookingWindow({
+          checkIn: initialDate,
+          bookingType: 'OVERNIGHT',
+          now,
+          allowPast: true,
+        });
+        initialStartAtIso = win.checkIn.toISOString();
+        initialEndAtIso = win.checkOut.toISOString();
+      } catch {
+        // fallback to client defaults
       }
     }
   }
@@ -118,12 +237,26 @@ export default async function SearchPage({ searchParams }: Props) {
     initialDate,
     `${pad2(openHour)}:00`
   );
-  const windowEnd = new Date(windowStart.getTime() + 36 * 60 * 60_000);
+  const defaultWindowEnd = new Date(windowStart.getTime() + 36 * 60 * 60_000);
+  const maxSsrWindowEnd = new Date(windowStart.getTime() + 8 * 24 * 60 * 60_000);
+  const desiredEndMs = initialEndAtIso
+    ? Math.min(
+        maxSsrWindowEnd.getTime(),
+        Date.parse(initialEndAtIso) + 4 * 60 * 60_000
+      )
+    : defaultWindowEnd.getTime();
+  const windowEnd = new Date(
+    Math.max(defaultWindowEnd.getTime(), desiredEndMs)
+  );
+
   // Lookback for bookings that ended just before windowStart but cast a trailing cleaning buffer into windowStart
   const maxBufferMinutes = Math.max(settings.cleaningBufferMinutes || 60, 180);
   const bookingLookbackStart = new Date(
     windowStart.getTime() - maxBufferMinutes * 60_000
   );
+
+  const filterByProperty =
+    Boolean(locationParam) && locationParam.toLowerCase() !== 'all';
 
   const [properties, dbCombos, dbOverrides, dbSpecialRules, dbRooms] =
     await Promise.all([
@@ -165,7 +298,11 @@ export default async function SearchPage({ searchParams }: Props) {
           capacity: { gte: totalGuests },
           property: {
             status: 'ACTIVE',
-            ...(locationParam !== 'all' ? { slug: locationParam } : {}),
+            ...(filterByProperty
+              ? {
+                  OR: [{ slug: locationParam }, { id: locationParam }],
+                }
+              : {}),
           },
         },
         include: {
@@ -175,6 +312,7 @@ export default async function SearchPage({ searchParams }: Props) {
               slug: true,
               name: true,
               nameEn: true,
+              address: true,
               cleaningBufferMinutes: true,
             },
           },
@@ -210,6 +348,13 @@ export default async function SearchPage({ searchParams }: Props) {
       }),
     ]);
 
+  const matchedProp = filterByProperty
+    ? properties.find(
+        (p) => p.slug === locationParam || p.id === locationParam
+      )
+    : undefined;
+  const resolvedLocationSlug = matchedProp ? matchedProp.slug : 'all';
+
   const serializedRooms: TimelineRoom[] = dbRooms.map((r) => ({
     id: r.id,
     propertyId: r.propertyId,
@@ -217,6 +362,7 @@ export default async function SearchPage({ searchParams }: Props) {
     nameEn: r.nameEn,
     description: r.description,
     descriptionEn: r.descriptionEn,
+    amenities: r.amenities,
     roomType: r.roomType,
     capacity: r.capacity,
     area: r.area,
@@ -239,6 +385,7 @@ export default async function SearchPage({ searchParams }: Props) {
       slug: r.property.slug,
       name: r.property.name,
       nameEn: r.property.nameEn,
+      address: r.property.address,
       cleaningBufferMinutes: r.property.cleaningBufferMinutes,
     },
     bookings: r.bookings.map((b) => ({
@@ -299,7 +446,7 @@ export default async function SearchPage({ searchParams }: Props) {
   }));
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-20 md:pt-24 pb-16">
+    <div className="min-h-screen bg-[#FDFBF7] pt-20 md:pt-24 pb-16 overflow-x-clip">
       <div className="-my-3">
         <BookingProgress currentStep={1} />
       </div>
@@ -318,7 +465,7 @@ export default async function SearchPage({ searchParams }: Props) {
           </Link>
         </div>
 
-        {/* Room-First Search & Inline Timeline Experience */}
+        {/* Room-First Mode-Adaptive Search & Timeline Experience */}
         <CinemaRoomTimeline
           properties={properties}
           initialRooms={serializedRooms}
@@ -327,12 +474,15 @@ export default async function SearchPage({ searchParams }: Props) {
           specialDateRules={serializedRules}
           settings={settings}
           initialDate={initialDate}
-          initialLocation={locationParam}
+          initialCheckOutDate={initialCheckOutDate}
+          initialMode={initialMode}
+          initialLocation={resolvedLocationSlug}
           initialGuests={totalGuests}
           initialStartAt={initialStartAtIso}
           initialEndAt={initialEndAtIso}
           initialPresetCode={initialPresetCode}
           initialRoomId={roomIdParam}
+          hasExplicitQuery={hasExplicitQuery}
           serverNowIso={now.toISOString()}
           locale={locale}
         />
