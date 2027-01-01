@@ -23,7 +23,16 @@ type EnvCheckItem = {
 };
 
 export default async function SettingsPage() {
-  const settings = await getSiteSettings();
+  const rawSettings = await getSiteSettings();
+  const settingsWithLos = rawSettings as typeof rawSettings & {
+    losDiscount3NightsPct?: number | null;
+    losDiscount7NightsPct?: number | null;
+  };
+  const settings = {
+    ...rawSettings,
+    losDiscount3NightsPct: settingsWithLos.losDiscount3NightsPct ?? 0,
+    losDiscount7NightsPct: settingsWithLos.losDiscount7NightsPct ?? 0,
+  };
   const hasDatabaseUrl = Boolean(process.env.DATABASE_URL?.trim());
 
   const rawJwtSecret = process.env.JWT_SECRET?.trim() ?? '';

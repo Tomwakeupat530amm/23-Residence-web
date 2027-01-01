@@ -9,15 +9,43 @@ import {
   Clock,
   FileText,
   Loader2,
+  Percent,
   QrCode,
   RotateCcw,
   Save,
+  Sparkles,
 } from 'lucide-react';
 import type { SiteSettingsDTO } from '@/lib/settings';
 import { updateSiteSettings } from '@/app/admin/deep.actions';
 
+export type SiteSettingsFormInitial = Omit<
+  SiteSettingsDTO,
+  'losDiscount3NightsPct' | 'losDiscount7NightsPct'
+> & {
+  losDiscount3NightsPct?: number;
+  losDiscount7NightsPct?: number;
+};
+
 export interface SiteSettingsFormProps {
-  initialSettings: SiteSettingsDTO;
+  initialSettings: SiteSettingsFormInitial;
+}
+
+const LOS_PREVIEW_NIGHTLY_RATE = 770_000;
+
+function formatVnd(amount: number): string {
+  return `${Math.round(amount).toLocaleString('vi-VN')}₫`;
+}
+
+function parseLosDiscountPreview(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return 0;
+  const num = Number(trimmed.replace(/,/g, ''));
+  if (!Number.isFinite(num) || num < 0 || num > 50) return null;
+  return num;
+}
+
+function formatPctLabel(pct: number): string {
+  return Number.isInteger(pct) ? `${pct}%` : `${pct}%`;
 }
 
 const WEEKDAY_OPTIONS: { day: number; short: string; label: string }[] = [
@@ -133,7 +161,15 @@ export default function SiteSettingsForm({
     String(initialSettings.closeHour ?? 24)
   );
 
-  // Section 4: Chính sách hủy (VI / EN)
+  // Section 4: Ưu đãi ở dài ngày (Length-of-Stay)
+  const [losDiscount3NightsPct, setLosDiscount3NightsPct] = useState(
+    String(initialSettings.losDiscount3NightsPct ?? 0)
+  );
+  const [losDiscount7NightsPct, setLosDiscount7NightsPct] = useState(
+    String(initialSettings.losDiscount7NightsPct ?? 0)
+  );
+
+  // Section 5: Chính sách hủy (VI / EN)
   const [cancellationPolicy, setCancellationPolicy] = useState(
     initialSettings.cancellationPolicy || ''
   );
@@ -178,6 +214,12 @@ export default function SiteSettingsForm({
     setHourlyOvertimeRate(String(initialSettings.hourlyOvertimeRate ?? 0.15));
     setOpenHour(String(initialSettings.openHour ?? 0));
     setCloseHour(String(initialSettings.closeHour ?? 24));
+    setLosDiscount3NightsPct(
+      String(initialSettings.losDiscount3NightsPct ?? 0)
+    );
+    setLosDiscount7NightsPct(
+      String(initialSettings.losDiscount7NightsPct ?? 0)
+    );
     setCancellationPolicy(initialSettings.cancellationPolicy || '');
     setCancellationPolicyEn(initialSettings.cancellationPolicyEn || '');
     setError(null);
@@ -251,6 +293,22 @@ export default function SiteSettingsForm({
       return;
     }
 
+    const trimmedLos3 = losDiscount3NightsPct.trim();
+    const parsedLos3 =
+      trimmedLos3 === '' ? 0 : Number(trimmedLos3.replace(/,/g, ''));
+    if (!Number.isFinite(parsedLos3) || parsedLos3 < 0 || parsedLos3 > 50) {
+      setError('Mức giảm giá ở từ 3 đêm phải là số hợp lệ từ 0% đến 50%.');
+      return;
+    }
+
+    const trimmedLos7 = losDiscount7NightsPct.trim();
+    const parsedLos7 =
+      trimmedLos7 === '' ? 0 : Number(trimmedLos7.replace(/,/g, ''));
+    if (!Number.isFinite(parsedLos7) || parsedLos7 < 0 || parsedLos7 > 50) {
+      setError('Mức giảm giá ở từ 7 đêm phải là số hợp lệ từ 0% đến 50%.');
+      return;
+    }
+
     setIsSaving(true);
     try {
       const formData = new FormData();
@@ -279,6 +337,8 @@ export default function SiteSettingsForm({
       formData.set('hourlyOvertimeRate', String(parsedOvertime));
       formData.set('openHour', String(parsedOpen));
       formData.set('closeHour', String(parsedClose));
+      formData.set('losDiscount3NightsPct', String(parsedLos3));
+      formData.set('losDiscount7NightsPct', String(parsedLos7));
 
       formData.set('cancellationPolicy', cancellationPolicy.trim());
       formData.set('cancellationPolicyEn', cancellationPolicyEn.trim());
@@ -311,6 +371,29 @@ export default function SiteSettingsForm({
     Number.isFinite(parsedExtraHourPreview) && parsedExtraHourPreview > 0
       ? `${Math.round(parsedExtraHourPreview).toLocaleString('vi-VN')}₫`
       : '—';
+
+  const los3PreviewPct = parseLosDiscountPreview(losDiscount3NightsPct);
+  const los7PreviewPct = parseLosDiscountPreview(losDiscount7NightsPct);
+  const effectiveLos7Pct =
+    los7PreviewPct === null
+      ? null
+      : Math.max(los7PreviewPct, los3PreviewPct ?? 0);
+  const los3BaseTotal = LOS_PREVIEW_NIGHTLY_RATE * 3;
+  const los3DiscountAmount =
+    los3PreviewPct !== null && los3PreviewPct > 0
+      ? Math.round((los3BaseTotal * los3PreviewPct) / 100)
+      : 0;
+  const los3FinalTotal = los3BaseTotal - los3DiscountAmount;
+
+  const los7BaseTotal = LOS_PREVIEW_NIGHTLY_RATE * 7;
+  const los7DiscountAmount =
+    effectiveLos7Pct !== null && effectiveLos7Pct > 0
+      ? Math.round((los7BaseTotal * effectiveLos7Pct) / 100)
+      : 0;
+  const los7FinalTotal = los7BaseTotal - los7DiscountAmount;
+  const hasAnyLosDiscount =
+    (los3PreviewPct !== null && los3PreviewPct > 0) ||
+    (los7PreviewPct !== null && los7PreviewPct > 0);
 
   const trimmedCustomQrUrl = customQrUrl.trim();
   const hasValidCustomQrPreview = isValidQrUrl(trimmedCustomQrUrl);
@@ -918,8 +1001,209 @@ export default function SiteSettingsForm({
           </div>
         </section>
 
-        {/* Section 4: Chính sách hủy (VI / EN) */}
+        {/* Section 4: Ưu đãi ở dài ngày (Length-of-Stay) */}
         <section className="p-6 space-y-5 bg-[#FDFBF7]/60">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-[#171310] text-[#cba858] ring-1 ring-[#cba858]/30">
+                <Percent className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="text-base font-semibold text-[#171310]">
+                  Ưu đãi ở dài ngày (Length-of-Stay)
+                </h3>
+                <p className="text-xs text-stone-500">
+                  Tự động giảm giá cho khách đặt gói Ngày đêm nhiều đêm liên tiếp
+                  trên trang tìm kiếm và thanh toán.
+                </p>
+              </div>
+            </div>
+            <span
+              className={`inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border ${
+                hasAnyLosDiscount
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-stone-100 text-stone-600 border-stone-200'
+              }`}
+            >
+              {hasAnyLosDiscount ? 'Đang bật ưu đãi' : 'Đang tắt'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* losDiscount3NightsPct */}
+            <div className="rounded-xl border border-stone-200/80 bg-white p-4 space-y-2 shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="site-los-3-nights"
+                  className="text-sm font-medium text-[#2C261F]"
+                >
+                  Ở từ 3 đêm giảm (%)
+                </label>
+                <span
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                    los3PreviewPct === null
+                      ? 'bg-red-50 text-red-700'
+                      : los3PreviewPct > 0
+                        ? 'bg-[#cba858]/15 text-[#8c6f2b]'
+                        : 'bg-stone-100 text-stone-500'
+                  }`}
+                >
+                  {los3PreviewPct === null
+                    ? '0–50%'
+                    : los3PreviewPct > 0
+                      ? `Giảm ${formatPctLabel(los3PreviewPct)}`
+                      : 'Đang tắt'}
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  id="site-los-3-nights"
+                  name="losDiscount3NightsPct"
+                  type="number"
+                  min={0}
+                  max={50}
+                  step={0.5}
+                  value={losDiscount3NightsPct}
+                  onChange={(e) => setLosDiscount3NightsPct(e.target.value)}
+                  placeholder="0"
+                  className={`${inputBaseClass} pr-10 tabular-nums`}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-400">
+                  %
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500">
+                Để 0 để tắt. Áp dụng tự động cho gói Ngày đêm từ 3–6 đêm.
+              </p>
+            </div>
+
+            {/* losDiscount7NightsPct */}
+            <div className="rounded-xl border border-stone-200/80 bg-white p-4 space-y-2 shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="site-los-7-nights"
+                  className="text-sm font-medium text-[#2C261F]"
+                >
+                  Ở từ 7 đêm giảm (%)
+                </label>
+                <span
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                    los7PreviewPct === null
+                      ? 'bg-red-50 text-red-700'
+                      : los7PreviewPct > 0
+                        ? 'bg-[#cba858]/15 text-[#8c6f2b]'
+                        : 'bg-stone-100 text-stone-500'
+                  }`}
+                >
+                  {los7PreviewPct === null
+                    ? '0–50%'
+                    : los7PreviewPct > 0
+                      ? `Giảm ${formatPctLabel(los7PreviewPct)}`
+                      : 'Đang tắt'}
+                </span>
+              </div>
+              <div className="relative">
+                <input
+                  id="site-los-7-nights"
+                  name="losDiscount7NightsPct"
+                  type="number"
+                  min={0}
+                  max={50}
+                  step={0.5}
+                  value={losDiscount7NightsPct}
+                  onChange={(e) => setLosDiscount7NightsPct(e.target.value)}
+                  placeholder="0"
+                  className={`${inputBaseClass} pr-10 tabular-nums`}
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-medium text-stone-400">
+                  %
+                </span>
+              </div>
+              <p className="text-[11px] text-stone-500">
+                Để 0 để tắt. Ưu tiên mức cao hơn khi khách đặt từ 7 đêm.
+              </p>
+            </div>
+          </div>
+
+          {/* Live Interactive Preview Strip */}
+          <div className="rounded-xl bg-[#171310] text-[#FDFBF7] border border-[#cba858]/35 p-4 space-y-3 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#cba858]/20">
+              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#cba858]">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Xem trước giá áp dụng trực tiếp</span>
+              </div>
+              <span className="text-[11px] font-mono text-stone-300 bg-white/5 px-2.5 py-0.5 rounded-full border border-white/10">
+                Đơn giá mẫu: {formatVnd(LOS_PREVIEW_NIGHTLY_RATE)}/đêm
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 text-xs">
+              {/* 3-night preview */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3.5 py-2.5">
+                <span className="font-semibold text-[#FDFBF7] shrink-0">
+                  Mốc 3 đêm
+                </span>
+                {los3PreviewPct === null ? (
+                  <span className="text-rose-300 font-medium">
+                    Giá trị không hợp lệ (chỉ nhập 0–50%)
+                  </span>
+                ) : los3PreviewPct === 0 ? (
+                  <span className="text-stone-400 font-medium">Đang tắt</span>
+                ) : (
+                  <span className="tabular-nums text-stone-200">
+                    3 đêm ={' '}
+                    <span className="line-through text-stone-400">
+                      {formatVnd(los3BaseTotal)}
+                    </span>{' '}
+                    →{' '}
+                    <span className="font-semibold text-[#cba858]">
+                      {formatVnd(los3FinalTotal)}
+                    </span>{' '}
+                    <span className="text-emerald-300">
+                      (giảm {formatVnd(los3DiscountAmount)})
+                    </span>
+                  </span>
+                )}
+              </div>
+
+              {/* 7-night preview */}
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/5 border border-white/10 px-3.5 py-2.5">
+                <span className="font-semibold text-[#FDFBF7] shrink-0">
+                  Mốc 7 đêm
+                </span>
+                {los7PreviewPct === null ? (
+                  <span className="text-rose-300 font-medium">
+                    Giá trị không hợp lệ (chỉ nhập 0–50%)
+                  </span>
+                ) : effectiveLos7Pct === null || effectiveLos7Pct === 0 ? (
+                  <span className="text-stone-400 font-medium">Đang tắt</span>
+                ) : (
+                  <span className="tabular-nums text-stone-200">
+                    7 đêm ={' '}
+                    <span className="line-through text-stone-400">
+                      {formatVnd(los7BaseTotal)}
+                    </span>{' '}
+                    →{' '}
+                    <span className="font-semibold text-[#cba858]">
+                      {formatVnd(los7FinalTotal)}
+                    </span>{' '}
+                    <span className="text-emerald-300">
+                      (giảm {formatVnd(los7DiscountAmount)}
+                      {los3PreviewPct !== null &&
+                      los3PreviewPct > los7PreviewPct
+                        ? ` · ưu tiên mức 3 đêm ${formatPctLabel(los3PreviewPct)}`
+                        : ''}
+                      )
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 5: Chính sách hủy (VI / EN) */}
+        <section className="p-6 space-y-5">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-[#cba858]/15 text-[#8c6f2b] ring-1 ring-[#cba858]/30">
               <FileText className="w-4 h-4" />
