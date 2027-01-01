@@ -317,7 +317,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                     role="radio"
                     aria-checked={isActive}
                     onClick={() => setMode(option.id)}
-                    className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] rounded-full px-3.5 sm:px-4 text-xs font-semibold tracking-[0.02em] transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                    className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] rounded-full px-2.5 sm:px-4 text-xs font-semibold tracking-[0.02em] transition-all duration-200 whitespace-nowrap cursor-pointer ${
                       isActive
                         ? 'bg-[#171310] text-[#FDFBF7] shadow-xs'
                         : 'text-[#6e5417] hover:text-[#171310] hover:bg-[#FAF6EE]'
@@ -332,12 +332,16 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
 
           {/* Core Fields + Submit CTA */}
           <div className="flex flex-col lg:flex-row items-stretch lg:items-center pt-3 lg:pt-3.5 gap-3 lg:gap-0">
-            <div className="flex-1 grid grid-cols-2 md:grid-cols-3 lg:flex lg:items-center gap-3 sm:gap-4 lg:gap-6 xl:gap-8">
+            <div
+              className={`flex-1 min-w-0 grid grid-cols-2 ${
+                isDailyMode ? 'md:grid-cols-4' : 'md:grid-cols-3'
+              } lg:flex lg:items-center gap-3 sm:gap-4 lg:gap-3.5 xl:gap-6`}
+            >
               {/* Cơ sở / Property */}
-              <div className="col-span-2 md:col-span-1 flex-1 min-w-0 lg:min-w-[160px]">
+              <div className="col-span-2 md:col-span-1 flex-1 min-w-0 lg:min-w-[140px]">
                 <label
                   htmlFor="bookingbar-location"
-                  className="block text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                  className="flex min-h-[20px] items-center text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5 truncate"
                 >
                   {isEn ? 'Property' : 'Cơ sở'}
                 </label>
@@ -373,13 +377,13 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
               </div>
 
               {/* Divider */}
-              <div className="hidden lg:block w-[1px] h-9 bg-[#e8dfd0]" />
+              <div className="hidden lg:block w-[1px] h-9 shrink-0 bg-[#e8dfd0]" />
 
               {/* Ngày nhận / Date */}
-              <div className="col-span-1 flex-1 min-w-0 lg:min-w-[140px]">
+              <div className="col-span-1 flex-1 min-w-0 lg:min-w-[125px]">
                 <label
                   htmlFor="bookingbar-date"
-                  className="block text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                  className="flex min-h-[20px] items-center text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5 truncate"
                 >
                   {isDailyMode
                     ? isEn
@@ -428,14 +432,16 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
               {/* Optional Check-out date when Multi-day ("Nhiều ngày") is selected */}
               {isDailyMode && (
                 <>
-                  <div className="hidden lg:block w-[1px] h-9 bg-[#e8dfd0]" />
-                  <div className="col-span-1 flex-1 min-w-0 lg:min-w-[140px]">
+                  <div className="hidden lg:block w-[1px] h-9 shrink-0 bg-[#e8dfd0]" />
+                  <div className="col-span-1 flex-1 min-w-0 lg:min-w-[125px]">
                     <label
                       htmlFor="bookingbar-checkout"
-                      className="flex items-center justify-between gap-1 text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                      className="flex min-h-[20px] items-center justify-between gap-1 text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
                     >
-                      <span>{isEn ? 'Check-out' : 'Trả phòng'}</span>
-                      <span className="rounded-full bg-[#cba858]/20 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#6e5417]">
+                      <span className="min-w-0 truncate">
+                        {isEn ? 'Check-out' : 'Trả phòng'}
+                      </span>
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-[#cba858]/20 px-1.5 py-0.5 text-[10px] leading-none font-semibold normal-case tracking-normal text-[#6e5417]">
                         {nightsCount}{' '}
                         {isEn ? (nightsCount === 1 ? 'night' : 'nights') : 'đêm'}
                       </span>
@@ -475,17 +481,17 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
               )}
 
               {/* Divider */}
-              <div className="hidden lg:block w-[1px] h-9 bg-[#e8dfd0]" />
+              <div className="hidden lg:block w-[1px] h-9 shrink-0 bg-[#e8dfd0]" />
 
               {/* Số khách / Guests */}
               <div
                 className={`${
-                  isDailyMode ? 'col-span-2 md:col-span-3 lg:col-span-1' : 'col-span-1'
-                } flex-1 min-w-0 lg:min-w-[125px]`}
+                  isDailyMode ? 'col-span-2 md:col-span-1' : 'col-span-1'
+                } flex-1 min-w-0 lg:min-w-[105px]`}
               >
                 <label
                   htmlFor="bookingbar-guests"
-                  className="block text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                  className="flex min-h-[20px] items-center text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5 truncate"
                 >
                   {isEn ? 'Guests' : 'Số khách'}
                 </label>
@@ -511,10 +517,10 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
             </div>
 
             {/* Submit CTA */}
-            <div className="lg:pl-6 pt-1 lg:pt-0 flex justify-center lg:justify-end">
+            <div className="lg:pl-5 xl:pl-6 pt-1 lg:pt-0 shrink-0 flex justify-center lg:justify-end">
               <button
                 type="submit"
-                className="w-full lg:w-auto min-h-[48px] px-8 py-3 bg-[#171310] hover:bg-[#2a221c] text-[#FDFBF7] border border-[#cba858]/40 text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center"
+                className="w-full lg:w-auto min-h-[48px] px-6 xl:px-8 py-3 bg-[#171310] hover:bg-[#2a221c] text-[#FDFBF7] border border-[#cba858]/40 text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center"
               >
                 {isEn ? 'Find Rooms' : 'Tìm phòng trống'}
               </button>

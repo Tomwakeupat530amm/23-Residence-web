@@ -76,18 +76,18 @@ export function MiniDateStrip({
   className,
 }: MiniDateStripProps): JSX.Element {
   return (
-    <div className={cn('w-full space-y-2', className)}>
+    <div className={cn('w-full min-w-0 space-y-2', className)}>
       {/* Inline summary & compact legend */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#3a3026]">
           <Calendar
-            className="h-3.5 w-3.5 text-[#cba858]"
+            className="h-3.5 w-3.5 shrink-0 text-[#cba858]"
             aria-hidden="true"
           />
           Lịch phòng theo ngày
         </span>
 
-        <div className="flex items-center gap-2.5 text-[10px] font-medium text-[#6b5a46]">
+        <div className="flex flex-wrap items-center gap-2.5 text-[10px] font-medium text-[#6b5a46]">
           <span className="inline-flex items-center gap-1">
             <span
               aria-hidden="true"
@@ -105,7 +105,7 @@ export function MiniDateStrip({
           <span className="inline-flex items-center gap-1">
             <span
               aria-hidden="true"
-              className="h-2 w-2 rounded-full bg-[#171310]/75"
+              className="h-2 w-2 rounded-full bg-[#DDD4C6] border border-[#b8aa96]"
             />
             Đã kín
           </span>
@@ -164,18 +164,18 @@ export function MiniDateStrip({
                     'bg-[#F4EFE6]/60 border-[#e8dfd0]/70 text-[#8a7a67]/55 opacity-55 cursor-not-allowed',
                   selected &&
                     day.isFree &&
-                    'bg-[#171310] border-[#cba858] text-[#FDFBF7] ring-1 ring-[#cba858]/60 shadow-xs',
+                    'bg-[#171310] border-[#cba858] text-[#FDFBF7] ring-1 ring-[#cba858] shadow-xs',
                   selected &&
                     isBusy &&
-                    'bg-[#171310]/85 border-[#cba858] text-[#FDFBF7]/90 ring-1 ring-[#cba858]/60 bg-[repeating-linear-gradient(-45deg,rgba(203,168,88,0.16),rgba(203,168,88,0.16)_4px,transparent_4px,transparent_8px)] cursor-not-allowed',
+                    'bg-[#F5E6E4] border-red-400/75 text-[#8a2c24] ring-1 ring-red-400/50 bg-[repeating-linear-gradient(-45deg,rgba(185,28,28,0.07),rgba(185,28,28,0.07)_4px,transparent_4px,transparent_8px)] cursor-not-allowed',
                   !selected &&
                     isBusy &&
-                    'bg-[#171310]/80 border-[#171310]/70 text-[#FDFBF7]/75 bg-[repeating-linear-gradient(-45deg,rgba(255,255,255,0.07),rgba(255,255,255,0.07)_4px,transparent_4px,transparent_8px)] cursor-not-allowed',
+                    'bg-[#EBE5DB] border-[#cfc4b4] text-[#5c4f41] bg-[repeating-linear-gradient(-45deg,rgba(23,19,16,0.06),rgba(23,19,16,0.06)_4px,transparent_4px,transparent_8px)] cursor-not-allowed',
                   !selected &&
                     !day.isPast &&
                     day.isFree &&
                     (day.isWeekend
-                      ? 'bg-[#FDF9EE] border-[#cba858]/65 text-[#171310]'
+                      ? 'bg-[#FBF3DC] border-[#cba858]/80 text-[#171310]'
                       : 'bg-[#FDFBF7] border-[#e8dfd0] text-[#171310]'),
                   isClickable &&
                     (selected
@@ -188,12 +188,13 @@ export function MiniDateStrip({
                   className={cn(
                     'text-[10px] font-semibold leading-none tracking-wide',
                     day.isPast && 'text-[#8a7a67]/60',
-                    selected && 'text-[#cba858]',
-                    !selected && isBusy && 'text-[#FDFBF7]/65',
+                    selected && day.isFree && 'text-[#e6c88a]',
+                    selected && isBusy && 'text-[#9b2c2c]',
+                    !selected && isBusy && 'text-[#6b5e4f]',
                     !selected &&
                       !day.isPast &&
                       day.isFree &&
-                      (day.isWeekend ? 'text-[#9a7422]' : 'text-[#7b6b58]')
+                      (day.isWeekend ? 'text-[#7d5b14]' : 'text-[#6e5d4a]')
                   )}
                 >
                   {weekdayLabel}
@@ -204,8 +205,9 @@ export function MiniDateStrip({
                   className={cn(
                     'text-xs font-bold leading-tight tabular-nums',
                     day.isPast && 'text-[#8a7a67]/65',
-                    selected && 'text-[#FDFBF7]',
-                    !selected && isBusy && 'text-[#FDFBF7]/80',
+                    selected && day.isFree && 'text-[#FDFBF7]',
+                    selected && isBusy && 'text-[#8a2c24] line-through',
+                    !selected && isBusy && 'text-[#5c4f41] line-through',
                     !selected && !day.isPast && day.isFree && 'text-[#171310]'
                   )}
                 >
@@ -218,14 +220,21 @@ export function MiniDateStrip({
                     —
                   </span>
                 ) : isBusy ? (
-                  <span className="rounded-full bg-[#FDFBF7]/15 px-1.5 py-0.5 text-[9px] font-semibold leading-none text-[#FDFBF7]/90">
+                  <span
+                    className={cn(
+                      'rounded-full px-1.5 py-0.5 text-[9px] font-semibold leading-none',
+                      selected
+                        ? 'bg-red-600/15 text-red-800'
+                        : 'bg-[#171310]/12 text-[#4a3f34]'
+                    )}
+                  >
                     Kín
                   </span>
                 ) : (
                   <span
                     className={cn(
-                      'text-[10px] font-semibold leading-none tabular-nums',
-                      selected ? 'text-[#e6c88a]' : 'text-[#7c5c19]'
+                      'max-w-full truncate text-[10px] font-semibold leading-none tabular-nums',
+                      selected ? 'text-[#e6c88a]' : 'text-[#6e5013]'
                     )}
                   >
                     {priceLabel ?? 'Trống'}

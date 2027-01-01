@@ -356,6 +356,7 @@ export function DateRangePriceCalendar({
   };
 
   const applyQuickRange = (nextCheckIn: string, nextCheckOut: string) => {
+    if (hasBlockedNightInRange(nextCheckIn, nextCheckOut)) return;
     setDraftCheckIn(nextCheckIn);
     setDraftCheckOut(nextCheckOut);
     setHoverDate(null);
@@ -501,28 +502,35 @@ export function DateRangePriceCalendar({
       </div>
 
       {/* Quick-Select Chips */}
-      <div className="px-4 py-2.5 md:px-6 border-b border-[#e8dfd0]/80 bg-[#FAF6EE] shrink-0">
-        <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="py-2.5 border-b border-[#e8dfd0]/80 bg-[#FAF6EE] shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto px-4 md:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {quickChips.map((chip) => {
             const isChipActive =
               draftCheckIn === chip.checkIn && draftCheckOut === chip.checkOut;
+            const isChipBlocked = hasBlockedNightInRange(
+              chip.checkIn,
+              chip.checkOut
+            );
             return (
               <button
                 key={chip.id}
                 type="button"
+                disabled={isChipBlocked}
                 onClick={() => applyQuickRange(chip.checkIn, chip.checkOut)}
                 className={cn(
-                  'inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap',
-                  isChipActive
-                    ? 'border-[#171310] bg-[#171310] text-[#FDFBF7] shadow-xs'
-                    : 'border-[#e8dfd0] bg-white text-[#171310]/85 hover:border-[#cba858] hover:text-[#6e5417]'
+                  'inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap',
+                  isChipBlocked
+                    ? 'border-[#e8dfd0] bg-[#FAF6EE] text-[#171310]/35 cursor-not-allowed'
+                    : isChipActive
+                      ? 'border-[#171310] bg-[#171310] text-[#FDFBF7] shadow-xs cursor-pointer'
+                      : 'border-[#e8dfd0] bg-white text-[#171310]/85 hover:border-[#cba858] hover:text-[#6e5417] cursor-pointer'
                 )}
               >
                 {chip.id === 'weekend' && (
                   <Sparkles
                     className={cn(
-                      'h-3 w-3',
-                      isChipActive ? 'text-[#cba858]' : 'text-[#cba858]'
+                      'h-3 w-3 shrink-0',
+                      isChipBlocked ? 'text-[#cba858]/40' : 'text-[#cba858]'
                     )}
                     aria-hidden="true"
                   />
@@ -535,14 +543,14 @@ export function DateRangePriceCalendar({
       </div>
 
       {/* Month Navigation Bar */}
-      <div className="flex items-center justify-between px-4 pt-3 pb-1 md:px-6 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-1 md:px-6 shrink-0">
         <button
           type="button"
           onClick={() => navigateMonths(-1)}
           disabled={!canGoPrev}
           aria-label={isEn ? 'Previous month' : 'Tháng trước'}
           className={cn(
-            'flex h-11 w-11 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white transition-colors',
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white transition-colors',
             canGoPrev
               ? 'text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] cursor-pointer'
               : 'text-[#171310]/25 bg-[#FAF6EE]/60 cursor-not-allowed'
@@ -552,16 +560,16 @@ export function DateRangePriceCalendar({
         </button>
 
         {/* Legend */}
-        <div className="flex items-center gap-3 sm:gap-4 text-[11px] text-[#6e5417]">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-x-4 min-w-0 text-[11px] text-[#6e5417]">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#cba858]" aria-hidden="true" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#cba858]" aria-hidden="true" />
             <span>{isEn ? 'Weekend' : 'Cuối tuần'}</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-[#171310]" aria-hidden="true" />
+            <span className="h-2 w-2 shrink-0 rounded-full bg-[#171310]" aria-hidden="true" />
             <span>{isEn ? 'Selected' : 'Đang chọn'}</span>
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[#171310]/45">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-[#171310]/60">
             <span className="line-through">12</span>
             <span>{isEn ? 'Sold out' : 'Hết phòng'}</span>
           </span>
@@ -571,7 +579,7 @@ export function DateRangePriceCalendar({
           type="button"
           onClick={() => navigateMonths(1)}
           aria-label={isEn ? 'Next month' : 'Tháng sau'}
-          className="flex h-11 w-11 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] transition-colors cursor-pointer"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] transition-colors cursor-pointer"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
@@ -580,7 +588,7 @@ export function DateRangePriceCalendar({
       {/* Scrollable 2-Month Grid */}
       <div
         className={cn(
-          'px-4 pb-4 pt-2 md:px-6 md:pb-5',
+          'px-2.5 sm:px-4 pb-4 pt-2 md:px-6 md:pb-5',
           !inline && 'flex-1 overflow-y-auto overscroll-contain'
         )}
         onMouseLeave={() => setHoverDate(null)}
@@ -626,7 +634,14 @@ export function DateRangePriceCalendar({
                     const isPast = isDayPast(dateStr);
                     const isSoldOut = !isPast && isDaySoldOut(dateStr);
                     const isCheckoutOnly = isValidCheckoutOnlyDay(dateStr);
-                    const isDisabled = isPast || (isSoldOut && !isCheckoutOnly);
+                    const isCommittedCheckoutOnSoldOut =
+                      Boolean(draftCheckIn && draftCheckOut === dateStr) &&
+                      isSoldOut &&
+                      !hasBlockedNightInRange(draftCheckIn as string, dateStr);
+                    const isCheckoutBoundary =
+                      isCheckoutOnly || isCommittedCheckoutOnSoldOut;
+                    const isDisabled =
+                      isPast || (isSoldOut && !isCheckoutBoundary);
 
                     const isWeekend =
                       summary !== undefined
@@ -647,7 +662,7 @@ export function DateRangePriceCalendar({
                       !isPast &&
                       summary?.minDailyPrice !== null &&
                       summary?.minDailyPrice !== undefined &&
-                      (!isSoldOut || isCheckoutOnly);
+                      (!isSoldOut || isCheckoutBoundary);
 
                     // Band connectors for continuous range fill
                     const hasRangeBand = Boolean(draftCheckIn && effectiveEnd && effectiveEnd > draftCheckIn);
@@ -658,7 +673,7 @@ export function DateRangePriceCalendar({
                       <div
                         key={dateStr}
                         className={cn(
-                          'relative flex items-center justify-center p-0.5',
+                          'relative min-w-0 flex items-center justify-center p-[1px] sm:p-0.5',
                           isInRange && 'bg-[#cba858]/20',
                           showRightBand &&
                             'before:content-[""] before:absolute before:inset-y-0 before:right-0 before:w-1/2 before:bg-[#cba858]/20',
@@ -676,15 +691,24 @@ export function DateRangePriceCalendar({
                             }
                           }}
                           aria-label={`${formatShortVNDate(dateStr, isEn)}${
-                            showPrice && summary?.minDailyPrice != null
-                              ? `, ${formatCompactPrice(summary.minDailyPrice)}`
-                              : ''
-                          }${isSoldOut && !isCheckoutOnly ? (isEn ? ', sold out' : ', hết phòng') : ''}`}
+                            isCheckoutBoundary
+                              ? isEn
+                                ? ', check-out only'
+                                : ', chỉ trả phòng'
+                              : showPrice && summary?.minDailyPrice != null
+                                ? `, ${formatCompactPrice(summary.minDailyPrice)}`
+                                : ''
+                          }${isSoldOut && !isCheckoutBoundary ? (isEn ? ', sold out' : ', hết phòng') : ''}`}
                           aria-pressed={isStart || isCommittedEnd}
                           className={cn(
-                            'relative z-10 flex flex-col items-center justify-center w-full min-h-[48px] rounded-xl px-0.5 py-1 transition-all duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cba858]',
+                            'relative z-10 flex flex-col items-center justify-center w-full min-w-0 overflow-hidden min-h-[48px] rounded-xl px-0 sm:px-0.5 py-1 transition-all duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cba858]',
                             isStart || isCommittedEnd
-                              ? 'bg-[#171310] text-[#FDFBF7] shadow-sm cursor-pointer'
+                              ? cn(
+                                  'bg-[#171310] text-[#FDFBF7] shadow-sm',
+                                  isCommittedCheckoutOnSoldOut
+                                    ? 'cursor-default'
+                                    : 'cursor-pointer'
+                                )
                               : isPreviewEnd
                                 ? 'bg-[#171310]/80 text-[#FDFBF7] cursor-pointer'
                                 : isInRange
@@ -724,10 +748,10 @@ export function DateRangePriceCalendar({
                           {/* Compact price hint or checkout-only hint */}
                           <span
                             className={cn(
-                              'mt-1 text-[10px] leading-none tabular-nums font-medium truncate max-w-full',
+                              'mt-1 text-[9.5px] sm:text-[10px] tracking-tighter sm:tracking-normal leading-none tabular-nums font-medium truncate max-w-full px-0.5',
                               isStart || isEnd
                                 ? 'text-[#e7ca82]'
-                                : isCheckoutOnly
+                                : isCheckoutBoundary
                                   ? 'text-[#6e5417]'
                                   : isDisabled
                                     ? 'text-transparent'
@@ -736,7 +760,7 @@ export function DateRangePriceCalendar({
                                       : 'text-[#171310]/60'
                             )}
                           >
-                            {isCheckoutOnly
+                            {isCheckoutBoundary
                               ? isEn
                                 ? 'Out'
                                 : 'Trả'
@@ -807,7 +831,7 @@ export function DateRangePriceCalendar({
             disabled={!canApply}
             onClick={handleApply}
             className={cn(
-              'w-full sm:w-auto min-h-[44px] min-w-[140px] rounded-xl px-6 py-2.5 text-sm font-semibold tracking-wide transition-all flex items-center justify-center',
+              'w-full sm:w-auto shrink-0 min-h-[44px] min-w-[140px] rounded-xl px-6 py-2.5 text-sm font-semibold tracking-wide transition-all flex items-center justify-center',
               canApply
                 ? 'bg-[#171310] text-[#FDFBF7] hover:bg-[#2a221c] active:scale-[0.99] shadow-sm cursor-pointer'
                 : 'bg-[#e8dfd0] text-[#171310]/40 cursor-not-allowed'

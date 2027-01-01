@@ -216,14 +216,18 @@ export function RoomPhotoCarousel({
           </p>
         </div>
 
-        {topLeftBadge && (
-          <div className="absolute top-2.5 left-2.5 z-10">{topLeftBadge}</div>
-        )}
-        {topRightBadge && (
-          <div className="absolute top-2.5 right-2.5 z-10">{topRightBadge}</div>
+        {(topLeftBadge || topRightBadge) && (
+          <div className="pointer-events-none absolute top-2.5 inset-x-2.5 z-10 flex items-start justify-between gap-2">
+            <div className="pointer-events-auto min-w-0 max-w-full">
+              {topLeftBadge}
+            </div>
+            <div className="pointer-events-auto shrink-0 max-w-[55%]">
+              {topRightBadge}
+            </div>
+          </div>
         )}
         {bottomLeftBadge && (
-          <div className="absolute bottom-2.5 left-2.5 z-10">
+          <div className="absolute bottom-2.5 left-2.5 z-10 max-w-[calc(100%-1.25rem)]">
             {bottomLeftBadge}
           </div>
         )}
@@ -316,30 +320,25 @@ export function RoomPhotoCarousel({
         className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-[#171310]/60 via-[#171310]/15 to-transparent"
       />
 
-      {/* Corner badges */}
-      {topLeftBadge && (
-        <div className="absolute top-2.5 left-2.5 z-10 max-w-[65%]">
-          {topLeftBadge}
-        </div>
-      )}
-      {topRightBadge && (
-        <div className="absolute top-2.5 right-2.5 z-10 max-w-[55%]">
-          {topRightBadge}
-        </div>
-      )}
-      {bottomLeftBadge && (
-        <div className="absolute bottom-2.5 left-2.5 z-10 max-w-[55%]">
-          {bottomLeftBadge}
+      {/* Top corner badges in non-overlapping flex row */}
+      {(topLeftBadge || topRightBadge) && (
+        <div className="pointer-events-none absolute top-2.5 inset-x-2.5 z-10 flex items-start justify-between gap-2">
+          <div className="pointer-events-auto min-w-0 max-w-full">
+            {topLeftBadge}
+          </div>
+          <div className="pointer-events-auto shrink-0 max-w-[55%]">
+            {topRightBadge}
+          </div>
         </div>
       )}
 
-      {/* Desktop hover Prev / Next buttons (>= 44px accessible touch target) */}
+      {/* Prev / Next buttons (>= 44px accessible touch target, z-20 above badges, hover-revealed on pointer devices and visible on touch tablets) */}
       {count > 1 && currentIndex > 0 && (
         <button
           type="button"
           onClick={handlePrev}
           aria-label="Ảnh trước"
-          className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-10 min-w-[44px] min-h-[44px] items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
+          className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] items-center justify-center opacity-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171310]/75 text-[#FDFBF7] border border-[#cba858]/40 shadow-md backdrop-blur-sm hover:bg-[#171310] hover:border-[#cba858] transition-colors">
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
@@ -352,7 +351,7 @@ export function RoomPhotoCarousel({
           type="button"
           onClick={handleNext}
           aria-label="Ảnh tiếp theo"
-          className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-10 min-w-[44px] min-h-[44px] items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
+          className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] items-center justify-center opacity-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
         >
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171310]/75 text-[#FDFBF7] border border-[#cba858]/40 shadow-md backdrop-blur-sm hover:bg-[#171310] hover:border-[#cba858] transition-colors">
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
@@ -360,43 +359,66 @@ export function RoomPhotoCarousel({
         </button>
       )}
 
-      {/* Sliding pagination dots (max 5 visible) */}
-      {count > 1 && (
+      {/* Bottom overlay row: bottomLeftBadge + centered pagination dots + 1/12 pill without overlap */}
+      {(bottomLeftBadge || count > 1) && (
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#171310]/35 backdrop-blur-[2px]"
+          className={cn(
+            'pointer-events-none absolute inset-x-2.5 bottom-2.5 z-10 flex items-end justify-between gap-1.5'
+          )}
         >
-          {dotIndices.map((dotIdx, pos) => {
-            const isActive = dotIdx === currentIndex;
-            const isOuterClipped =
-              count > MAX_VISIBLE_DOTS &&
-              ((pos === 0 && dotIdx > 0) ||
-                (pos === dotIndices.length - 1 && dotIdx < count - 1));
+          <div
+            className={cn(
+              'min-w-0',
+              bottomLeftBadge ? 'pointer-events-auto shrink' : 'flex-1'
+            )}
+          >
+            {bottomLeftBadge}
+          </div>
 
-            return (
-              <span
-                key={dotIdx}
-                className={cn(
-                  'rounded-full transition-all duration-200',
-                  isActive
-                    ? 'h-1.5 w-3.5 bg-[#cba858] shadow-xs'
-                    : isOuterClipped
-                      ? 'h-1 w-1 bg-[#FDFBF7]/55'
-                      : 'h-1.5 w-1.5 bg-[#FDFBF7]/75'
-                )}
-              />
-            );
-          })}
-        </div>
-      )}
+          {count > 1 && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none shrink-0 flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#171310]/40 backdrop-blur-[2px]"
+            >
+              {dotIndices.map((dotIdx, pos) => {
+                const isActive = dotIdx === currentIndex;
+                const isOuterClipped =
+                  count > MAX_VISIBLE_DOTS &&
+                  ((pos === 0 && dotIdx > 0) ||
+                    (pos === dotIndices.length - 1 && dotIdx < count - 1));
 
-      {/* Compact dark pill counter bottom-right (e.g. 1/12) */}
-      {count > 1 && (
-        <div
-          aria-live="polite"
-          className="pointer-events-none absolute bottom-2.5 right-2.5 z-10 rounded-full bg-[#171310]/75 backdrop-blur-sm border border-[#cba858]/30 px-2 py-0.5 text-[11px] font-semibold tracking-tight text-[#FDFBF7] tabular-nums shadow-xs"
-        >
-          {currentIndex + 1}/{count}
+                return (
+                  <span
+                    key={dotIdx}
+                    className={cn(
+                      'rounded-full transition-all duration-200',
+                      isActive
+                        ? 'h-1.5 w-3.5 bg-[#cba858] shadow-xs'
+                        : isOuterClipped
+                          ? 'h-1 w-1 bg-[#FDFBF7]/55'
+                          : 'h-1.5 w-1.5 bg-[#FDFBF7]/75'
+                    )}
+                  />
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            className={cn(
+              'flex justify-end',
+              bottomLeftBadge ? 'shrink-0' : 'flex-1'
+            )}
+          >
+            {count > 1 && (
+              <div
+                aria-live="polite"
+                className="pointer-events-none shrink-0 rounded-full bg-[#171310]/75 backdrop-blur-sm border border-[#cba858]/30 px-2 py-0.5 text-[11px] font-semibold tracking-tight text-[#FDFBF7] tabular-nums shadow-xs whitespace-nowrap"
+              >
+                {currentIndex + 1}/{count}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
