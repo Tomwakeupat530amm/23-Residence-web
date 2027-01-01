@@ -11,6 +11,7 @@ import {
   FileText,
   Home,
   MessageCircle,
+  Moon,
   Phone,
   Sparkles,
 } from 'lucide-react';
@@ -67,7 +68,85 @@ function formatVnHm(isoOrDate: string | Date): string {
   return `${pad2(p.hour)}:${pad2(p.minute)}`;
 }
 
-function parseComboBreakdown(raw: unknown): ComboSegment[] {
+function formatVnHmDdMm(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (Number.isNaN(d.getTime())) return '--:--';
+  const p = getVietnamDateParts(d);
+  return `${pad2(p.hour)}:${pad2(p.minute)} ${pad2(p.day)}/${pad2(p.month)}`;
+}
+
+function diffVietnamCalendarDays(
+  startDateStr: string,
+  endDateStr: string
+): number {
+  const inUtc = Date.parse(`${startDateStr}T00:00:00Z`);
+  const outUtc = Date.parse(`${endDateStr}T00:00:00Z`);
+  if (Number.isNaN(inUtc) || Number.isNaN(outUtc)) return 0;
+  return Math.max(0, Math.round((outUtc - inUtc) / (24 * 3600 * 1000)));
+}
+
+function roundToThousand(amount: number): number {
+  if (amount >= 1000) {
+    return Math.round(amount / 1000) * 1000;
+  }
+  return Math.round(amount);
+}
+
+interface LosDiscountMeta {
+  minNights: number;
+  pct: number;
+  amount: number;
+  label: string | null;
+}
+
+interface NightlyBreakdownItem {
+  dateStr: string;
+  isWeekend: boolean;
+  price: number;
+  comboName: string;
+}
+
+interface ParsedBookingBreakdown {
+  segments: ComboSegment[];
+  losDiscount: LosDiscountMeta | null;
+  nightlyBreakdown: NightlyBreakdownItem[];
+  subtotalBeforeDiscount: number | null;
+  nightCount: number | null;
+}
+
+function parseLosDiscountObject(raw: unknown): LosDiscountMeta | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const obj = raw as Record<string, unknown>;
+  const amount = typeof obj.amount === 'number' ? obj.amount : 0;
+  if (amount <= 0) return null;
+  return {
+    minNights: typeof obj.minNights === 'number' ? obj.minNights : 0,
+    pct: typeof obj.pct === 'number' ? obj.pct : 0,
+    amount,
+    label: typeof obj.label === 'string' ? obj.label : null,
+  };
+}
+
+function parseNightlyBreakdownArray(raw: unknown): NightlyBreakdownItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: NightlyBreakdownItem[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (typeof obj.dateStr !== 'string' || typeof obj.price !== 'number') {
+      continue;
+    }
+    items.push({
+      dateStr: obj.dateStr,
+      isWeekend: Boolean(obj.isWeekend),
+      price: obj.price,
+      comboName: typeof obj.comboName === 'string' ? obj.comboName : '',
+    });
+  }
+  return items;
+}
+
+function parseSegmentArray(raw: unknown): ComboSegment[] {
   if (!Array.isArray(raw)) return [];
   const result: ComboSegment[] = [];
   for (const item of raw) {
@@ -100,6 +179,148 @@ function parseComboBreakdown(raw: unknown): ComboSegment[] {
     });
   }
   return result;
+}
+
+function parseBookingBreakdown(
+  comboBreakdownRaw: unknown,
+  externalMetaRaw: unknown
+): ParsedBookingBreakdown {
+  let segments: ComboSegment[] = [];
+  let losDiscount: LosDiscountMeta | null = null;
+  let nightlyBreakdown: NightlyBreakdownItem[] = [];
+  let subtotalBeforeDiscount: number | null = null;
+  let nightCount: number | null = null;
+
+  if (Array.isArray(comboBreakdownRaw)) {
+    segments = parseSegmentArray(comboBreakdownRaw);
+  } else if (comboBreakdownRaw && typeof comboBreakdownRaw === 'object') {
+    const obj = comboBreakdownRaw as Record<string, unknown>;
+    segments = parseSegmentArray(obj.segments);
+    losDiscount = parseLosDiscountObject(obj.losDiscount);
+    nightlyBreakdown = parseNightlyBreakdownArray(obj.nightlyBreakdown);
+    if (typeof obj.subtotalBeforeDiscount === 'number') {
+      subtotalBeforeDiscount = obj.subtotalBeforeDiscount;
+    }
+    if (typeof obj.nightCount === 'number') {
+      nightCount = obj.nightCount;
+    }
+  }
+
+  if (externalMetaRaw && typeof externalMetaRaw === 'object') {
+    const meta = externalMetaRaw as Record<string, unknown>;
+    if (!losDiscount) {
+      losDiscount = parseLosDiscountObject(meta.losDiscount);
+    }
+    if (nightlyBreakdown.length === 0) {
+      nightlyBreakdown = parseNightlyBreakdownArray(meta.nightlyBreakdown);
+    }
+    if (
+      subtotalBeforeDiscount === null &&
+      typeof meta.subtotalBeforeDiscount === 'number'
+    ) {
+      subtotalBeforeDiscount = meta.subtotalBeforeDiscount;
+    }
+    if (nightCount === null && typeof meta.nightCount === 'number') {
+      nightCount = meta.nightCount;
+    }
+  }
+
+  return {
+    segments,
+    losDiscount,
+    nightlyBreakdown,
+    subtotalBeforeDiscount,
+    nightCount,
+  };
+}
+
+function extractLosLabelFromNote(note: string | null | undefined): string | null {
+  if (!note) return null;
+  const trimmed = note.trim();
+  if (!trimmed) return null;
+  const losPattern =
+    /(?:ưu đãi|giảm giá|giảm|los|length[- ]of[- ]stay|long[- ]stay|multi[- ]night)[^\n;]*/i;
+  const match = trimmed.match(losPattern);
+  if (!match) return null;
+  const candidate = match[0].trim();
+  return candidate.length <= 80 ? candidate : `${candidate.slice(0, 77)}...`;
+}
+
+function buildNightlySummary(params: {
+  nightlyBreakdown: NightlyBreakdownItem[];
+  nightCount: number;
+  netTotalPrice: number;
+  hasLosDiscount: boolean;
+  isEn: boolean;
+  formatVnd: (amount: number) => string;
+}): { groupedLine: string; avgPerNightLabel: string } | null {
+  const {
+    nightlyBreakdown,
+    nightCount,
+    netTotalPrice,
+    hasLosDiscount,
+    isEn,
+    formatVnd,
+  } = params;
+
+  const effectiveNights =
+    nightlyBreakdown.length >= 2 ? nightlyBreakdown.length : nightCount;
+  if (effectiveNights < 2) return null;
+
+  const parts: string[] = [];
+  if (nightlyBreakdown.length >= 2) {
+    const weekdayNights = nightlyBreakdown.filter((n) => !n.isWeekend);
+    const weekendNights = nightlyBreakdown.filter((n) => n.isWeekend);
+
+    const formatGroup = (items: NightlyBreakdownItem[], weekend: boolean) => {
+      const count = items.length;
+      const sum = items.reduce((acc, item) => acc + item.price, 0);
+      const firstPrice = items[0].price;
+      const allSamePrice = items.every(
+        (item) => Math.round(item.price) === Math.round(firstPrice)
+      );
+      const unitOrAvg = allSamePrice
+        ? Math.round(firstPrice)
+        : roundToThousand(sum / count);
+      const priceText = allSamePrice
+        ? formatVnd(unitOrAvg)
+        : `~${formatVnd(unitOrAvg)}`;
+
+      if (isEn) {
+        const dayLabel = weekend ? 'Fri–Sun' : 'Mon–Thu';
+        const nightWord = count > 1 ? 'nights' : 'night';
+        return `${count} ${dayLabel} ${nightWord} (${priceText})`;
+      }
+      const dayLabel = weekend ? 'T6–CN' : 'T2–T5';
+      return `${count} đêm ${dayLabel} (${priceText})`;
+    };
+
+    if (weekdayNights.length > 0) {
+      parts.push(formatGroup(weekdayNights, false));
+    }
+    if (weekendNights.length > 0) {
+      parts.push(formatGroup(weekendNights, true));
+    }
+  }
+
+  const breakdownSum = nightlyBreakdown.reduce((acc, n) => acc + n.price, 0);
+  const avgBase =
+    hasLosDiscount || nightlyBreakdown.length < 2
+      ? netTotalPrice / effectiveNights
+      : breakdownSum / nightlyBreakdown.length;
+  const avgRounded = roundToThousand(avgBase);
+  const avgPerNightLabel = isEn
+    ? `~${formatVnd(avgRounded)}/night`
+    : `~${formatVnd(avgRounded)}/đêm`;
+
+  const groupedLine =
+    parts.length > 0
+      ? parts.join(' + ')
+      : isEn
+        ? `${effectiveNights}-night stay`
+        : `Lưu trú ${effectiveNights} đêm`;
+
+  return { groupedLine, avgPerNightLabel };
 }
 
 export default async function ThankYouPage({ searchParams }: Props) {
@@ -197,7 +418,47 @@ export default async function ThankYouPage({ searchParams }: Props) {
     ? settings.cancellationPolicyEn || settings.cancellationPolicy
     : settings.cancellationPolicy || settings.cancellationPolicyEn;
 
-  const comboSegments = parseComboBreakdown(booking.comboBreakdown);
+  const parsedBreakdown = parseBookingBreakdown(
+    booking.comboBreakdown,
+    booking.externalMeta
+  );
+  const comboSegments = parsedBreakdown.segments;
+
+  const checkInParts = getVietnamDateParts(booking.checkIn);
+  const checkOutParts = getVietnamDateParts(booking.checkOut);
+  const calendarNights = diffVietnamCalendarDays(
+    checkInParts.dateStr,
+    checkOutParts.dateStr
+  );
+
+  const derivedNightlyBreakdown: NightlyBreakdownItem[] =
+    parsedBreakdown.nightlyBreakdown.length > 0
+      ? parsedBreakdown.nightlyBreakdown
+      : calendarNights >= 2
+        ? comboSegments
+            .filter(
+              (seg) =>
+                seg.comboCode === 'DAILY' || seg.comboCode === 'OVERNIGHT'
+            )
+            .map((seg) => ({
+              dateStr: seg.startAt
+                ? getVietnamDateParts(new Date(seg.startAt)).dateStr
+                : '',
+              isWeekend: seg.isWeekend,
+              price: seg.price,
+              comboName: isEn ? seg.labelEn : seg.label,
+            }))
+        : [];
+
+  const effectiveNightCount =
+    parsedBreakdown.nightCount && parsedBreakdown.nightCount > 0
+      ? parsedBreakdown.nightCount
+      : derivedNightlyBreakdown.length > 0
+        ? derivedNightlyBreakdown.length
+        : calendarNights;
+  const isMultiNight = effectiveNightCount >= 2;
+  const shortCheckIn = formatVnHmDdMm(booking.checkIn);
+  const shortCheckOut = formatVnHmDdMm(booking.checkOut);
 
   const formattedCheckIn = formatVietnamDateTime(booking.checkIn, locale);
   const formattedCheckOut = formatVietnamDateTime(booking.checkOut, locale);
@@ -226,6 +487,53 @@ export default async function ThankYouPage({ searchParams }: Props) {
   const formattedAmount = formatVnd(roundedAmount);
   const rawAmount = String(roundedAmount);
   const cleanAccountNo = accountNo.replace(/\s+/g, '');
+
+  const segmentsSum = comboSegments.reduce((sum, s) => sum + s.price, 0);
+  const inferredDiffDiscount =
+    segmentsSum - booking.totalPrice >= 1000
+      ? Math.round(segmentsSum - booking.totalPrice)
+      : 0;
+  const effectiveDiscountAmount =
+    booking.discountAmount > 0
+      ? Math.round(booking.discountAmount)
+      : parsedBreakdown.losDiscount && parsedBreakdown.losDiscount.amount > 0
+        ? Math.round(parsedBreakdown.losDiscount.amount)
+        : inferredDiffDiscount;
+  const hasLosOrDiscount = effectiveDiscountAmount > 0;
+  const originalSubtotal =
+    parsedBreakdown.subtotalBeforeDiscount &&
+    parsedBreakdown.subtotalBeforeDiscount > booking.totalPrice
+      ? Math.round(parsedBreakdown.subtotalBeforeDiscount)
+      : hasLosOrDiscount
+        ? Math.round(booking.totalPrice + effectiveDiscountAmount)
+        : null;
+
+  const discountLabel =
+    parsedBreakdown.losDiscount?.label?.trim() ||
+    (parsedBreakdown.losDiscount &&
+    parsedBreakdown.losDiscount.minNights > 0 &&
+    parsedBreakdown.losDiscount.pct > 0
+      ? isEn
+        ? `${parsedBreakdown.losDiscount.minNights}+ nights -${parsedBreakdown.losDiscount.pct}%`
+        : `Ưu đãi ${parsedBreakdown.losDiscount.minNights}+ đêm -${parsedBreakdown.losDiscount.pct}%`
+      : null) ||
+    extractLosLabelFromNote(booking.note) ||
+    (isMultiNight
+      ? isEn
+        ? 'Multi-night discount'
+        : 'Ưu đãi ở dài ngày'
+      : isEn
+        ? 'Discount'
+        : 'Ưu đãi giảm giá');
+
+  const nightlySummary = buildNightlySummary({
+    nightlyBreakdown: derivedNightlyBreakdown,
+    nightCount: effectiveNightCount,
+    netTotalPrice: booking.totalPrice,
+    hasLosDiscount: hasLosOrDiscount,
+    isEn,
+    formatVnd,
+  });
 
   const copyLabel = t('copy');
   const copiedLabel = t('copied');
@@ -268,7 +576,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
       </div>
 
       <div className="container mx-auto px-3 sm:px-4 max-w-2xl">
-        <div className="bg-white p-5 sm:p-8 md:p-10 shadow-lg border border-[#cba858]/20 border-t-4 border-t-[#cba858] rounded-sm relative overflow-hidden">
+        <div className="bg-white p-4 sm:p-8 md:p-10 shadow-lg border border-[#cba858]/20 border-t-4 border-t-[#cba858] rounded-sm relative overflow-hidden">
           {/* Subtle Luxury Corner Accents */}
           <div className="pointer-events-none absolute top-0 left-0 w-10 h-10 sm:w-14 sm:h-14 border-t border-l border-[#cba858]/25 m-2" />
           <div className="pointer-events-none absolute top-0 right-0 w-10 h-10 sm:w-14 sm:h-14 border-t border-r border-[#cba858]/25 m-2" />
@@ -853,8 +1161,8 @@ export default async function ThankYouPage({ searchParams }: Props) {
           )}
 
           {/* 3. Compact Booking Summary Card (BELOW Payment / Status Action) */}
-          <section className="bg-[#FDFBF7] border border-[#cba858]/25 rounded-sm p-4 sm:p-5 text-left space-y-3.5">
-            <div className="flex items-center justify-between gap-2">
+          <section className="bg-[#FDFBF7] border border-[#cba858]/25 rounded-sm p-3.5 sm:p-5 text-left space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#8a6d29]">
                 {isEn ? 'Booking Summary' : 'Chi tiết đặt phòng'}
               </h2>
@@ -865,13 +1173,40 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
             {/* Room & Property */}
             <div>
-              <p className="font-heading text-base sm:text-lg font-semibold text-[#171310] leading-snug">
+              <p className="font-heading text-base sm:text-lg font-semibold text-[#171310] leading-snug break-words">
                 {roomName}
               </p>
-              <p className="text-xs sm:text-sm text-gray-600 mt-0.5">
+              <p className="text-xs sm:text-sm text-gray-600 mt-0.5 break-words">
                 {propertyName}
               </p>
             </div>
+
+            {/* Multi-Night Summary Banner (when booking spans >= 2 nights) */}
+            {isMultiNight && (
+              <div className="bg-[#fcf8ec] border border-[#cba858]/40 rounded-sm px-3 py-2.5 space-y-1 text-xs">
+                <div className="flex items-start gap-2 text-[#171310] font-semibold leading-snug">
+                  <Moon
+                    size={14}
+                    className="text-[#8a6d29] shrink-0 mt-0.5"
+                  />
+                  <span className="min-w-0 break-words">
+                    {isEn
+                      ? `${effectiveNightCount} nights · Check-in ${shortCheckIn} → Check-out ${shortCheckOut}`
+                      : `${effectiveNightCount} đêm · Nhận ${shortCheckIn} → Trả ${shortCheckOut}`}
+                  </span>
+                </div>
+                {nightlySummary && (
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 pl-5 text-[11px] text-[#6e5621]">
+                    <span className="min-w-0 break-words">
+                      {nightlySummary.groupedLine}
+                    </span>
+                    <span className="font-semibold text-[#8a6d29] whitespace-nowrap">
+                      {nightlySummary.avgPerNightLabel}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* VN Check-in -> Check-out */}
             <div className="bg-white border border-[#cba858]/20 rounded-sm px-3 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
@@ -899,26 +1234,44 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
             {/* Guest (Name + Masked Phone only) & Total */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2.5 border-t border-[#cba858]/20">
-              <div>
+              <div className="min-w-0">
                 <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-0.5">
                   {t('guest')}
                 </p>
-                <p className="text-sm font-semibold text-[#171310]">
+                <p className="text-sm font-semibold text-[#171310] break-words">
                   {booking.guest.lastName} {booking.guest.firstName}
                 </p>
                 <p className="text-xs sm:text-sm text-gray-600 font-mono">
                   {maskedPhone}
                 </p>
               </div>
-              <div className="sm:text-right">
+              <div className="min-w-0 sm:text-right">
                 <p className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold mb-0.5">
                   {t('totalPrice')}
                 </p>
-                <p className="font-bold text-[#8a6d29] text-base sm:text-lg">
+                {hasLosOrDiscount && originalSubtotal && (
+                  <p className="text-xs line-through text-gray-400 leading-tight">
+                    {formatVnd(originalSubtotal)}
+                  </p>
+                )}
+                <p className="font-bold text-[#8a6d29] text-base sm:text-lg leading-tight">
                   {formattedAmount}
                 </p>
+                {hasLosOrDiscount && (
+                  <div className="mt-1 flex sm:justify-end">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200 max-w-full">
+                      <Sparkles
+                        size={11}
+                        className="text-emerald-600 shrink-0"
+                      />
+                      <span className="truncate">
+                        {discountLabel} · -{formatVnd(effectiveDiscountAmount)}
+                      </span>
+                    </span>
+                  </div>
+                )}
                 <p
-                  className={`text-xs font-semibold ${
+                  className={`text-xs font-semibold mt-0.5 ${
                     isPaid
                       ? 'text-green-700'
                       : holdExpired
@@ -933,19 +1286,24 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
             {/* Dark-Gold Combo Breakdown (when comboBreakdown exists) */}
             {comboSegments.length > 0 && (
-              <div className="bg-[#171310] text-[#FDFBF7] border border-[#cba858]/40 rounded-sm p-3.5 sm:p-4 space-y-2">
-                <div className="flex items-center justify-between border-b border-[#cba858]/25 pb-2">
+              <div className="bg-[#171310] text-[#FDFBF7] border border-[#cba858]/40 rounded-sm p-3 sm:p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 border-b border-[#cba858]/25 pb-2">
                   <span className="text-[11px] uppercase tracking-[0.14em] text-[#e6c88a] font-semibold inline-flex items-center gap-1.5">
                     <Sparkles size={12} className="text-[#cba858]" />
                     {isEn ? 'Combo Breakdown' : 'Chi tiết gói Combo'}
                   </span>
-                  <span className="text-[10px] text-[#FDFBF7]/60">
-                    {comboSegments.length}{' '}
-                    {isEn
-                      ? comboSegments.length > 1
-                        ? 'segments'
-                        : 'segment'
-                      : 'chặng'}
+                  <span className="text-[10px] text-[#FDFBF7]/60 whitespace-nowrap">
+                    {isMultiNight
+                      ? isEn
+                        ? `${effectiveNightCount} nights`
+                        : `${effectiveNightCount} đêm`
+                      : `${comboSegments.length} ${
+                          isEn
+                            ? comboSegments.length > 1
+                              ? 'segments'
+                              : 'segment'
+                            : 'chặng'
+                        }`}
                   </span>
                 </div>
 
@@ -953,7 +1311,9 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   {comboSegments.map((seg, idx) => {
                     const timeRange =
                       seg.startAt && seg.endAt
-                        ? `${formatVnHm(seg.startAt)}–${formatVnHm(seg.endAt)}`
+                        ? isMultiNight
+                          ? `${formatVnHmDdMm(seg.startAt)} → ${formatVnHmDdMm(seg.endAt)}`
+                          : `${formatVnHm(seg.startAt)}–${formatVnHm(seg.endAt)}`
                         : seg.displayStart && seg.displayEnd
                           ? `${seg.displayStart} → ${seg.displayEnd}`
                           : '';
@@ -992,10 +1352,29 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   })}
                 </div>
 
-                {booking.discountAmount > 0 && (
-                  <div className="pt-2 border-t border-[#cba858]/25 flex justify-between text-xs text-emerald-300">
-                    <span>{isEn ? 'Discount' : 'Giảm giá'}</span>
-                    <span>-{formatVnd(booking.discountAmount)}</span>
+                {hasLosOrDiscount && (
+                  <div className="pt-2 border-t border-[#cba858]/25 space-y-1.5 text-xs">
+                    {originalSubtotal && (
+                      <div className="flex justify-between gap-2 text-[#FDFBF7]/60">
+                        <span>{isEn ? 'Subtotal' : 'Tạm tính'}</span>
+                        <span className="line-through">
+                          {formatVnd(originalSubtotal)}
+                        </span>
+                      </div>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-emerald-300">
+                      <span className="inline-flex items-center gap-1 font-medium">
+                        <Sparkles size={11} className="shrink-0" />
+                        <span>{discountLabel}</span>
+                      </span>
+                      <span className="font-semibold whitespace-nowrap">
+                        -{formatVnd(effectiveDiscountAmount)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-2 pt-1.5 border-t border-[#cba858]/20 font-semibold text-[#e6c88a]">
+                      <span>{isEn ? 'Total payment' : 'Tổng thanh toán'}</span>
+                      <span className="whitespace-nowrap">{formattedAmount}</span>
+                    </div>
                   </div>
                 )}
               </div>
