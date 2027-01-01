@@ -4,7 +4,8 @@ import React, { useState } from 'react';
 import { Calendar, ChevronDown } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { getVietnamTodayStr } from '@/lib/booking';
+import { addDaysToDateStr, getVietnamTodayStr } from '@/lib/booking';
+import type { BookingMode } from '@/components/booking/BookingModeBar';
 
 export interface BookingBarProperty {
   slug: string;
@@ -15,6 +16,7 @@ export interface BookingBarProperty {
 export interface BookingBarInitialValues {
   location?: string;
   bookingType?: string;
+  mode?: BookingMode;
   date?: string;
   checkIn?: string;
   checkOut?: string;
@@ -36,7 +38,17 @@ const GUEST_OPTIONS = ['1', '2', '3', '4', '5', '6'] as const;
 const VI_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'] as const;
 const EN_WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 
-function formatDisplayDate(dateStr: string, isEn: boolean): string {
+const MODE_OPTIONS: ReadonlyArray<{
+  id: BookingMode;
+  labelVi: string;
+  labelEn: string;
+}> = [
+  { id: 'hourly', labelVi: 'Theo giờ', labelEn: 'Hourly' },
+  { id: 'overnight', labelVi: 'Qua đêm', labelEn: 'Overnight' },
+  { id: 'daily', labelVi: 'Nhiều ngày', labelEn: 'Multi-day' },
+] as const;
+
+function formatDisplayDate(dateStr: string, isEn: boolean, compact = false): string {
   if (!DATE_RE.test(dateStr)) return dateStr;
   const [y, m, d] = dateStr.split('-').map(Number);
   const utc = new Date(Date.UTC(y, m - 1, d));
@@ -50,7 +62,18 @@ function formatDisplayDate(dateStr: string, isEn: boolean): string {
   const weekday = isEn ? EN_WEEKDAYS[utc.getUTCDay()] : VI_WEEKDAYS[utc.getUTCDay()];
   const dd = String(d).padStart(2, '0');
   const mm = String(m).padStart(2, '0');
+  if (compact) {
+    return `${weekday}, ${dd}/${mm}`;
+  }
   return `${weekday}, ${dd}/${mm}/${y}`;
+}
+
+function diffNights(startStr: string, endStr: string): number {
+  if (!DATE_RE.test(startStr) || !DATE_RE.test(endStr)) return 1;
+  const [sy, sm, sd] = startStr.split('-').map(Number);
+  const [ey, em, ed] = endStr.split('-').map(Number);
+  const ms = Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd);
+  return Math.max(1, Math.round(ms / 86_400_000));
 }
 
 function resolveInitialCheckIn(raw: string | undefined, today: string): string {
@@ -58,6 +81,28 @@ function resolveInitialCheckIn(raw: string | undefined, today: string): string {
     return raw;
   }
   return today;
+}
+
+function resolveInitialCheckOut(
+  raw: string | undefined,
+  checkIn: string
+): string {
+  if (raw && DATE_RE.test(raw) && raw > checkIn) {
+    return raw;
+  }
+  return addDaysToDateStr(checkIn, 1);
+}
+
+function resolveInitialMode(
+  mode?: BookingMode,
+  bookingType?: string
+): BookingMode {
+  if (mode === 'hourly' || mode === 'overnight' || mode === 'daily') {
+    return mode;
+  }
+  if (bookingType === 'OVERNIGHT') return 'overnight';
+  if (bookingType === 'DAILY') return 'daily';
+  return 'hourly';
 }
 
 function resolveInitialGuests(
@@ -89,25 +134,41 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
   const today = getVietnamTodayStr();
   const initialDateRaw = initialValues?.checkIn || initialValues?.date;
   const initialCheckIn = resolveInitialCheckIn(initialDateRaw, today);
+  const initialCheckOut = resolveInitialCheckOut(
+    initialValues?.checkOut,
+    initialCheckIn
+  );
+  const initialMode = resolveInitialMode(
+    initialValues?.mode,
+    initialValues?.bookingType
+  );
   const initialGuests = resolveInitialGuests(
     initialValues?.guests,
     initialValues?.adults,
     initialValues?.children
   );
 
+  const [mode, setMode] = useState<BookingMode>(initialMode);
   const [location, setLocation] = useState(initialValues?.location || 'all');
   const [checkIn, setCheckIn] = useState(initialCheckIn);
+  const [checkOut, setCheckOut] = useState(initialCheckOut);
   const [guests, setGuests] = useState(initialGuests);
 
   const initLocation = initialValues?.location;
+  const initMode = initialValues?.mode;
+  const initBookingType = initialValues?.bookingType;
   const initDate = initialValues?.checkIn ?? initialValues?.date;
+  const initCheckOut = initialValues?.checkOut;
   const initGuests = initialValues?.guests;
   const initAdults = initialValues?.adults;
   const initChildren = initialValues?.children;
 
   const initKey = [
     initLocation ?? '',
+    initMode ?? '',
+    initBookingType ?? '',
     initDate ?? '',
+    initCheckOut ?? '',
     initGuests ?? '',
     initAdults ?? '',
     initChildren ?? '',
@@ -119,7 +180,10 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
     setPrevInitKey(initKey);
     const hasAnyInit =
       initLocation !== undefined ||
+      initMode !== undefined ||
+      initBookingType !== undefined ||
       initDate !== undefined ||
+      initCheckOut !== undefined ||
       initGuests !== undefined ||
       initAdults !== undefined ||
       initChildren !== undefined;
@@ -128,8 +192,18 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
       if (initLocation !== undefined) {
         setLocation(initLocation || 'all');
       }
+      if (initMode !== undefined || initBookingType !== undefined) {
+        setMode(resolveInitialMode(initMode, initBookingType));
+      }
+      const nextCheckIn =
+        initDate !== undefined
+          ? resolveInitialCheckIn(initDate, currentToday)
+          : checkIn;
       if (initDate !== undefined) {
-        setCheckIn(resolveInitialCheckIn(initDate, currentToday));
+        setCheckIn(nextCheckIn);
+      }
+      if (initCheckOut !== undefined || initDate !== undefined) {
+        setCheckOut(resolveInitialCheckOut(initCheckOut, nextCheckIn));
       }
       if (
         initGuests !== undefined ||
@@ -146,18 +220,55 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
   const isEn = locale === 'en';
   const t = useTranslations('BookingBar');
 
+  const minCheckOut = addDaysToDateStr(checkIn, 1);
+  const effectiveCheckOut = checkOut > checkIn ? checkOut : minCheckOut;
+  const nightsCount = diffNights(checkIn, effectiveCheckOut);
+
+  const handleCheckInChange = (nextDate: string) => {
+    const safeNext = nextDate && nextDate >= today ? nextDate : today;
+    setCheckIn(safeNext);
+    if (checkOut <= safeNext) {
+      setCheckOut(addDaysToDateStr(safeNext, 1));
+    }
+  };
+
+  const handleCheckOutChange = (nextDate: string) => {
+    if (nextDate && nextDate > checkIn) {
+      setCheckOut(nextDate);
+    } else {
+      setCheckOut(addDaysToDateStr(checkIn, 1));
+    }
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    const safeDate = DATE_RE.test(checkIn) && checkIn >= today ? checkIn : today;
+    const safeCheckIn =
+      DATE_RE.test(checkIn) && checkIn >= today ? checkIn : today;
+    const safeCheckOut =
+      mode === 'daily'
+        ? DATE_RE.test(checkOut) && checkOut > safeCheckIn
+          ? checkOut
+          : addDaysToDateStr(safeCheckIn, 1)
+        : addDaysToDateStr(safeCheckIn, 1);
+
     const searchParams = new URLSearchParams({
+      mode,
+      property: location,
       location,
-      date: safeDate,
-      checkIn: safeDate,
+      date: safeCheckIn,
+      checkIn: safeCheckIn,
+      checkOut: safeCheckOut,
       guests,
       adults: guests,
       children: '0',
     });
+
+    if (mode === 'overnight') {
+      searchParams.set('bookingType', 'OVERNIGHT');
+    } else if (mode === 'daily') {
+      searchParams.set('bookingType', 'DAILY');
+    }
 
     router.push(`/search?${searchParams.toString()}`);
   };
@@ -172,142 +283,242 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
     return `${value} khách`;
   };
 
+  const isDailyMode = mode === 'daily';
+
   return (
-    <div className="relative z-30 w-full bg-white shadow-2xl border-t-2 border-primary-gold font-sans">
+    <div className="relative z-30 w-full bg-[#FDFBF7] shadow-2xl border-t-2 border-[#cba858] font-sans overflow-x-clip">
       <div className="container mx-auto px-4 md:px-8">
         <form
           onSubmit={handleSubmit}
-          className="flex flex-col lg:flex-row items-stretch lg:items-center py-4 lg:py-0"
+          className="flex flex-col py-4 lg:py-4"
         >
-          {/* Title Header */}
-          <div className="flex items-center gap-2 py-2.5 lg:py-6 lg:pr-6 xl:pr-8 lg:border-r border-gray-200 shrink-0 justify-center lg:justify-start">
-            <span className="text-primary-gold text-xs">◆</span>
-            <h3 className="text-xs md:text-sm font-semibold tracking-[0.18em] text-[#332b20] uppercase font-heading">
-              {t('title')}
-            </h3>
-          </div>
-
-          {/* 3 Core Fields */}
-          <div className="flex-1 grid grid-cols-2 md:grid-cols-3 lg:flex lg:items-center gap-3 sm:gap-4 lg:gap-6 xl:gap-8 lg:px-6 xl:px-8 py-3 lg:py-5">
-            {/* Cơ sở / Location */}
-            <div className="col-span-2 md:col-span-1 flex-1 min-w-0 lg:min-w-[160px]">
-              <label
-                htmlFor="bookingbar-location"
-                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-0.5"
-              >
-                {isEn ? 'Property' : 'Cơ sở'}
-              </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors">
-                <select
-                  id="bookingbar-location"
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                  className="w-full text-base md:text-sm min-h-[44px] text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
-                >
-                  <option value="all">
-                    {isEn ? 'All properties' : 'Tất cả cơ sở'}
-                  </option>
-                  {properties && properties.length > 0 ? (
-                    properties.map((p) => (
-                      <option key={p.slug} value={p.slug}>
-                        {isEn && p.nameEn ? p.nameEn : p.name}
-                      </option>
-                    ))
-                  ) : (
-                    <>
-                      <option value="dao-tan">{t('daoTan')}</option>
-                      <option value="thuy-khue">{t('thuyKhue')}</option>
-                      <option value="doi-can">{t('doiCan')}</option>
-                    </>
-                  )}
-                </select>
-                <ChevronDown
-                  size={16}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-                />
-              </div>
+          {/* Compact Top Strip: Title + Mode Pill */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 pb-3 border-b border-[#e8dfd0]">
+            <div className="flex items-center gap-2 justify-center sm:justify-start shrink-0">
+              <span className="text-[#cba858] text-xs" aria-hidden="true">
+                ◆
+              </span>
+              <h3 className="text-xs md:text-sm font-semibold tracking-[0.18em] text-[#171310] uppercase font-heading">
+                {t('title')}
+              </h3>
             </div>
 
-            {/* Divider */}
-            <div className="hidden lg:block w-[1px] h-9 bg-gray-200" />
-
-            {/* Ngày / Date */}
-            <div className="col-span-1 flex-1 min-w-0 lg:min-w-[150px]">
-              <label
-                htmlFor="bookingbar-date"
-                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-0.5"
-              >
-                {isEn ? 'Date' : 'Ngày'}
-              </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors">
-                <div
-                  aria-hidden="true"
-                  className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.02em] sm:tracking-normal text-text-dark font-medium select-none pointer-events-none"
-                >
-                  <span className="truncate">
-                    {formatDisplayDate(checkIn, isEn)}
-                  </span>
-                  <Calendar size={14} className="text-gray-400 shrink-0" />
-                </div>
-                <input
-                  id="bookingbar-date"
-                  type="date"
-                  value={checkIn}
-                  min={today}
-                  onChange={(e) => setCheckIn(e.target.value || today)}
-                  onClick={(e) => {
-                    try {
-                      e.currentTarget.showPicker?.();
-                    } catch {
-                      // Fallback to browser default date picker behavior
-                    }
-                  }}
-                  className="absolute inset-0 w-full h-full opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Divider */}
-            <div className="hidden lg:block w-[1px] h-9 bg-gray-200" />
-
-            {/* Số khách / Guests */}
-            <div className="col-span-1 flex-1 min-w-0 lg:min-w-[130px]">
-              <label
-                htmlFor="bookingbar-guests"
-                className="block text-[10px] md:text-[11px] font-bold text-primary-gold uppercase tracking-wider mb-0.5"
-              >
-                {isEn ? 'Guests' : 'Số khách'}
-              </label>
-              <div className="relative border-b border-gray-300 hover:border-primary-gold focus-within:border-primary-gold transition-colors">
-                <select
-                  id="bookingbar-guests"
-                  value={guests}
-                  onChange={(e) => setGuests(e.target.value)}
-                  className="w-full text-base md:text-sm min-h-[44px] text-text-dark font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
-                >
-                  {GUEST_OPTIONS.map((value) => (
-                    <option key={value} value={value}>
-                      {formatGuestOptionLabel(value)}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown
-                  size={16}
-                  className="absolute right-0 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Submit CTA */}
-          <div className="lg:pl-6 pt-2 lg:pt-0 flex justify-center lg:justify-end">
-            <button
-              type="submit"
-              className="w-full lg:w-auto min-h-[48px] px-8 py-3 bg-primary-gold hover:bg-[#b09349] text-white text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center"
+            <div
+              role="radiogroup"
+              aria-label={isEn ? 'Booking mode' : 'Hình thức đặt phòng'}
+              className="inline-flex w-full sm:w-auto items-center rounded-full border border-[#e8dfd0] bg-white p-0.5 shadow-[0_1px_2px_rgba(23,19,16,0.04)] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {isEn ? 'Find Rooms' : 'Tìm phòng trống'}
-            </button>
+              {MODE_OPTIONS.map((option) => {
+                const isActive = mode === option.id;
+                return (
+                  <button
+                    key={option.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    onClick={() => setMode(option.id)}
+                    className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] rounded-full px-3.5 sm:px-4 text-xs font-semibold tracking-[0.02em] transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                      isActive
+                        ? 'bg-[#171310] text-[#FDFBF7] shadow-xs'
+                        : 'text-[#6e5417] hover:text-[#171310] hover:bg-[#FAF6EE]'
+                    }`}
+                  >
+                    {isEn ? option.labelEn : option.labelVi}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Core Fields + Submit CTA */}
+          <div className="flex flex-col lg:flex-row items-stretch lg:items-center pt-3 lg:pt-3.5 gap-3 lg:gap-0">
+            <div className="flex-1 grid grid-cols-2 md:grid-cols-3 lg:flex lg:items-center gap-3 sm:gap-4 lg:gap-6 xl:gap-8">
+              {/* Cơ sở / Property */}
+              <div className="col-span-2 md:col-span-1 flex-1 min-w-0 lg:min-w-[160px]">
+                <label
+                  htmlFor="bookingbar-location"
+                  className="block text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                >
+                  {isEn ? 'Property' : 'Cơ sở'}
+                </label>
+                <div className="relative border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
+                  <select
+                    id="bookingbar-location"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    className="w-full text-base md:text-sm min-h-[44px] text-[#171310] font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
+                  >
+                    <option value="all">
+                      {isEn ? 'All properties' : 'Tất cả cơ sở'}
+                    </option>
+                    {properties && properties.length > 0 ? (
+                      properties.map((p) => (
+                        <option key={p.slug} value={p.slug}>
+                          {isEn && p.nameEn ? p.nameEn : p.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <option value="dao-tan">{t('daoTan')}</option>
+                        <option value="thuy-khue">{t('thuyKhue')}</option>
+                        <option value="doi-can">{t('doiCan')}</option>
+                      </>
+                    )}
+                  </select>
+                  <ChevronDown
+                    size={16}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 text-[#6e5417]/70 pointer-events-none"
+                  />
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="hidden lg:block w-[1px] h-9 bg-[#e8dfd0]" />
+
+              {/* Ngày nhận / Date */}
+              <div className="col-span-1 flex-1 min-w-0 lg:min-w-[140px]">
+                <label
+                  htmlFor="bookingbar-date"
+                  className="block text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                >
+                  {isDailyMode
+                    ? isEn
+                      ? 'Check-in'
+                      : 'Nhận phòng'
+                    : mode === 'overnight'
+                      ? isEn
+                        ? 'Check-in (22:00)'
+                        : 'Ngày nhận (22h)'
+                      : isEn
+                        ? 'Date'
+                        : 'Ngày'}
+                </label>
+                <div className="relative border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
+                  <div
+                    aria-hidden="true"
+                    className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.02em] sm:tracking-normal text-[#171310] font-medium select-none pointer-events-none"
+                  >
+                    <span className="truncate">
+                      {formatDisplayDate(checkIn, isEn, isDailyMode)}
+                    </span>
+                    <Calendar
+                      size={14}
+                      className="text-[#6e5417]/70 shrink-0"
+                    />
+                  </div>
+                  <input
+                    id="bookingbar-date"
+                    type="date"
+                    value={checkIn}
+                    min={today}
+                    onChange={(e) => handleCheckInChange(e.target.value)}
+                    onClick={(e) => {
+                      try {
+                        e.currentTarget.showPicker?.();
+                      } catch {
+                        // Fallback to browser default date picker behavior
+                      }
+                    }}
+                    className="absolute inset-0 w-full h-full opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
+                    required
+                  />
+                </div>
+              </div>
+
+              {/* Optional Check-out date when Multi-day ("Nhiều ngày") is selected */}
+              {isDailyMode && (
+                <>
+                  <div className="hidden lg:block w-[1px] h-9 bg-[#e8dfd0]" />
+                  <div className="col-span-1 flex-1 min-w-0 lg:min-w-[140px]">
+                    <label
+                      htmlFor="bookingbar-checkout"
+                      className="flex items-center justify-between gap-1 text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                    >
+                      <span>{isEn ? 'Check-out' : 'Trả phòng'}</span>
+                      <span className="rounded-full bg-[#cba858]/20 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[#6e5417]">
+                        {nightsCount}{' '}
+                        {isEn ? (nightsCount === 1 ? 'night' : 'nights') : 'đêm'}
+                      </span>
+                    </label>
+                    <div className="relative border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
+                      <div
+                        aria-hidden="true"
+                        className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.02em] sm:tracking-normal text-[#171310] font-medium select-none pointer-events-none"
+                      >
+                        <span className="truncate">
+                          {formatDisplayDate(effectiveCheckOut, isEn, true)}
+                        </span>
+                        <Calendar
+                          size={14}
+                          className="text-[#6e5417]/70 shrink-0"
+                        />
+                      </div>
+                      <input
+                        id="bookingbar-checkout"
+                        type="date"
+                        value={effectiveCheckOut}
+                        min={minCheckOut}
+                        onChange={(e) => handleCheckOutChange(e.target.value)}
+                        onClick={(e) => {
+                          try {
+                            e.currentTarget.showPicker?.();
+                          } catch {
+                            // Fallback to browser default date picker behavior
+                          }
+                        }}
+                        className="absolute inset-0 w-full h-full opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
+                        required
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Divider */}
+              <div className="hidden lg:block w-[1px] h-9 bg-[#e8dfd0]" />
+
+              {/* Số khách / Guests */}
+              <div
+                className={`${
+                  isDailyMode ? 'col-span-2 md:col-span-3 lg:col-span-1' : 'col-span-1'
+                } flex-1 min-w-0 lg:min-w-[125px]`}
+              >
+                <label
+                  htmlFor="bookingbar-guests"
+                  className="block text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                >
+                  {isEn ? 'Guests' : 'Số khách'}
+                </label>
+                <div className="relative border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
+                  <select
+                    id="bookingbar-guests"
+                    value={guests}
+                    onChange={(e) => setGuests(e.target.value)}
+                    className="w-full text-base md:text-sm min-h-[44px] text-[#171310] font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
+                  >
+                    {GUEST_OPTIONS.map((value) => (
+                      <option key={value} value={value}>
+                        {formatGuestOptionLabel(value)}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={16}
+                    className="absolute right-0 top-1/2 -translate-y-1/2 text-[#6e5417]/70 pointer-events-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Submit CTA */}
+            <div className="lg:pl-6 pt-1 lg:pt-0 flex justify-center lg:justify-end">
+              <button
+                type="submit"
+                className="w-full lg:w-auto min-h-[48px] px-8 py-3 bg-[#171310] hover:bg-[#2a221c] text-[#FDFBF7] border border-[#cba858]/40 text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center"
+              >
+                {isEn ? 'Find Rooms' : 'Tìm phòng trống'}
+              </button>
+            </div>
           </div>
         </form>
       </div>
