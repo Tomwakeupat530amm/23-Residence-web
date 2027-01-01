@@ -112,7 +112,8 @@ export default async function AdminDashboard() {
 
   const [
     monthlyPaidAgg,
-    occupiedRooms,
+    todayOccupiedBookings,
+    manuallyOccupiedRooms,
     activeRooms,
     pendingBookingsCount,
     cleaningRoomsCount,
@@ -129,11 +130,23 @@ export default async function AdminDashboard() {
         checkIn: { gte: monthStart, lte: monthEnd },
       },
     }),
-    // 2a. Phòng đang ở
-    prisma.room.count({
-      where: { status: 'OCCUPIED' },
+    // 2a. Phòng đang có đơn lưu trú hoạt động hôm nay (VN time, loại trừ phòng bảo trì)
+    prisma.booking.findMany({
+      where: {
+        status: { in: ['CONFIRMED', 'CHECKED_IN'] },
+        checkIn: { lte: todayEnd },
+        checkOut: { gt: todayStart },
+        room: { status: { not: 'MAINTENANCE' } },
+      },
+      select: { roomId: true },
+      distinct: ['roomId'],
     }),
-    // 2b. Tổng phòng đang hoạt động (không bảo trì)
+    // 2b. Phòng được đánh dấu thủ công đang ở
+    prisma.room.findMany({
+      where: { status: 'OCCUPIED' },
+      select: { id: true },
+    }),
+    // 2c. Tổng phòng đang hoạt động (không bảo trì)
     prisma.room.count({
       where: { status: { not: 'MAINTENANCE' } },
     }),
@@ -167,6 +180,12 @@ export default async function AdminDashboard() {
       include: { room: { include: { property: true } }, guest: true },
     }),
   ]);
+
+  const occupiedRoomIds = new Set<string>([
+    ...todayOccupiedBookings.map((b) => b.roomId),
+    ...manuallyOccupiedRooms.map((r) => r.id),
+  ]);
+  const occupiedRooms = occupiedRoomIds.size;
 
   const monthlyPaidRevenue = monthlyPaidAgg._sum.totalPrice ?? 0;
   const monthlyPaidCount = monthlyPaidAgg._count._all;
