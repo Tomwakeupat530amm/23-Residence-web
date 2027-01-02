@@ -149,6 +149,25 @@ export function parseVietnamDateTime(dateStr: string, timeStr: string): Date {
   return dt;
 }
 
+export function getVietnamMonthBounds(year: number, month: number): {
+  start: Date;
+  end: Date;
+  daysInMonth: number;
+  startStr: string;
+  endStr: string;
+} {
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const yearStr = String(year).padStart(4, '0');
+  const monthStr = String(month).padStart(2, '0');
+  const startStr = `${yearStr}-${monthStr}-01`;
+  const endStr = `${yearStr}-${monthStr}-${String(daysInMonth).padStart(2, '0')}`;
+  const start = parseVietnamDateTime(startStr, '00:00');
+  const end = new Date(
+    parseVietnamDateTime(endStr, '23:59').getTime() + 59_999
+  );
+  return { start, end, daysInMonth, startStr, endStr };
+}
+
 export function isVietnamWeekend(date: Date): boolean {
   const dow = getVietnamDateParts(date).dayOfWeek;
   return dow === 0 || dow === 6;

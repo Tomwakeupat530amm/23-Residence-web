@@ -3,25 +3,26 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import BookingTable from './BookingTable';
 import AddBookingModal from './AddBookingModal';
-import { getVietnamTodayStr, parseVietnamDateTime } from '@/lib/booking';
+import {
+  getVietnamMonthBounds,
+  getVietnamTodayStr,
+  parseVietnamDateTime,
+} from '@/lib/booking';
 
 export const dynamic = 'force-dynamic';
 
-function getVietnamMonthBounds(year: number, month: number): {
-  start: Date;
-  end: Date;
-} {
-  const yearStr = String(year).padStart(4, '0');
-  const monthStr = String(month).padStart(2, '0');
-  const lastDayOfMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  const start = parseVietnamDateTime(`${yearStr}-${monthStr}-01`, '00:00');
-  const end = new Date(
-    parseVietnamDateTime(
-      `${yearStr}-${monthStr}-${String(lastDayOfMonth).padStart(2, '0')}`,
-      '23:59'
-    ).getTime() + 59_999
-  );
-  return { start, end };
+const DATE_PARAM_REGEX = /^\d{4}-\d{2}-\d{2}$/;
+
+function parseValidDateParam(value: unknown): string {
+  if (typeof value !== 'string' || !DATE_PARAM_REGEX.test(value)) {
+    return '';
+  }
+  try {
+    parseVietnamDateTime(value, '00:00');
+    return value;
+  } catch {
+    return '';
+  }
 }
 
 type Props = {
@@ -32,8 +33,11 @@ export default async function BookingsPage({ searchParams }: Props) {
   const params = await searchParams;
   const statusFilter = typeof params.status === 'string' ? params.status : undefined;
   const propertyFilter = typeof params.property === 'string' ? params.property : undefined;
-  const timeFilter = typeof params.time === 'string' ? params.time : undefined; // 'THIS_MONTH', 'LAST_MONTH', 'ALL'
+  const timeFilter = typeof params.time === 'string' ? params.time : undefined; // Legacy: 'THIS_MONTH', 'LAST_MONTH', 'ALL'
   const searchQuery = typeof params.q === 'string' ? params.q : '';
+
+  const rawFrom = parseValidDateParam(params.from);
+  const rawTo = parseValidDateParam(params.to);
 
   // Build prisma query
   const whereClause: Prisma.BookingWhereInput = {};
@@ -45,7 +49,29 @@ export default async function BookingsPage({ searchParams }: Props) {
     whereClause.room = { propertyId: propertyFilter };
   }
 
-  if (timeFilter === 'THIS_MONTH' || timeFilter === 'LAST_MONTH') {
+  let resolvedFromDate = '';
+  let resolvedToDate = '';
+
+  if (rawFrom || rawTo) {
+    if (rawFrom && rawTo && rawFrom > rawTo) {
+      resolvedFromDate = rawTo;
+      resolvedToDate = rawFrom;
+    } else {
+      resolvedFromDate = rawFrom;
+      resolvedToDate = rawTo;
+    }
+
+    const checkInFilter: Prisma.DateTimeFilter = {};
+    if (resolvedFromDate) {
+      checkInFilter.gte = parseVietnamDateTime(resolvedFromDate, '00:00');
+    }
+    if (resolvedToDate) {
+      checkInFilter.lte = new Date(
+        parseVietnamDateTime(resolvedToDate, '23:59').getTime() + 59_999
+      );
+    }
+    whereClause.checkIn = checkInFilter;
+  } else if (timeFilter === 'THIS_MONTH' || timeFilter === 'LAST_MONTH') {
     const todayStr = getVietnamTodayStr();
     const [yearStr, monthStr] = todayStr.split('-');
     const currentYear = Number(yearStr);
@@ -62,7 +88,12 @@ export default async function BookingsPage({ searchParams }: Props) {
           : currentMonth - 1
         : currentMonth;
 
-    const { start, end } = getVietnamMonthBounds(targetYear, targetMonth);
+    const { start, end, startStr, endStr } = getVietnamMonthBounds(
+      targetYear,
+      targetMonth
+    );
+    resolvedFromDate = startStr;
+    resolvedToDate = endStr;
     whereClause.checkIn = { gte: start, lte: end };
   }
 
@@ -111,7 +142,8 @@ export default async function BookingsPage({ searchParams }: Props) {
         properties={properties}
         currentStatus={statusFilter || 'ALL'}
         currentProperty={propertyFilter || 'ALL'}
-        currentTime={timeFilter || 'ALL'}
+        initialFromDate={resolvedFromDate}
+        initialToDate={resolvedToDate}
         initialSearch={searchQuery}
       />
     </div>
