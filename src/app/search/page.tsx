@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { prisma } from '@/lib/prisma';
 import { ensureDayladauFresh } from '@/lib/dayladau';
@@ -447,21 +448,24 @@ export default async function SearchPage({ searchParams }: Props) {
 
   return (
     <div className="min-h-screen bg-[#FDFBF7] pt-20 md:pt-24 pb-16 overflow-x-clip">
-      <div className="-my-3">
+      <div className="-mt-2 mb-1 sm:-mt-1 sm:mb-2">
         <BookingProgress currentStep={1} />
       </div>
 
-      <div className="container mx-auto px-4 md:px-8 max-w-6xl">
+      <div className="container mx-auto px-3 sm:px-6 md:px-8 max-w-6xl">
         {/* Clean Minimalist Header */}
-        <div className="flex items-center justify-between gap-4 mb-5 pb-3.5 border-b border-[#cba858]/25">
-          <h1 className="text-2xl md:text-3xl font-heading text-[#171310] tracking-wide">
+        <div className="flex items-center justify-between gap-2.5 sm:gap-4 mb-4 sm:mb-5 pb-3 sm:pb-3.5 border-b border-[#cba858]/25">
+          <h1 className="text-2xl sm:text-3xl font-heading text-[#171310] tracking-wide leading-tight min-w-0">
             {isEn ? 'Choose an Available Room' : 'Chọn phòng trống'}
           </h1>
           <Link
             href="/"
-            className="px-3.5 py-2 border border-[#cba858]/50 text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-200 text-xs uppercase tracking-wider font-semibold rounded-md shrink-0"
+            aria-label={t('backToHome')}
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2.5 sm:px-3.5 py-2 border border-[#cba858]/50 text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] active:scale-[0.98] touch-manipulation transition-all duration-200 text-[11px] sm:text-xs uppercase tracking-wider font-semibold rounded-lg shrink-0 whitespace-nowrap"
           >
-            {t('backToHome')}
+            <ArrowLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">{isEn ? 'Home' : 'Trang chủ'}</span>
+            <span className="hidden sm:inline">{t('backToHome')}</span>
           </Link>
         </div>
 
