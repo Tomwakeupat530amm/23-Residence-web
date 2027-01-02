@@ -333,13 +333,13 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
   if (!bookingId) {
     return (
-      <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
+      <div className="min-h-screen bg-[#FDFBF7] pt-12 sm:pt-20 pb-[max(2.5rem,env(safe-area-inset-bottom))] px-4 text-center overflow-x-clip">
         <h1 className="text-2xl font-heading text-[#171310] mb-6">
           {t('missingBookingId')}
         </h1>
         <Link
           href="/"
-          className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
+          className="inline-flex min-h-[48px] items-center justify-center px-6 py-3 bg-[#171310] text-[#e6c88a] uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300 touch-manipulation"
         >
           {isEn ? 'Back to Home' : 'Về trang chủ'}
         </Link>
@@ -362,13 +362,13 @@ export default async function ThankYouPage({ searchParams }: Props) {
 
   if (!booking) {
     return (
-      <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
+      <div className="min-h-screen bg-[#FDFBF7] pt-12 sm:pt-20 pb-[max(2.5rem,env(safe-area-inset-bottom))] px-4 text-center overflow-x-clip">
         <h1 className="text-2xl font-heading text-[#171310] mb-6">
           {t('notFound')}
         </h1>
         <Link
           href="/"
-          className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
+          className="inline-flex min-h-[48px] items-center justify-center px-6 py-3 bg-[#171310] text-[#e6c88a] uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300 touch-manipulation"
         >
           {isEn ? 'Back to Home' : 'Về trang chủ'}
         </Link>
@@ -536,7 +536,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
   });
 
   const copyLabel = t('copy');
-  const copiedLabel = t('copied');
+  const copiedLabel = isEn ? 'Copied' : 'Đã chép';
 
   const roomName =
     isEn && booking.room.nameEn ? booking.room.nameEn : booking.room.name;
@@ -570,13 +570,13 @@ export default async function ThankYouPage({ searchParams }: Props) {
         : 'Chờ thanh toán';
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-3 sm:pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] font-sans">
+    <div className="min-h-screen bg-[#FDFBF7] pt-2.5 sm:pt-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] font-sans overflow-x-clip">
       <div className="hidden sm:block">
         <BookingProgress currentStep={3} />
       </div>
 
       <div className="container mx-auto px-3 sm:px-4 max-w-2xl">
-        <div className="bg-white p-4 sm:p-8 md:p-10 shadow-lg border border-[#cba858]/20 border-t-4 border-t-[#cba858] rounded-sm relative overflow-hidden">
+        <div className="bg-white p-3.5 sm:p-8 md:p-10 shadow-lg border border-[#cba858]/20 border-t-4 border-t-[#cba858] rounded-sm relative overflow-hidden">
           {/* Subtle Luxury Corner Accents */}
           <div className="pointer-events-none absolute top-0 left-0 w-10 h-10 sm:w-14 sm:h-14 border-t border-l border-[#cba858]/25 m-2" />
           <div className="pointer-events-none absolute top-0 right-0 w-10 h-10 sm:w-14 sm:h-14 border-t border-r border-[#cba858]/25 m-2" />
@@ -641,7 +641,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
           </div>
 
           {/* Compact Booking Code Bar right in view */}
-          <div className="mt-3.5 mb-4 sm:mb-5 bg-[#FDFBF7] border border-[#cba858]/30 rounded-sm px-3 py-2 flex items-center justify-between gap-2 text-left">
+          <div className="mt-3 mb-3.5 sm:mt-3.5 sm:mb-5 bg-[#FDFBF7] border border-[#cba858]/30 rounded-sm px-3 py-1.5 sm:py-2 flex items-center justify-between gap-2 text-left">
             <div className="min-w-0 flex-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold shrink-0">
                 {isEn ? 'Booking ID' : 'Mã đơn'}:
@@ -662,8 +662,8 @@ export default async function ThankYouPage({ searchParams }: Props) {
           {/* 2. Primary Action Block (ABOVE Booking Summary for instant mobile action) */}
           {!isPaid && !holdExpired ? (
             activeQrUrl ? (
-              <section className="bg-[#fcf8ec] border border-[#cba858]/45 rounded-sm p-4 sm:p-5 text-left mb-5 sm:mb-6">
-                <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e6d093]/70">
+              <section className="bg-[#fcf8ec] border border-[#cba858]/45 rounded-sm p-3.5 sm:p-5 text-left mb-5 sm:mb-6">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/70">
                   <h2 className="min-w-0 font-heading text-sm sm:text-base font-semibold text-[#171310] uppercase tracking-wider">
                     {isUsingCustomQr
                       ? isEn
@@ -678,9 +678,20 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   </span>
                 </div>
 
-                {/* Above-the-fold Essential Booking Snapshot inside QR card */}
-                <div className="mt-3 bg-white border border-[#e6d093]/80 rounded-sm p-3 space-y-2.5 text-xs sm:text-sm">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* Compact 2-line Booking Snapshot on phones so QR stays ABOVE THE FOLD */}
+                <div className="sm:hidden mt-2.5 bg-white border border-[#e6d093]/80 rounded-sm px-2.5 py-2 text-xs space-y-0.5">
+                  <p className="font-semibold text-[#171310] truncate">
+                    {roomName}
+                    <span className="font-normal text-gray-500"> · {propertyName}</span>
+                  </p>
+                  <p className="text-[11px] text-gray-600 truncate">
+                    {shortCheckIn} → {shortCheckOut} · {guestFullName} ({maskedPhone})
+                  </p>
+                </div>
+
+                {/* Rich 2-column Booking Snapshot on sm+ */}
+                <div className="hidden sm:block mt-3 bg-white border border-[#e6d093]/80 rounded-sm p-3 space-y-2.5 text-sm">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div className="min-w-0">
                       <span className="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                         {isEn ? 'Guest & Phone' : 'Khách hàng & SĐT'}
@@ -692,7 +703,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                         {maskedPhone}
                       </p>
                     </div>
-                    <div className="min-w-0 sm:text-right">
+                    <div className="min-w-0 text-right">
                       <span className="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                         {isEn ? 'Room & Branch' : 'Phòng & Cơ sở'}
                       </span>
@@ -705,7 +716,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[#e6d093]/50 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                  <div className="pt-2 border-t border-[#e6d093]/50 flex items-center justify-between gap-1.5">
                     <div className="min-w-0">
                       <span className="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                         {isEn ? 'Check-in (VN)' : 'Giờ nhận phòng (VN)'}
@@ -716,9 +727,9 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     </div>
                     <ArrowRight
                       size={14}
-                      className="hidden sm:block text-[#cba858] shrink-0"
+                      className="text-[#cba858] shrink-0"
                     />
-                    <div className="min-w-0 sm:text-right">
+                    <div className="min-w-0 text-right">
                       <span className="block text-[10px] uppercase tracking-wider text-gray-500 font-semibold">
                         {isEn ? 'Check-out (VN)' : 'Giờ trả phòng (VN)'}
                       </span>
@@ -729,8 +740,8 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-[216px_1fr] gap-4 items-center mt-3.5">
-                  {/* QR Code */}
+                <div className="grid grid-cols-1 sm:grid-cols-[216px_1fr] gap-3.5 sm:gap-4 items-center mt-3">
+                  {/* QR Code — centered, crisp quiet-zone, zero cropping */}
                   <div className="flex flex-col items-center">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
@@ -742,14 +753,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
                             : 'Mã QR thanh toán'
                           : 'VietQR'
                       }
-                      className="w-48 sm:w-52 max-w-full h-auto rounded-md border border-[#e6d093] bg-white p-1.5 shadow-sm"
+                      className="w-[200px] sm:w-52 max-w-[78vw] h-auto object-contain rounded-md border border-[#e6d093] bg-white p-2 shadow-sm"
                     />
                     <a
                       href={activeQrUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       download={`qr-${booking.id}.png`}
-                      className="mt-2.5 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 py-2.5 rounded-sm bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] text-xs font-semibold tracking-wide transition-all"
+                      className="mt-2.5 w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 py-2.5 rounded-sm bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] text-xs font-semibold tracking-wide transition-all touch-manipulation"
                     >
                       <Download size={15} className="shrink-0" />
                       <span>
@@ -763,8 +774,8 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     </p>
                   </div>
 
-                  {/* Transfer Info + 1-Tap Copy Buttons */}
-                  <div className="min-w-0 space-y-2.5 text-sm">
+                  {/* Transfer Info + 1-Tap Copy Buttons (>= 44px tap targets) */}
+                  <div className="min-w-0 space-y-2 text-sm">
                     {(bankId || accountName) && (
                       <div className="flex flex-wrap items-center justify-between gap-1 pb-1.5 border-b border-[#e6d093]/60 text-xs">
                         {bankId && (
@@ -781,7 +792,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     )}
 
                     {accountNo && (
-                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50">
+                      <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50 min-h-[48px]">
                         <div className="min-w-0 flex-1">
                           <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
                             {isEn ? 'Account No.' : 'STK'}
@@ -800,12 +811,12 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50">
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50 min-h-[48px]">
                       <div className="min-w-0 flex-1">
                         <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
-                          {isEn ? 'Total Amount' : 'Tổng tiền'}
+                          {isEn ? 'Amount' : 'Số tiền'}
                         </span>
-                        <span className="block text-sm sm:text-base font-bold text-red-700 break-words">
+                        <span className="block text-sm sm:text-base font-bold text-red-700 tabular-nums break-words">
                           {formattedAmount}
                         </span>
                       </div>
@@ -818,12 +829,12 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <div className="flex items-center justify-between gap-2 pt-0.5 min-h-[48px]">
                       <div className="min-w-0 flex-1">
                         <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
                           {isEn
-                            ? 'Booking ID / Transfer Note'
-                            : 'Mã đặt phòng / Nội dung CK'}
+                            ? 'Transfer Note / Booking ID'
+                            : 'Nội dung CK / Mã đơn'}
                         </span>
                         <span className="block font-mono text-xs sm:text-sm font-semibold text-[#171310] min-w-0 break-all">
                           {booking.id}
@@ -840,7 +851,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   </div>
                 </div>
 
-                {/* 3-Step Payment & Bill Guide */}
+                {/* 3-Step Payment & Bill Guide — ultra-scannable on 360px */}
                 <div className="mt-4 pt-3.5 border-t border-[#e6d093]/70">
                   <p className="text-[11px] uppercase tracking-[0.12em] font-semibold text-[#8a6d29] mb-2.5">
                     {isEn
@@ -852,20 +863,23 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       <span className="w-5 h-5 rounded-full bg-[#171310] text-[#e6c88a] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                         1
                       </span>
-                      <span className="leading-snug">
+                      <span className="min-w-0 leading-snug">
                         {isEn ? (
                           <>
-                            Transfer the exact amount and enter your{' '}
                             <strong className="text-[#171310]">
-                              Booking ID
+                              Scan QR / transfer
                             </strong>{' '}
-                            as the note via the QR code above.
+                            exact amount with{' '}
+                            <strong className="text-[#171310]">Booking ID</strong>{' '}
+                            as note.
                           </>
                         ) : (
                           <>
-                            Chuyển khoản đúng số tiền &amp; ghi nội dung là{' '}
-                            <strong className="text-[#171310]">Mã đơn</strong>{' '}
-                            qua mã QR bên trên.
+                            <strong className="text-[#171310]">
+                              Quét mã / chuyển khoản
+                            </strong>{' '}
+                            đúng số tiền &amp; ghi{' '}
+                            <strong className="text-[#171310]">Mã đơn</strong>.
                           </>
                         )}
                       </span>
@@ -874,43 +888,40 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       <span className="w-5 h-5 rounded-full bg-[#171310] text-[#e6c88a] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                         2
                       </span>
-                      <span className="leading-snug">
-                        {isEn
-                          ? 'Take a screenshot of the successful transfer receipt (bill).'
-                          : 'Chụp lại màn hình giao dịch thành công (bill).'}
+                      <span className="min-w-0 leading-snug">
+                        {isEn ? (
+                          <>
+                            <strong className="text-[#171310]">
+                              Screenshot receipt
+                            </strong>{' '}
+                            after transfer succeeds.
+                          </>
+                        ) : (
+                          <>
+                            <strong className="text-[#171310]">Chụp bill</strong>{' '}
+                            màn hình giao dịch thành công.
+                          </>
+                        )}
                       </span>
                     </li>
                     <li className="flex items-start gap-2.5">
                       <span className="w-5 h-5 rounded-full bg-[#171310] text-[#e6c88a] text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
                         3
                       </span>
-                      <span className="leading-snug">
+                      <span className="min-w-0 leading-snug">
                         {isEn ? (
                           <>
-                            Send the{' '}
                             <strong className="text-[#171310]">
-                              receipt + Booking ID
+                              Send bill + Booking ID via Zalo / IG
                             </strong>{' '}
-                            via{' '}
-                            <strong className="text-[#171310]">Zalo</strong> or{' '}
-                            <strong className="text-[#171310]">
-                              Instagram
-                            </strong>{' '}
-                            for immediate confirmation.
+                            for instant confirmation.
                           </>
                         ) : (
                           <>
-                            Gửi{' '}
                             <strong className="text-[#171310]">
-                              ảnh bill + mã đặt phòng
+                              Gửi bill + mã đơn qua Zalo / IG
                             </strong>{' '}
-                            qua{' '}
-                            <strong className="text-[#171310]">Zalo</strong>{' '}
-                            hoặc{' '}
-                            <strong className="text-[#171310]">
-                              Instagram
-                            </strong>{' '}
-                            để được xác nhận ngay.
+                            để xác nhận giữ phòng ngay.
                           </>
                         )}
                       </span>
@@ -933,7 +944,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       rel="noopener noreferrer"
                       className={`w-full ${
                         instagramUrl ? '' : 'sm:flex-1'
-                      } inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all`}
+                      } inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all touch-manipulation`}
                     >
                       <MessageCircle size={18} className="shrink-0" />
                       <span>
@@ -948,7 +959,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                         href={instagramUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:opacity-95 active:scale-[0.98] transition-all"
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:opacity-95 active:scale-[0.98] transition-all touch-manipulation"
                       >
                         <InstagramIcon className="shrink-0" />
                         <span>
@@ -960,7 +971,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     ) : (
                       <a
                         href={`tel:${hotline}`}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0 touch-manipulation"
                       >
                         <Phone size={16} className="shrink-0" />
                         <span>Hotline: {hotline}</span>
@@ -971,7 +982,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   {instagramUrl && (
                     <a
                       href={`tel:${hotline}`}
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all"
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all touch-manipulation"
                     >
                       <Phone size={16} className="shrink-0" />
                       <span>Hotline: {hotline}</span>
@@ -991,12 +1002,12 @@ export default async function ThankYouPage({ searchParams }: Props) {
                 </div>
 
                 <div className="space-y-2.5 text-sm pt-1">
-                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#e6d093]/50 min-h-[48px]">
                     <div className="min-w-0 flex-1">
                       <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
                         {isEn ? 'Amount' : 'Số tiền'}
                       </span>
-                      <span className="block text-sm sm:text-base font-bold text-red-700 break-words">
+                      <span className="block text-sm sm:text-base font-bold text-red-700 tabular-nums break-words">
                         {formattedAmount}
                       </span>
                     </div>
@@ -1008,7 +1019,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2 min-h-[48px]">
                     <div className="min-w-0 flex-1">
                       <span className="block text-[11px] uppercase tracking-wider text-gray-500 font-semibold">
                         {isEn ? 'Note' : 'Nội dung CK'}
@@ -1041,7 +1052,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                       rel="noopener noreferrer"
                       className={`w-full ${
                         instagramUrl ? '' : 'sm:flex-1'
-                      } inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all`}
+                      } inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all touch-manipulation`}
                     >
                       <MessageCircle size={18} className="shrink-0" />
                       <span>{t('chatZalo')}</span>
@@ -1051,7 +1062,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                         href={instagramUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:opacity-95 active:scale-[0.98] transition-all"
+                        className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-gradient-to-r from-[#833AB4] via-[#E1306C] to-[#F77737] text-white text-sm font-semibold tracking-wide rounded-sm shadow-sm hover:opacity-95 active:scale-[0.98] transition-all touch-manipulation"
                       >
                         <InstagramIcon className="shrink-0" />
                         <span>
@@ -1063,7 +1074,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                     ) : (
                       <a
                         href={`tel:${hotline}`}
-                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0"
+                        className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0 touch-manipulation"
                       >
                         <Phone size={16} className="shrink-0" />
                         <span>Hotline: {hotline}</span>
@@ -1073,7 +1084,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   {instagramUrl && (
                     <a
                       href={`tel:${hotline}`}
-                      className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all"
+                      className="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold tracking-wide rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all touch-manipulation"
                     >
                       <Phone size={16} className="shrink-0" />
                       <span>Hotline: {hotline}</span>
@@ -1103,14 +1114,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   href={zaloUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold rounded-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold rounded-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all touch-manipulation"
                 >
                   <MessageCircle size={18} className="shrink-0" />
                   <span>{t('chatZalo')}</span>
                 </a>
                 <a
                   href={`tel:${hotline}`}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/60 text-sm font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all shrink-0 touch-manipulation"
                 >
                   <Phone size={16} className="shrink-0" />
                   <span>Hotline: {hotline}</span>
@@ -1136,7 +1147,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
               <div className="flex flex-col sm:flex-row items-stretch gap-2.5 pt-1">
                 <Link
                   href="/search"
-                  className="w-full sm:w-auto inline-flex items-center justify-center min-h-[48px] px-5 py-3 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all"
+                  className="w-full sm:w-auto inline-flex items-center justify-center min-h-[48px] px-5 py-3 bg-[#171310] text-[#e6c88a] text-xs uppercase tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] active:scale-[0.98] transition-all touch-manipulation"
                 >
                   {t('rebookNow')}
                 </Link>
@@ -1144,14 +1155,14 @@ export default async function ThankYouPage({ searchParams }: Props) {
                   href={zaloUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold rounded-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all"
+                  className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-[#0068FF] text-white text-sm font-semibold rounded-sm hover:bg-[#0057d6] active:scale-[0.98] transition-all touch-manipulation"
                 >
                   <MessageCircle size={18} className="shrink-0" />
                   <span>{t('chatZalo')}</span>
                 </a>
                 <a
                   href={`tel:${hotline}`}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-white text-[#171310] border border-[#171310]/30 text-sm font-semibold rounded-sm hover:bg-[#fcf8ec] active:scale-[0.98] transition-all shrink-0"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[48px] px-4 py-3 bg-white text-[#171310] border border-[#171310]/30 text-sm font-semibold rounded-sm hover:bg-[#fcf8ec] active:scale-[0.98] transition-all shrink-0 touch-manipulation"
                 >
                   <Phone size={16} className="shrink-0" />
                   <span>{hotline}</span>
@@ -1407,7 +1418,7 @@ export default async function ThankYouPage({ searchParams }: Props) {
           <div className="mt-5 sm:mt-6 text-center">
             <Link
               href="/"
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
+              className="w-full sm:w-auto inline-flex min-h-[48px] items-center justify-center gap-2 px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold rounded-sm hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300 touch-manipulation"
             >
               <Home size={14} />
               <span>{isEn ? 'Back to Home' : 'Về trang chủ'}</span>
