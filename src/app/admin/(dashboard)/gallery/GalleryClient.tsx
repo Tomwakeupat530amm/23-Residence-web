@@ -12,6 +12,8 @@ import {
   Check,
   X,
   Images,
+  CheckCircle2,
+  AlertCircle,
 } from 'lucide-react';
 import Image from 'next/image';
 import {
@@ -51,13 +53,18 @@ export default function GalleryClient({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState<string>('');
   const [savingTitleId, setSavingTitleId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [banner, setBanner] = useState<{
+    type: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || e.target.files.length === 0) return;
 
     setIsUploading(true);
-    setError(null);
+    setBanner(null);
     setUploadStatus('Đang nén ảnh (bước 1/2)...');
 
     try {
@@ -88,13 +95,23 @@ export default function GalleryClient({
       const result = await uploadGalleryImages(formData);
 
       if (result.success) {
+        setBanner({
+          type: 'success',
+          message: `Đã tải lên thành công ${filesArray.length} ảnh vào thư viện.`,
+        });
         router.refresh();
       } else {
-        setError(result.error || 'Upload failed');
+        setBanner({
+          type: 'error',
+          message: result.error || 'Không thể tải ảnh lên.',
+        });
       }
     } catch (err) {
       console.error(err);
-      setError('Đã xảy ra lỗi hệ thống khi tải ảnh.');
+      setBanner({
+        type: 'error',
+        message: 'Đã xảy ra lỗi hệ thống khi tải ảnh.',
+      });
     } finally {
       e.target.value = '';
       setUploadStatus('');
@@ -102,19 +119,36 @@ export default function GalleryClient({
     }
   };
 
-  const handleDelete = async (id: string, url: string) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa ảnh này?')) return;
-
-    setError(null);
+  const handleConfirmDelete = async (id: string, url: string) => {
+    setBanner(null);
+    setDeletingId(id);
     const previousImages = images;
     setImages((prev) => prev.filter((img) => img.id !== id));
 
-    const result = await deleteGalleryImage(id, url);
-    if (!result.success) {
-      setError(result.error || 'Không thể xóa ảnh.');
+    try {
+      const result = await deleteGalleryImage(id, url);
+      if (!result.success) {
+        setBanner({
+          type: 'error',
+          message: result.error || 'Không thể xóa ảnh.',
+        });
+        setImages(previousImages);
+      } else {
+        setConfirmDeleteId(null);
+        setBanner({
+          type: 'success',
+          message: 'Đã xóa ảnh khỏi thư viện.',
+        });
+        router.refresh();
+      }
+    } catch {
       setImages(previousImages);
-    } else {
-      router.refresh();
+      setBanner({
+        type: 'error',
+        message: 'Đã xảy ra lỗi hệ thống khi xóa ảnh.',
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -124,7 +158,7 @@ export default function GalleryClient({
       return;
     }
 
-    setError(null);
+    setBanner(null);
     setIsReordering(true);
 
     const previousImages = images;
@@ -146,20 +180,27 @@ export default function GalleryClient({
       );
       if (!result.success) {
         setImages(previousImages);
-        setError(result.error || 'Không thể cập nhật thứ tự ảnh.');
+        setBanner({
+          type: 'error',
+          message: result.error || 'Không thể cập nhật thứ tự ảnh.',
+        });
       } else {
         router.refresh();
       }
     } catch {
       setImages(previousImages);
-      setError('Đã xảy ra lỗi khi sắp xếp ảnh.');
+      setBanner({
+        type: 'error',
+        message: 'Đã xảy ra lỗi khi sắp xếp ảnh.',
+      });
     } finally {
       setIsReordering(false);
     }
   };
 
   const startEditingTitle = (img: GalleryImage) => {
-    setError(null);
+    setBanner(null);
+    setConfirmDeleteId(null);
     setEditingId(img.id);
     setEditingTitle(img.title || '');
   };
@@ -172,7 +213,7 @@ export default function GalleryClient({
   const handleSaveTitle = async (id: string) => {
     const trimmed = editingTitle.trim();
     setSavingTitleId(id);
-    setError(null);
+    setBanner(null);
 
     try {
       const result = await updateGalleryImageTitle(id, trimmed);
@@ -182,12 +223,22 @@ export default function GalleryClient({
         );
         setEditingId(null);
         setEditingTitle('');
+        setBanner({
+          type: 'success',
+          message: 'Đã cập nhật tiêu đề ảnh.',
+        });
         router.refresh();
       } else {
-        setError(result.error || 'Không thể cập nhật tiêu đề ảnh.');
+        setBanner({
+          type: 'error',
+          message: result.error || 'Không thể cập nhật tiêu đề ảnh.',
+        });
       }
     } catch {
-      setError('Đã xảy ra lỗi khi cập nhật tiêu đề ảnh.');
+      setBanner({
+        type: 'error',
+        message: 'Đã xảy ra lỗi khi cập nhật tiêu đề ảnh.',
+      });
     } finally {
       setSavingTitleId(null);
     }
@@ -195,25 +246,56 @@ export default function GalleryClient({
 
   return (
     <div className="space-y-6">
+      {/* Inline Success / Error Banner */}
+      {banner && (
+        <div
+          role={banner.type === 'error' ? 'alert' : 'status'}
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium ${
+            banner.type === 'success'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border-rose-200 bg-rose-50 text-rose-800'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {banner.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            ) : (
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+            )}
+            <span>{banner.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Đóng thông báo"
+            className="text-current opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
       {/* Upload Section */}
-      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
-        <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100 transition-colors">
-          <div className="flex flex-col items-center justify-center pt-5 pb-6">
+      <div className="rounded-2xl border border-[#e8dfd0] bg-white p-6 shadow-xs">
+        <label className="flex h-36 w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#cba858]/50 bg-[#FDFBF7] transition-colors hover:border-[#cba858] hover:bg-[#cba858]/5">
+          <div className="flex flex-col items-center justify-center pb-6 pt-5">
             {isUploading ? (
               <>
-                <Loader2 className="w-8 h-8 mb-3 text-primary-gold animate-spin" />
-                <p className="mb-2 text-sm text-gray-500 font-medium">
+                <Loader2 className="mb-3 h-8 w-8 animate-spin text-[#cba858]" />
+                <p className="mb-2 text-sm font-medium text-[#171310]">
                   {uploadStatus || 'Đang tải ảnh lên (vui lòng chờ)...'}
                 </p>
               </>
             ) : (
               <>
-                <Upload className="w-8 h-8 mb-3 text-gray-400" />
-                <p className="mb-2 text-sm text-gray-500">
-                  <span className="font-semibold">Nhấn để tải lên</span> hoặc
-                  kéo thả
+                <Upload className="mb-3 h-8 w-8 text-[#a68536]" />
+                <p className="mb-1.5 text-sm text-[#171310]">
+                  <span className="font-semibold text-[#8c6f2b]">
+                    Nhấn để tải lên
+                  </span>{' '}
+                  hoặc kéo thả ảnh vào đây
                 </p>
-                <p className="text-xs text-gray-500">
+                <p className="text-xs text-stone-500">
                   Hỗ trợ chọn nhiều ảnh cùng lúc (Tối đa ~30 ảnh/lần)
                 </p>
               </>
@@ -228,34 +310,35 @@ export default function GalleryClient({
             disabled={isUploading}
           />
         </label>
-        {error && <p className="mt-3 text-red-600 text-sm">{error}</p>}
       </div>
 
       {/* Summary Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-gray-600">
-        <div className="inline-flex items-center gap-2 font-medium text-gray-800">
-          <Images className="w-4 h-4 text-primary-gold" />
-          <span>Tổng cộng {images.length} ảnh</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-stone-600">
+        <div className="inline-flex items-center gap-2 font-semibold text-[#171310]">
+          <Images className="h-4 w-4 text-[#cba858]" />
+          <span className="tabular-nums">Tổng cộng {images.length} ảnh</span>
         </div>
         {images.length > 1 && (
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-stone-500">
             Dùng nút ← / → trên từng ảnh để thay đổi thứ tự hiển thị.
           </p>
         )}
       </div>
 
       {/* Gallery Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
         {images.map((img, idx) => {
           const isEditing = editingId === img.id;
           const isSavingTitle = savingTitleId === img.id;
+          const isConfirmingDelete = confirmDeleteId === img.id;
+          const isDeleting = deletingId === img.id;
 
           return (
             <div
               key={img.id}
-              className="bg-white rounded-lg overflow-hidden border border-gray-200 shadow-sm flex flex-col"
+              className="flex flex-col overflow-hidden rounded-xl border border-[#e8dfd0] bg-white shadow-xs transition-colors hover:border-[#cba858]/70"
             >
-              <div className="relative aspect-square bg-gray-100 group overflow-hidden">
+              <div className="group relative aspect-square overflow-hidden bg-stone-100">
                 <Image
                   src={img.url}
                   alt={img.title || `Gallery image ${idx + 1}`}
@@ -263,12 +346,12 @@ export default function GalleryClient({
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 33vw, 20vw"
                   className="object-cover transition-transform group-hover:scale-105"
                 />
-                <span className="absolute top-2 left-2 px-2 py-0.5 text-xs font-semibold bg-black/65 text-white rounded">
+                <span className="absolute left-2 top-2 rounded-md border border-[#cba858]/40 bg-[#171310]/85 px-2 py-0.5 text-xs font-semibold text-[#e8cf8f] tabular-nums">
                   #{idx + 1}
                 </span>
               </div>
 
-              <div className="p-2.5 space-y-2 border-t border-gray-100 flex-1 flex flex-col justify-between">
+              <div className="flex flex-1 flex-col justify-between space-y-2 border-t border-[#e8dfd0]/80 p-2.5">
                 {/* Inline Title / Alt Editor */}
                 {isEditing ? (
                   <div className="flex items-center gap-1">
@@ -287,38 +370,38 @@ export default function GalleryClient({
                       placeholder="Nhập tiêu đề / alt ảnh..."
                       disabled={isSavingTitle}
                       autoFocus
-                      className="flex-1 min-w-0 px-2 py-1 text-xs border border-gray-300 rounded focus:outline-none focus:border-primary-gold"
+                      className="min-w-0 flex-1 rounded-md border border-[#e8dfd0] px-2 py-1 text-xs text-[#171310] outline-none focus:border-[#cba858] focus:ring-2 focus:ring-[#cba858]/25"
                     />
                     <button
                       type="button"
                       onClick={() => handleSaveTitle(img.id)}
                       disabled={isSavingTitle}
-                      className="p-1 bg-emerald-600 text-white rounded hover:bg-emerald-700 disabled:opacity-50"
+                      className="rounded-md bg-[#171310] p-1 text-[#cba858] hover:bg-[#cba858] hover:text-[#171310] disabled:opacity-50 cursor-pointer"
                       title="Lưu tiêu đề"
                       aria-label="Lưu tiêu đề"
                     >
                       {isSavingTitle ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <Check className="w-3.5 h-3.5" />
+                        <Check className="h-3.5 w-3.5" />
                       )}
                     </button>
                     <button
                       type="button"
                       onClick={cancelEditingTitle}
                       disabled={isSavingTitle}
-                      className="p-1 bg-gray-100 text-gray-600 rounded hover:bg-gray-200 disabled:opacity-50"
+                      className="rounded-md border border-[#e8dfd0] bg-[#FDFBF7] p-1 text-stone-600 hover:bg-stone-100 disabled:opacity-50 cursor-pointer"
                       title="Hủy"
                       aria-label="Hủy"
                     >
-                      <X className="w-3.5 h-3.5" />
+                      <X className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-between gap-1.5 min-h-[26px]">
+                  <div className="flex min-h-[26px] items-center justify-between gap-1.5">
                     <p
-                      className={`text-xs truncate ${
-                        img.title ? 'text-gray-700' : 'text-gray-400 italic'
+                      className={`truncate text-xs ${
+                        img.title ? 'text-[#171310]' : 'italic text-stone-400'
                       }`}
                       title={img.title || 'Chưa có tiêu đề'}
                     >
@@ -327,49 +410,73 @@ export default function GalleryClient({
                     <button
                       type="button"
                       onClick={() => startEditingTitle(img)}
-                      className="p-1 text-gray-400 hover:text-gray-700 hover:bg-gray-100 rounded shrink-0 transition-colors"
+                      className="shrink-0 rounded-md p-1 text-stone-400 transition-colors hover:bg-[#FDFBF7] hover:text-[#171310] cursor-pointer"
                       title="Sửa tiêu đề / alt"
                       aria-label="Sửa tiêu đề / alt"
                     >
-                      <Pencil className="w-3.5 h-3.5" />
+                      <Pencil className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 )}
 
                 {/* Order & Delete Controls */}
-                <div className="flex items-center justify-between pt-1.5 border-t border-gray-100">
+                <div className="flex items-center justify-between border-t border-[#e8dfd0]/70 pt-1.5">
                   <div className="inline-flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => handleMove(idx, 'left')}
-                      disabled={idx === 0 || isReordering}
-                      className="p-1.5 text-gray-600 bg-gray-100 rounded hover:bg-gray-200 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                      disabled={idx === 0 || isReordering || isDeleting}
+                      className="rounded-md border border-[#e8dfd0] bg-[#FDFBF7] p-1.5 text-[#171310] transition-colors hover:border-[#cba858] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                       title="Di chuyển sang trái"
                       aria-label="Di chuyển sang trái"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <ArrowLeft className="h-3.5 w-3.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() => handleMove(idx, 'right')}
-                      disabled={idx === images.length - 1 || isReordering}
-                      className="p-1.5 text-gray-600 bg-gray-100 rounded hover:bg-gray-200 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+                      disabled={
+                        idx === images.length - 1 || isReordering || isDeleting
+                      }
+                      className="rounded-md border border-[#e8dfd0] bg-[#FDFBF7] p-1.5 text-[#171310] transition-colors hover:border-[#cba858] disabled:cursor-not-allowed disabled:opacity-35 cursor-pointer"
                       title="Di chuyển sang phải"
                       aria-label="Di chuyển sang phải"
                     >
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <ArrowRight className="h-3.5 w-3.5" />
                     </button>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDelete(img.id, img.url)}
-                    className="p-1.5 text-red-600 hover:bg-red-50 rounded transition-colors"
-                    title="Xóa ảnh"
-                    aria-label="Xóa ảnh"
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                  {isConfirmingDelete ? (
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleConfirmDelete(img.id, img.url)}
+                        disabled={isDeleting}
+                        className="rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        {isDeleting ? '...' : 'Xóa'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(null)}
+                        disabled={isDeleting}
+                        className="rounded-md border border-[#e8dfd0] bg-white px-2 py-1 text-[11px] font-medium text-stone-600 hover:bg-stone-100 cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(img.id)}
+                      disabled={isDeleting}
+                      className="rounded-md p-1.5 text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
+                      title="Xóa ảnh"
+                      aria-label="Xóa ảnh"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -378,7 +485,7 @@ export default function GalleryClient({
       </div>
 
       {images.length === 0 && (
-        <div className="text-center py-12 text-gray-500">
+        <div className="rounded-2xl border border-dashed border-[#e8dfd0] bg-[#FDFBF7] py-12 text-center text-stone-500">
           Chưa có ảnh nào trong thư viện.
         </div>
       )}
