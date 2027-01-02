@@ -122,7 +122,7 @@ export interface PricingRoomItem {
 export interface PricingSettingsSummary {
   slotStepMinutes: number;
   weekendDays: number[];
-  hourlyOvertimeRate: number;
+  extraHourPrice: number;
   cleaningBufferMinutes: number;
 }
 
@@ -549,7 +549,7 @@ export default function PricingManagerClient({
         settings: {
           slotStepMinutes: settings.slotStepMinutes,
           weekendDays: settings.weekendDays,
-          hourlyOvertimeRate: settings.hourlyOvertimeRate,
+          extraHourPrice: settings.extraHourPrice,
         },
       });
 
@@ -960,9 +960,9 @@ export default function PricingManagerClient({
               </span>
               <span className="text-[#cba858]/40">•</span>
               <span>
-                Giờ phụ trội:{' '}
+                Giờ thêm:{' '}
                 <strong className="text-[#FDFBF7] font-semibold">
-                  {Math.round(settings.hourlyOvertimeRate * 100)}% giá đêm
+                  {formatVnd(settings.extraHourPrice)}/giờ
                 </strong>
               </span>
             </p>

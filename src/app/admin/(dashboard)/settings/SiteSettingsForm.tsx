@@ -151,9 +151,6 @@ export default function SiteSettingsForm({
   const [extraHourPrice, setExtraHourPrice] = useState(
     String(initialSettings.extraHourPrice ?? 80000)
   );
-  const [hourlyOvertimeRate, setHourlyOvertimeRate] = useState(
-    String(initialSettings.hourlyOvertimeRate ?? 0.15)
-  );
   const [openHour, setOpenHour] = useState(
     String(initialSettings.openHour ?? 0)
   );
@@ -211,7 +208,6 @@ export default function SiteSettingsForm({
     setHoldMinutes(String(initialSettings.holdMinutes ?? 30));
     setWeekendDays(normalizeWeekendDays(initialSettings.weekendDays));
     setExtraHourPrice(String(initialSettings.extraHourPrice ?? 80000));
-    setHourlyOvertimeRate(String(initialSettings.hourlyOvertimeRate ?? 0.15));
     setOpenHour(String(initialSettings.openHour ?? 0));
     setCloseHour(String(initialSettings.closeHour ?? 24));
     setLosDiscount3NightsPct(
@@ -265,12 +261,6 @@ export default function SiteSettingsForm({
     const parsedExtraHourPrice = Number(extraHourPrice.replace(/,/g, '').trim());
     if (!Number.isFinite(parsedExtraHourPrice) || parsedExtraHourPrice <= 0) {
       setError('Giá giờ thêm cố định phải là số dương hợp lệ (VNĐ/giờ).');
-      return;
-    }
-
-    const parsedOvertime = Number.parseFloat(hourlyOvertimeRate);
-    if (!Number.isFinite(parsedOvertime) || parsedOvertime < 0 || parsedOvertime > 2) {
-      setError('Hệ số giờ lẻ mặc định phải nằm trong khoảng 0 đến 2 (vd: 0.15 = 15%).');
       return;
     }
 
@@ -334,7 +324,6 @@ export default function SiteSettingsForm({
       formData.set('holdMinutes', String(parsedHold));
       formData.set('weekendDays', weekendDays.join(','));
       formData.set('extraHourPrice', String(Math.round(parsedExtraHourPrice)));
-      formData.set('hourlyOvertimeRate', String(parsedOvertime));
       formData.set('openHour', String(parsedOpen));
       formData.set('closeHour', String(parsedClose));
       formData.set('losDiscount3NightsPct', String(parsedLos3));
@@ -360,11 +349,6 @@ export default function SiteSettingsForm({
       setIsSaving(false);
     }
   }
-
-  const parsedOvertimePreview = Number.parseFloat(hourlyOvertimeRate);
-  const overtimePercentLabel = Number.isFinite(parsedOvertimePreview)
-    ? `${Math.round(parsedOvertimePreview * 100)}%`
-    : '—';
 
   const parsedExtraHourPreview = Number(extraHourPrice.replace(/,/g, '').trim());
   const extraHourPreviewLabel =
@@ -871,38 +855,6 @@ export default function SiteSettingsForm({
               <p className="text-[11px] text-stone-500 mt-1">
                 Áp dụng cố định cho mọi phòng chưa đặt giá giờ riêng — không tính
                 theo %.
-              </p>
-            </div>
-
-            {/* hourlyOvertimeRate */}
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label
-                  htmlFor="site-overtime-rate"
-                  className="text-sm font-medium text-[#2C261F]"
-                >
-                  Hệ số giờ lẻ mặc định
-                </label>
-                <span className="text-[11px] font-semibold text-[#8c6f2b] bg-[#cba858]/15 px-2 py-0.5 rounded-full">
-                  = {overtimePercentLabel} / giờ
-                </span>
-              </div>
-              <input
-                id="site-overtime-rate"
-                name="hourlyOvertimeRate"
-                type="number"
-                min={0}
-                max={2}
-                step={0.01}
-                required
-                value={hourlyOvertimeRate}
-                onChange={(e) => setHourlyOvertimeRate(e.target.value)}
-                placeholder="0.15"
-                className={inputBaseClass}
-              />
-              <p className="text-[11px] text-stone-500 mt-1">
-                Vd: <code className="font-mono">0.15</code> = 15% giá đêm / giờ lẻ
-                nếu phòng chưa cấu hình giá giờ lẻ riêng.
               </p>
             </div>
 

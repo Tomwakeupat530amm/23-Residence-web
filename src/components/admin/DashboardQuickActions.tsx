@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Check, LogIn, LogOut, Phone, Loader2 } from 'lucide-react';
+import { Check, ExternalLink, LogIn, LogOut, Phone, Loader2 } from 'lucide-react';
 import { updateBookingStatus } from '@/app/admin/actions';
 
 export interface DashboardQuickActionsProps {
@@ -33,6 +34,7 @@ export default function DashboardQuickActions({
   };
 
   const cleanPhone = phone.replace(/\s+/g, '');
+  const zaloDigits = phone.replace(/\D/g, '');
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -96,6 +98,28 @@ export default function DashboardQuickActions({
             <Phone className="h-3.5 w-3.5" />
           </a>
         )}
+
+        {zaloDigits && (
+          <a
+            href={`https://zalo.me/${zaloDigits}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Nhắn Zalo ${phone}`}
+            title={`Nhắn Zalo ${phone}`}
+            className="inline-flex h-7 items-center justify-center rounded-md border border-sky-200 bg-sky-50/70 px-1.5 text-[11px] font-semibold text-sky-700 hover:border-sky-300 hover:bg-sky-100 transition-colors"
+          >
+            Zalo
+          </a>
+        )}
+
+        <Link
+          href={`/admin/bookings?q=${encodeURIComponent(bookingId)}`}
+          aria-label="Xem chi tiết đặt phòng"
+          title="Xem chi tiết đặt phòng"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-stone-200 bg-white text-stone-500 hover:border-[#cba858] hover:bg-[#FDFBF7] hover:text-[#2C261F] transition-colors"
+        >
+          <ExternalLink className="h-3.5 w-3.5" />
+        </Link>
       </div>
 
       {error && (

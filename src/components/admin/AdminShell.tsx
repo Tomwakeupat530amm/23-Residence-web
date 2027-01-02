@@ -353,7 +353,7 @@ export default function AdminShell({
             </Link>
 
             <Link
-              href="/admin/bookings"
+              href="/admin/bookings?new=1"
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#171310] px-3 py-1.5 text-xs sm:text-sm font-medium text-[#FDFBF7] ring-1 ring-[#cba858]/30 shadow-xs hover:bg-[#cba858] hover:text-[#171310] transition-colors"
             >
               <Plus className="h-3.5 w-3.5" />

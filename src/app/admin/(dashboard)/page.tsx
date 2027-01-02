@@ -195,6 +195,10 @@ export default async function AdminDashboard() {
   } = monthlyOccupancy;
   const checkInsToday = todayCheckInList.length;
   const checkOutsToday = todayCheckOutList.length;
+  const checkOutsCompleted = todayCheckOutList.filter(
+    (b) => b.status === 'CHECKED_OUT'
+  ).length;
+  const checkOutsRemaining = checkOutsToday - checkOutsCompleted;
 
   return (
     <div className="space-y-6">
@@ -305,9 +309,14 @@ export default async function AdminDashboard() {
             <p className="text-xs font-semibold uppercase tracking-wider text-stone-500">
               Check-out hôm nay
             </p>
-            <p className="mt-1 text-2xl font-bold text-blue-700 tabular-nums">
-              {checkOutsToday}
-            </p>
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <p className="text-2xl font-bold text-blue-700 tabular-nums">
+                {checkOutsRemaining}
+              </p>
+              <span className="text-xs font-medium text-stone-500 tabular-nums">
+                còn lại · {checkOutsCompleted} đã xong
+              </span>
+            </div>
           </div>
           <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
             <LogOut className="h-5 w-5" />
@@ -398,47 +407,57 @@ export default async function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {todayCheckInList.map((b) => (
-                  <tr
-                    key={b.id}
-                    className="hover:bg-[#FDFBF7]/80 transition-colors"
-                  >
-                    <td className="px-5 py-3.5 align-middle">
-                      <div className="font-medium text-[#2C261F]">
-                        {b.guest.lastName} {b.guest.firstName}
-                      </div>
-                      <div className="text-xs text-stone-500 tabular-nums">
-                        {b.guest.phone}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="font-medium text-[#2C261F]">
-                        {b.room.name}
-                      </div>
-                      <div className="text-xs text-stone-500">
-                        {b.room.property.name}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                      <div className="font-semibold text-[#2C261F] tabular-nums">
-                        {formatVietnamTime(b.checkIn)}
-                      </div>
-                      <span className="mt-0.5 inline-flex items-center rounded-md border border-[#cba858]/30 bg-[#FDFBF7] px-1.5 py-0.5 text-[11px] font-medium text-[#8c6f2b]">
-                        {getPackageLabel(b.bookingType)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                      {renderStatus(b.status)}
-                    </td>
-                    <td className="px-5 py-3.5 align-middle text-right whitespace-nowrap">
-                      <DashboardQuickActions
-                        bookingId={b.id}
-                        status={b.status}
-                        phone={b.guest.phone}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {todayCheckInList.map((b) => {
+                  const isCheckedOut = b.status === 'CHECKED_OUT';
+                  return (
+                    <tr
+                      key={b.id}
+                      className={
+                        isCheckedOut
+                          ? 'bg-stone-50/70 opacity-60 hover:opacity-85 transition-opacity'
+                          : 'hover:bg-[#FDFBF7]/80 transition-colors'
+                      }
+                    >
+                      <td className="px-5 py-3.5 align-middle">
+                        <Link
+                          href={`/admin/bookings?q=${encodeURIComponent(b.id)}`}
+                          className="font-medium text-[#2C261F] hover:text-[#9a7b2e] hover:underline transition-colors"
+                        >
+                          {b.guest.lastName} {b.guest.firstName}
+                        </Link>
+                        <div className="text-xs text-stone-500 tabular-nums">
+                          {b.guest.phone}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="font-medium text-[#2C261F]">
+                          {b.room.name}
+                        </div>
+                        <div className="text-xs text-stone-500">
+                          {b.room.property.name}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        <div className="font-semibold text-[#2C261F] tabular-nums">
+                          {formatVietnamTime(b.checkIn)}
+                        </div>
+                        <span className="mt-0.5 inline-flex items-center rounded-md border border-[#cba858]/30 bg-[#FDFBF7] px-1.5 py-0.5 text-[11px] font-medium text-[#8c6f2b]">
+                          {getPackageLabel(b.bookingType)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        {renderStatus(b.status)}
+                      </td>
+                      <td className="px-5 py-3.5 align-middle text-right whitespace-nowrap">
+                        <DashboardQuickActions
+                          bookingId={b.id}
+                          status={b.status}
+                          phone={b.guest.phone}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
                 {todayCheckInList.length === 0 && (
                   <tr>
                     <td
@@ -457,17 +476,22 @@ export default async function AdminDashboard() {
         {/* Check-out Today */}
         <section className="overflow-hidden rounded-xl border border-stone-200/80 bg-white shadow-2xs">
           <div className="flex items-center justify-between border-b border-stone-200/80 px-5 py-4">
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-base font-semibold text-[#2C261F]">
                 Khách Check-out hôm nay
               </h2>
               <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 tabular-nums">
-                {checkOutsToday}
+                {checkOutsRemaining} còn lại
               </span>
+              {checkOutsCompleted > 0 && (
+                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-500 tabular-nums">
+                  {checkOutsCompleted} đã xong
+                </span>
+              )}
             </div>
             <Link
               href="/admin/bookings"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#9a7b2e] hover:text-[#2C261F] transition-colors"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#9a7b2e] hover:text-[#2C261F] transition-colors shrink-0"
             >
               <span>Xem tất cả</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -486,47 +510,57 @@ export default async function AdminDashboard() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {todayCheckOutList.map((b) => (
-                  <tr
-                    key={b.id}
-                    className="hover:bg-[#FDFBF7]/80 transition-colors"
-                  >
-                    <td className="px-5 py-3.5 align-middle">
-                      <div className="font-medium text-[#2C261F]">
-                        {b.guest.lastName} {b.guest.firstName}
-                      </div>
-                      <div className="text-xs text-stone-500 tabular-nums">
-                        {b.guest.phone}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle">
-                      <div className="font-medium text-[#2C261F]">
-                        {b.room.name}
-                      </div>
-                      <div className="text-xs text-stone-500">
-                        {b.room.property.name}
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                      <div className="font-semibold text-[#2C261F] tabular-nums">
-                        {formatVietnamTime(b.checkOut)}
-                      </div>
-                      <span className="mt-0.5 inline-flex items-center rounded-md border border-[#cba858]/30 bg-[#FDFBF7] px-1.5 py-0.5 text-[11px] font-medium text-[#8c6f2b]">
-                        {getPackageLabel(b.bookingType)}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 align-middle whitespace-nowrap">
-                      {renderStatus(b.status)}
-                    </td>
-                    <td className="px-5 py-3.5 align-middle text-right whitespace-nowrap">
-                      <DashboardQuickActions
-                        bookingId={b.id}
-                        status={b.status}
-                        phone={b.guest.phone}
-                      />
-                    </td>
-                  </tr>
-                ))}
+                {todayCheckOutList.map((b) => {
+                  const isCheckedOut = b.status === 'CHECKED_OUT';
+                  return (
+                    <tr
+                      key={b.id}
+                      className={
+                        isCheckedOut
+                          ? 'bg-stone-50/70 opacity-60 hover:opacity-85 transition-opacity'
+                          : 'hover:bg-[#FDFBF7]/80 transition-colors'
+                      }
+                    >
+                      <td className="px-5 py-3.5 align-middle">
+                        <Link
+                          href={`/admin/bookings?q=${encodeURIComponent(b.id)}`}
+                          className="font-medium text-[#2C261F] hover:text-[#9a7b2e] hover:underline transition-colors"
+                        >
+                          {b.guest.lastName} {b.guest.firstName}
+                        </Link>
+                        <div className="text-xs text-stone-500 tabular-nums">
+                          {b.guest.phone}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle">
+                        <div className="font-medium text-[#2C261F]">
+                          {b.room.name}
+                        </div>
+                        <div className="text-xs text-stone-500">
+                          {b.room.property.name}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        <div className="font-semibold text-[#2C261F] tabular-nums">
+                          {formatVietnamTime(b.checkOut)}
+                        </div>
+                        <span className="mt-0.5 inline-flex items-center rounded-md border border-[#cba858]/30 bg-[#FDFBF7] px-1.5 py-0.5 text-[11px] font-medium text-[#8c6f2b]">
+                          {getPackageLabel(b.bookingType)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5 align-middle whitespace-nowrap">
+                        {renderStatus(b.status)}
+                      </td>
+                      <td className="px-5 py-3.5 align-middle text-right whitespace-nowrap">
+                        <DashboardQuickActions
+                          bookingId={b.id}
+                          status={b.status}
+                          phone={b.guest.phone}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
                 {todayCheckOutList.length === 0 && (
                   <tr>
                     <td

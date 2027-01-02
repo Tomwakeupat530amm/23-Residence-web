@@ -138,7 +138,7 @@ export default async function AdminPricingPage() {
       settings={{
         slotStepMinutes: settings.slotStepMinutes,
         weekendDays: settings.weekendDays,
-        hourlyOvertimeRate: settings.hourlyOvertimeRate,
+        extraHourPrice: settings.extraHourPrice,
         cleaningBufferMinutes: settings.cleaningBufferMinutes,
       }}
     />
