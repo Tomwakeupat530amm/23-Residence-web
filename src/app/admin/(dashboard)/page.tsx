@@ -19,6 +19,7 @@ import {
   getVietnamTodayStr,
   parseVietnamDateTime,
 } from '@/lib/booking';
+import { computeMonthlyOccupancy } from '@/lib/occupancy';
 import DashboardQuickActions from '@/components/admin/DashboardQuickActions';
 
 export const dynamic = 'force-dynamic';
@@ -112,9 +113,8 @@ export default async function AdminDashboard() {
 
   const [
     monthlyPaidAgg,
-    todayOccupiedBookings,
-    manuallyOccupiedRooms,
-    activeRooms,
+    monthOccupancyBookings,
+    activeRoomsList,
     pendingBookingsCount,
     cleaningRoomsCount,
     todayCheckInList,
@@ -130,25 +130,20 @@ export default async function AdminDashboard() {
         checkIn: { gte: monthStart, lte: monthEnd },
       },
     }),
-    // 2a. Phòng đang có đơn lưu trú hoạt động hôm nay (VN time, loại trừ phòng bảo trì)
+    // 2a. Đơn lưu trú hoạt động giao với tháng hiện tại (VN time, loại trừ phòng bảo trì)
     prisma.booking.findMany({
       where: {
-        status: { in: ['CONFIRMED', 'CHECKED_IN'] },
-        checkIn: { lte: todayEnd },
-        checkOut: { gt: todayStart },
+        status: { in: ['CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT'] },
+        checkIn: { lte: monthEnd },
+        checkOut: { gt: monthStart },
         room: { status: { not: 'MAINTENANCE' } },
       },
-      select: { roomId: true },
-      distinct: ['roomId'],
+      select: { roomId: true, checkIn: true, checkOut: true, status: true },
     }),
-    // 2b. Phòng được đánh dấu thủ công đang ở
+    // 2b. Tổng danh sách phòng đang hoạt động toàn hệ thống (không bảo trì)
     prisma.room.findMany({
-      where: { status: 'OCCUPIED' },
-      select: { id: true },
-    }),
-    // 2c. Tổng phòng đang hoạt động (không bảo trì)
-    prisma.room.count({
       where: { status: { not: 'MAINTENANCE' } },
+      select: { id: true },
     }),
     // 3a. Chờ xác nhận (chưa hết hạn)
     prisma.booking.count({
@@ -181,18 +176,23 @@ export default async function AdminDashboard() {
     }),
   ]);
 
-  const occupiedRoomIds = new Set<string>([
-    ...todayOccupiedBookings.map((b) => b.roomId),
-    ...manuallyOccupiedRooms.map((r) => r.id),
-  ]);
-  const occupiedRooms = occupiedRoomIds.size;
+  const monthlyOccupancy = computeMonthlyOccupancy({
+    year,
+    month,
+    activeRoomIds: activeRoomsList.map((r) => r.id),
+    bookings: monthOccupancyBookings,
+  });
 
   const monthlyPaidRevenue = monthlyPaidAgg._sum.totalPrice ?? 0;
   const monthlyPaidCount = monthlyPaidAgg._count._all;
   const monthlyAvgOrderValue =
     monthlyPaidCount > 0 ? Math.round(monthlyPaidRevenue / monthlyPaidCount) : 0;
-  const occupancyRate =
-    activeRooms > 0 ? Math.round((occupiedRooms / activeRooms) * 100) : 0;
+  const {
+    occupancyRate,
+    occupiedRoomNights,
+    totalRoomNights,
+    activeRooms,
+  } = monthlyOccupancy;
   const checkInsToday = todayCheckInList.length;
   const checkOutsToday = todayCheckOutList.length;
 
@@ -254,11 +254,11 @@ export default async function AdminDashboard() {
           </p>
         </div>
 
-        {/* Tỷ lệ lấp đầy hôm nay */}
+        {/* Tỷ lệ lấp đầy tháng này */}
         <div className="rounded-xl border border-stone-200/80 bg-white p-5 shadow-2xs sm:col-span-2 xl:col-span-1">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-stone-500">
-              Tỷ lệ lấp đầy hôm nay
+              Tỷ lệ lấp đầy tháng này
             </span>
             <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-stone-100 text-[#2C261F]">
               <BedDouble className="h-4 w-4" />
@@ -269,7 +269,7 @@ export default async function AdminDashboard() {
               {occupancyRate}%
             </p>
             <span className="text-sm font-medium text-stone-500 tabular-nums">
-              ({occupiedRooms}/{activeRooms} phòng)
+              ({occupiedRoomNights}/{totalRoomNights} đêm phòng)
             </span>
           </div>
           <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
@@ -278,6 +278,9 @@ export default async function AdminDashboard() {
               style={{ width: `${Math.min(100, occupancyRate)}%` }}
             />
           </div>
+          <p className="mt-2 text-xs text-stone-500 tabular-nums">
+            Tháng {monthStr}/{year} · {activeRooms} phòng
+          </p>
         </div>
       </div>
 
