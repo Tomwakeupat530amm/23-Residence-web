@@ -197,11 +197,18 @@ export async function createCleaningTicket(
         where: { id: bookingId },
         select: {
           id: true,
+          roomId: true,
           guest: { select: { firstName: true, lastName: true } },
         },
       });
       if (!booking) {
         return { ok: false, error: 'Không tìm thấy đơn đặt phòng đã liên kết.' };
+      }
+      if (booking.roomId !== room.id) {
+        return {
+          ok: false,
+          error: 'Đơn đặt phòng đã chọn không thuộc phòng này.',
+        };
       }
       guestName =
         `${booking.guest.lastName} ${booking.guest.firstName}`.trim() || null;
