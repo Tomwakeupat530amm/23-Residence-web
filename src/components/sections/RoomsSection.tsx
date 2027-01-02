@@ -26,6 +26,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useTranslations } from 'next-intl';
+import { DEFAULT_HOTLINE } from '@/lib/booking';
 
 export interface Branch {
   id: string;
@@ -67,11 +68,43 @@ function renderAmenityIcon(iconName: string) {
   }
 }
 
-export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
+function resolveDistrict(branch: Branch): string {
+  const parts = (branch.address || '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.length >= 3) {
+    return parts[parts.length - 2]
+      .replace(/^(Quận|Q\.|District|Dist\.)\s+/i, '')
+      .trim();
+  }
+  return branch.district;
+}
+
+function formatHotlineDisplay(phone: string): string {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 10 && digits === trimmed) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
+  return trimmed;
+}
+
+export function RoomsSection({
+  branches = [],
+  hotline,
+}: {
+  branches?: Branch[];
+  hotline?: string;
+}) {
   const t = useTranslations('Rooms');
   const router = useRouter();
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
+
+  const resolvedHotline = hotline?.trim() || DEFAULT_HOTLINE;
+  const telHref = `tel:${resolvedHotline.replace(/[^\d+]/g, '') || DEFAULT_HOTLINE}`;
+  const displayHotline = formatHotlineDisplay(resolvedHotline);
 
   // Lock body scroll when drawer is open (restore '' so body overflow-x-clip stays intact)
   useEffect(() => {
@@ -165,7 +198,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 {/* District Badge (Top Left) */}
                 <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-10">
                   <span className="px-3 py-1 bg-black/60 backdrop-blur-sm text-white text-xs md:text-[11px] font-medium tracking-wider uppercase rounded-full border border-white/20">
-                    {t('district')} {branch.district}
+                    {t('district')} {resolveDistrict(branch)}
                   </span>
                 </div>
 
@@ -267,7 +300,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 type="button"
                 onClick={() => setSelectedBranch(null)}
                 className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-20 w-11 h-11 md:w-9 md:h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20 shadow-md"
-                aria-label="Đóng"
+                aria-label={t('close')}
               >
                 <X size={20} />
               </button>
@@ -277,7 +310,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 type="button"
                 onClick={handlePrevImage}
                 className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 md:w-9 md:h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
-                aria-label="Ảnh trước"
+                aria-label={t('prevPhoto')}
               >
                 <ChevronLeft size={20} />
               </button>
@@ -287,7 +320,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 type="button"
                 onClick={handleNextImage}
                 className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 md:w-9 md:h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
-                aria-label="Ảnh sau"
+                aria-label={t('nextPhoto')}
               >
                 <ChevronRight size={20} />
               </button>
@@ -418,13 +451,13 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 {t('bookNow')}
               </button>
               <a
-                href="tel:0363883051"
+                href={telHref}
                 className="min-w-[48px] min-h-[48px] px-4 py-3 bg-bg-dark hover:bg-black active:scale-[0.98] text-white text-xs font-semibold rounded-sm transition-all flex items-center justify-center gap-1.5 shrink-0"
-                title="Gọi Hotline"
-                aria-label="Gọi Hotline 0363 883 051"
+                title={t('callHotline')}
+                aria-label={`${t('callHotline')} ${displayHotline}`}
               >
                 <Phone size={16} />
-                <span className="hidden sm:inline">0363 883 051</span>
+                <span className="hidden sm:inline">{displayHotline}</span>
               </a>
             </div>
           </div>

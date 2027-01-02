@@ -68,7 +68,11 @@
     "spaceIntro": "About this space:",
     "addressTitle": "Property Address:",
     "amenitiesTitle": "Amenities:",
-    "nearbyTitle": "Nearby Attractions:"
+    "nearbyTitle": "Nearby Attractions:",
+    "close": "Close",
+    "prevPhoto": "Previous photo",
+    "nextPhoto": "Next photo",
+    "callHotline": "Call Hotline"
   },
   "Gallery": {
     "subtitle": "The Experience",
@@ -86,6 +90,17 @@
     "email": "Email",
     "message": "Message",
     "send": "Send",
+    "sending": "Sending...",
+    "successTitle": "Message Sent!",
+    "successDesc": "Thank you! Your message has been sent and 23 Residence will get back to you shortly.",
+    "sendAnother": "Send Another Message",
+    "mapTitle": "23 Residence Dao Tan Map",
+    "openGoogleMaps": "Open Google Maps Directions",
+    "errors": {
+      "generic": "Something went wrong",
+      "missingFields": "Please fill in your Name, Email, and Message",
+      "system": "A system error occurred, please try again later"
+    },
     "placeholders": {
       "name": "John Doe",
       "phone": "+84 987 654 321",

@@ -8,7 +8,7 @@
     "bookNowMobile": "ĐẶT PHÒNG NGAY"
   },
   "Hero": {
-    "welcome": "Welcome to",
+    "welcome": "Chào mừng đến với",
     "title": "23 Residence",
     "desc": "Một trải nghiệm lưu trú riêng tư, nơi từng không gian được chăm chút để mang đến cảm giác thoải mái như đang trở về nhà.",
     "explore": "KHÁM PHÁ NGAY"
@@ -68,7 +68,11 @@
     "spaceIntro": "Giới thiệu không gian:",
     "addressTitle": "Địa chỉ cơ sở:",
     "amenitiesTitle": "Tiện ích tại cơ sở:",
-    "nearbyTitle": "Điểm đến & Vị trí lân cận:"
+    "nearbyTitle": "Điểm đến & Vị trí lân cận:",
+    "close": "Đóng",
+    "prevPhoto": "Ảnh trước",
+    "nextPhoto": "Ảnh sau",
+    "callHotline": "Gọi Hotline"
   },
   "Gallery": {
     "subtitle": "Không Gian Nghỉ Dưỡng",
@@ -86,6 +90,17 @@
     "email": "Email",
     "message": "Lời nhắn",
     "send": "Gửi Đi",
+    "sending": "Đang gửi...",
+    "successTitle": "Gửi thành công!",
+    "successDesc": "Cảm ơn bạn! Lời nhắn đã được gửi thành công, 23 Residence sẽ liên hệ lại sớm nhất.",
+    "sendAnother": "Gửi tin nhắn khác",
+    "mapTitle": "Bản đồ 23 Residence Đào Tấn",
+    "openGoogleMaps": "Mở chỉ đường Google Maps",
+    "errors": {
+      "generic": "Đã xảy ra lỗi",
+      "missingFields": "Vui lòng điền đầy đủ Tên, Email và Lời nhắn",
+      "system": "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau"
+    },
     "placeholders": {
       "name": "Nguyễn Văn A",
       "phone": "0987 654 321",
