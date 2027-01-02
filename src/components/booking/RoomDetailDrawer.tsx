@@ -25,7 +25,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { buildZaloUrl } from '@/lib/booking';
+import { buildZaloUrl, PENDING_HOLD_MINUTES } from '@/lib/booking';
 import { cn } from '@/lib/utils';
 import { RoomPhotoCarousel } from './RoomPhotoCarousel';
 
@@ -57,14 +57,18 @@ export interface RoomDetailDrawerProps {
   onBookNow: (roomId: string) => void;
   selectedPrice?: number | null;
   selectedRangeLabel?: string | null;
-  holdMinutes?: number; // default 15
+  holdMinutes?: number; // default PENDING_HOLD_MINUTES
   extraHourPrice?: number; // default 80000
   cancellationPolicy?: string | null;
   zaloPhone?: string | null;
+  locale?: 'vi' | 'en';
 }
 
-function formatVnd(amount: number): string {
-  return `${Math.round(amount).toLocaleString('vi-VN')}₫`;
+function formatVnd(amount: number, isEn: boolean): string {
+  const rounded = Math.round(amount);
+  return isEn
+    ? `${rounded.toLocaleString('en-US')} VND`
+    : `${rounded.toLocaleString('vi-VN')}₫`;
 }
 
 function formatDescriptionLines(raw?: string | null): string[] {
@@ -102,6 +106,7 @@ interface RoomDetailDrawerInnerProps {
   extraHourPrice: number;
   cancellationPolicy?: string | null;
   zaloPhone?: string | null;
+  locale: 'vi' | 'en';
 }
 
 function RoomDetailDrawerInner({
@@ -114,7 +119,9 @@ function RoomDetailDrawerInner({
   extraHourPrice,
   cancellationPolicy,
   zaloPhone,
+  locale,
 }: RoomDetailDrawerInnerProps): JSX.Element {
+  const isEn = locale === 'en';
   const validImages = useMemo(
     () =>
       room.images
@@ -259,6 +266,13 @@ function RoomDetailDrawerInner({
   const policyLines = useMemo(() => {
     const raw = cancellationPolicy?.trim();
     if (!raw) {
+      if (isEn) {
+        return [
+          `Free ${holdMinutes}-minute room hold upon booking — no account required.`,
+          'Flexible check-in matching your selected time slot with private self check-in.',
+          'Free schedule adjustments when notified in advance via Zalo/Hotline, subject to availability.',
+        ];
+      }
       return [
         `Giữ phòng miễn phí trong ${holdMinutes} phút khi đặt lịch — không cần tạo tài khoản.`,
         'Hỗ trợ nhận phòng linh hoạt theo đúng khung giờ đã chọn, check-in tự động riêng tư.',
@@ -269,7 +283,7 @@ function RoomDetailDrawerInner({
       .split(/\r?\n+/)
       .map((line) => line.replace(/^[-•·\s]+/, '').trim())
       .filter(Boolean);
-  }, [cancellationPolicy, holdMinutes]);
+  }, [cancellationPolicy, holdMinutes, isEn]);
 
   const mapsQuery = useMemo(() => {
     const parts = [
@@ -286,11 +300,15 @@ function RoomDetailDrawerInner({
 
   const zaloHref = useMemo(() => {
     if (!zaloPhone?.trim()) return null;
-    const msg = selectedRangeLabel
-      ? `Chào 23 Residence, mình muốn hỏi thêm về phòng ${room.name} (${room.propertyName}) cho khung giờ ${selectedRangeLabel}.`
-      : `Chào 23 Residence, mình muốn hỏi thêm về phòng ${room.name} (${room.propertyName}).`;
+    const msg = isEn
+      ? selectedRangeLabel
+        ? `Hi 23 Residence, I would like to ask about ${room.name} (${room.propertyName}) for ${selectedRangeLabel}.`
+        : `Hi 23 Residence, I would like to ask about ${room.name} (${room.propertyName}).`
+      : selectedRangeLabel
+        ? `Chào 23 Residence, mình muốn hỏi thêm về phòng ${room.name} (${room.propertyName}) cho khung giờ ${selectedRangeLabel}.`
+        : `Chào 23 Residence, mình muốn hỏi thêm về phòng ${room.name} (${room.propertyName}).`;
     return buildZaloUrl(zaloPhone, msg);
-  }, [room.name, room.propertyName, selectedRangeLabel, zaloPhone]);
+  }, [isEn, room.name, room.propertyName, selectedRangeLabel, zaloPhone]);
 
   return (
     <div
@@ -330,7 +348,7 @@ function RoomDetailDrawerInner({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng chi tiết phòng"
+            aria-label={isEn ? 'Close room details' : 'Đóng chi tiết phòng'}
             className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#F7F2E9] active:scale-95 transition-all cursor-pointer touch-manipulation"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -366,14 +384,16 @@ function RoomDetailDrawerInner({
                       e.stopPropagation();
                       handleOpenLightbox(safeActiveIndex);
                     }}
-                    aria-label="Xem ảnh toàn màn hình"
+                    aria-label={
+                      isEn ? 'View photo fullscreen' : 'Xem ảnh toàn màn hình'
+                    }
                     className="inline-flex min-h-[40px] sm:min-h-[36px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-[#171310]/75 hover:bg-[#171310] backdrop-blur-sm border border-[#cba858]/35 px-3 py-1 text-[11px] font-semibold text-[#FDFBF7] active:scale-95 transition-all cursor-pointer touch-manipulation"
                   >
                     <Maximize2
                       className="h-3.5 w-3.5 text-[#cba858]"
                       aria-hidden="true"
                     />
-                    Phóng to
+                    {isEn ? 'Expand' : 'Phóng to'}
                   </button>
                 ) : undefined
               }
@@ -392,7 +412,11 @@ function RoomDetailDrawerInner({
                         }}
                         type="button"
                         onClick={() => setActivePhotoIndex(idx)}
-                        aria-label={`Chọn ảnh ${idx + 1}/${validImages.length}`}
+                        aria-label={
+                          isEn
+                            ? `Select photo ${idx + 1}/${validImages.length}`
+                            : `Chọn ảnh ${idx + 1}/${validImages.length}`
+                        }
                         aria-current={isActive ? 'true' : undefined}
                         className={cn(
                           'relative h-12 w-16 sm:h-[52px] sm:w-[72px] min-h-[44px] shrink-0 snap-start overflow-hidden rounded-lg border-2 transition-all cursor-pointer touch-manipulation focus:outline-none',
@@ -404,7 +428,11 @@ function RoomDetailDrawerInner({
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={src}
-                          alt={`${room.name} ảnh thu nhỏ ${idx + 1}`}
+                          alt={
+                            isEn
+                              ? `${room.name} thumbnail ${idx + 1}`
+                              : `${room.name} ảnh thu nhỏ ${idx + 1}`
+                          }
                           loading="lazy"
                           decoding="async"
                           className="h-full w-full object-cover"
@@ -426,11 +454,15 @@ function RoomDetailDrawerInner({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#cba858]/15 border border-[#cba858]/40 px-2.5 py-1 text-xs font-semibold text-[#7d5d18]">
                   <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-                  Cơ sở {room.propertyName}
+                  {isEn
+                    ? `${room.propertyName} Branch`
+                    : `Cơ sở ${room.propertyName}`}
                 </span>
                 {validImages.length > 0 && (
                   <span className="text-xs font-medium text-[#7b6b58]">
-                    {validImages.length} ảnh thực tế
+                    {isEn
+                      ? `${validImages.length} ${validImages.length === 1 ? 'photo' : 'photos'}`
+                      : `${validImages.length} ảnh thực tế`}
                   </span>
                 )}
               </div>
@@ -447,10 +479,12 @@ function RoomDetailDrawerInner({
                   />
                   <div className="min-w-0">
                     <p className="text-[10px] uppercase tracking-wider text-[#8a7a67]">
-                      Sức chứa
+                      {isEn ? 'Capacity' : 'Sức chứa'}
                     </p>
                     <p className="text-xs font-semibold text-[#171310] truncate">
-                      Tối đa {room.capacity} khách
+                      {isEn
+                        ? `Up to ${room.capacity} ${room.capacity === 1 ? 'guest' : 'guests'}`
+                        : `Tối đa ${room.capacity} khách`}
                     </p>
                   </div>
                 </div>
@@ -463,7 +497,7 @@ function RoomDetailDrawerInner({
                     />
                     <div className="min-w-0">
                       <p className="text-[10px] uppercase tracking-wider text-[#8a7a67]">
-                        Diện tích
+                        {isEn ? 'Area' : 'Diện tích'}
                       </p>
                       <p className="text-xs font-semibold text-[#171310] truncate">
                         {room.area}
@@ -480,7 +514,7 @@ function RoomDetailDrawerInner({
                     />
                     <div className="min-w-0">
                       <p className="text-[10px] uppercase tracking-wider text-[#8a7a67]">
-                        Giường
+                        {isEn ? 'Bed' : 'Giường'}
                       </p>
                       <p className="text-xs font-semibold text-[#171310] truncate">
                         {room.bedType}
@@ -500,7 +534,7 @@ function RoomDetailDrawerInner({
                     aria-hidden="true"
                   />
                   <h4 className="text-sm font-semibold text-[#171310]">
-                    Tiện ích & điểm nổi bật
+                    {isEn ? 'Amenities & Highlights' : 'Tiện ích & điểm nổi bật'}
                   </h4>
                 </div>
 
@@ -536,7 +570,7 @@ function RoomDetailDrawerInner({
               </section>
             )}
 
-            {/* 4. Real per-room combo pricing table (Thứ 2–T5 vs Thứ 6–CN) */}
+            {/* 4. Real per-room combo pricing table (Mon–Thu vs Fri–Sun) */}
             {room.comboPrices && room.comboPrices.length > 0 && (
               <section className="space-y-3 border-t border-[#e8dfd0] pt-5">
                 <div className="flex items-baseline justify-between gap-2">
@@ -546,11 +580,13 @@ function RoomDetailDrawerInner({
                       aria-hidden="true"
                     />
                     <h4 className="text-sm font-semibold text-[#171310]">
-                      Bảng giá theo khung giờ
+                      {isEn
+                        ? 'Rates by Time Package'
+                        : 'Bảng giá theo khung giờ'}
                     </h4>
                   </div>
                   <span className="shrink-0 text-[11px] font-medium text-[#7b6b58]">
-                    Đơn vị: VNĐ
+                    {isEn ? 'Currency: VND' : 'Đơn vị: VNĐ'}
                   </span>
                 </div>
 
@@ -559,12 +595,14 @@ function RoomDetailDrawerInner({
                     <table className="w-full border-collapse text-left text-xs sm:text-sm">
                       <thead>
                         <tr className="border-b border-[#e8dfd0] bg-[#F7F2E9] text-[11px] font-semibold uppercase tracking-wide text-[#6b5a46]">
-                          <th className="px-2.5 sm:px-3.5 py-2.5">Gói lưu trú</th>
+                          <th className="px-2.5 sm:px-3.5 py-2.5">
+                            {isEn ? 'Package' : 'Gói lưu trú'}
+                          </th>
                           <th className="px-2.5 sm:px-3 py-2.5 text-right whitespace-nowrap">
-                            Thứ 2 – T5
+                            {isEn ? 'Mon – Thu' : 'Thứ 2 – T5'}
                           </th>
                           <th className="px-2.5 sm:px-3.5 py-2.5 text-right whitespace-nowrap text-[#8a6518]">
-                            Thứ 6 – CN
+                            {isEn ? 'Fri – Sun' : 'Thứ 6 – CN'}
                           </th>
                         </tr>
                       </thead>
@@ -585,10 +623,10 @@ function RoomDetailDrawerInner({
                               )}
                             </td>
                             <td className="px-2.5 sm:px-3 py-2.5 text-right font-semibold text-[#171310] tabular-nums whitespace-nowrap align-middle">
-                              {formatVnd(combo.weekdayPrice)}
+                              {formatVnd(combo.weekdayPrice, isEn)}
                             </td>
                             <td className="px-2.5 sm:px-3.5 py-2.5 text-right font-semibold text-[#8a6518] tabular-nums whitespace-nowrap align-middle bg-[#cba858]/[0.06]">
-                              {formatVnd(combo.weekendPrice)}
+                              {formatVnd(combo.weekendPrice, isEn)}
                             </td>
                           </tr>
                         ))}
@@ -598,9 +636,13 @@ function RoomDetailDrawerInner({
 
                   {extraHourPrice > 0 && (
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-t border-[#e8dfd0] bg-[#FDFBF7] px-3 sm:px-3.5 py-2.5 text-xs text-[#5a4a37]">
-                      <span className="font-medium">Phụ thu ở thêm giờ</span>
+                      <span className="font-medium">
+                        {isEn ? 'Extra hour surcharge' : 'Phụ thu ở thêm giờ'}
+                      </span>
                       <span className="shrink-0 font-semibold text-[#171310] tabular-nums">
-                        Giờ thêm: +{formatVnd(extraHourPrice)}/giờ
+                        {isEn
+                          ? `Extra hour: +${formatVnd(extraHourPrice, isEn)}/hr`
+                          : `Giờ thêm: +${formatVnd(extraHourPrice, isEn)}/giờ`}
                       </span>
                     </div>
                   )}
@@ -616,7 +658,9 @@ function RoomDetailDrawerInner({
                   aria-hidden="true"
                 />
                 <h4 className="text-sm font-semibold text-[#171310]">
-                  Chính sách hủy & lưu trú
+                  {isEn
+                    ? 'Cancellation & Stay Policy'
+                    : 'Chính sách hủy & lưu trú'}
                 </h4>
               </div>
 
@@ -635,7 +679,7 @@ function RoomDetailDrawerInner({
               </div>
             </section>
 
-            {/* 6. Địa chỉ & Google Maps external link */}
+            {/* 6. Address & Google Maps external link */}
             <section className="space-y-2.5 border-t border-[#e8dfd0] pt-5">
               <div className="flex items-center gap-2">
                 <MapPin
@@ -643,7 +687,7 @@ function RoomDetailDrawerInner({
                   aria-hidden="true"
                 />
                 <h4 className="text-sm font-semibold text-[#171310]">
-                  Địa chỉ & bản đồ
+                  {isEn ? 'Address & Map' : 'Địa chỉ & bản đồ'}
                 </h4>
               </div>
 
@@ -669,7 +713,7 @@ function RoomDetailDrawerInner({
                     className="h-3.5 w-3.5 text-[#b48a2e]"
                     aria-hidden="true"
                   />
-                  Mở Google Maps
+                  {isEn ? 'Open Google Maps' : 'Mở Google Maps'}
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                 </a>
               </div>
@@ -679,7 +723,7 @@ function RoomDetailDrawerInner({
             {descriptionLines.length > 0 && (
               <section className="space-y-2.5 border-t border-[#e8dfd0] pt-5 pb-2">
                 <h4 className="text-sm font-semibold text-[#171310]">
-                  Mô tả chi tiết phòng
+                  {isEn ? 'Room Description' : 'Mô tả chi tiết phòng'}
                 </h4>
                 <div className="space-y-2 text-xs sm:text-[13px] leading-relaxed text-[#4a3e31]">
                   {descriptionLines.map((paragraph, idx) => (
@@ -699,7 +743,9 @@ function RoomDetailDrawerInner({
               aria-hidden="true"
             />
             <span>
-              Giữ phòng miễn phí {holdMinutes} phút · Không cần tài khoản
+              {isEn
+                ? `Free ${holdMinutes}-minute room hold · No account required`
+                : `Giữ phòng miễn phí ${holdMinutes} phút · Không cần tài khoản`}
             </span>
           </div>
 
@@ -707,11 +753,11 @@ function RoomDetailDrawerInner({
             <div className="min-w-0 flex-1">
               {selectedPrice != null && selectedPrice > 0 ? (
                 <p className="text-[17px] sm:text-xl font-bold text-[#171310] tabular-nums leading-tight truncate">
-                  {formatVnd(selectedPrice)}
+                  {formatVnd(selectedPrice, isEn)}
                 </p>
               ) : (
                 <p className="text-sm font-semibold text-[#171310] leading-tight truncate">
-                  Xem lịch & chọn giờ
+                  {isEn ? 'View schedule & pick time' : 'Xem lịch & chọn giờ'}
                 </p>
               )}
               {selectedRangeLabel ? (
@@ -720,7 +766,9 @@ function RoomDetailDrawerInner({
                 </p>
               ) : (
                 <p className="mt-0.5 text-[11px] text-[#8a7a67] truncate">
-                  Giá minh bạch · Không phụ phí ẩn
+                  {isEn
+                    ? 'Transparent pricing · No hidden fees'
+                    : 'Giá minh bạch · Không phụ phí ẩn'}
                 </p>
               )}
             </div>
@@ -731,8 +779,10 @@ function RoomDetailDrawerInner({
                   href={zaloHref}
                   target="_blank"
                   rel="noopener noreferrer"
-                  aria-label="Nhắn Zalo tư vấn nhanh"
-                  title="Nhắn Zalo tư vấn nhanh"
+                  aria-label={
+                    isEn ? 'Quick chat on Zalo' : 'Nhắn Zalo tư vấn nhanh'
+                  }
+                  title={isEn ? 'Quick chat on Zalo' : 'Nhắn Zalo tư vấn nhanh'}
                   className="inline-flex min-h-[48px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#cba858]/60 bg-[#FDFBF7] px-3 text-xs font-semibold text-[#171310] hover:bg-[#cba858]/15 hover:border-[#cba858] active:scale-[0.98] transition-all touch-manipulation"
                 >
                   <MessageCircle
@@ -748,7 +798,7 @@ function RoomDetailDrawerInner({
                 onClick={() => onBookNow(room.id)}
                 className="inline-flex min-h-[48px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#171310] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#FDFBF7] border border-[#cba858]/50 shadow-sm hover:bg-[#2a221c] hover:border-[#cba858] active:scale-[0.98] transition-all cursor-pointer touch-manipulation"
               >
-                <span>Đặt ngay</span>
+                <span>{isEn ? 'Book now' : 'Đặt ngay'}</span>
                 <ArrowRight
                   className="h-4 w-4 text-[#cba858]"
                   aria-hidden="true"
@@ -764,7 +814,11 @@ function RoomDetailDrawerInner({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Xem toàn màn hình ảnh ${lightboxIndex + 1}/${validImages.length} của ${room.name}`}
+          aria-label={
+            isEn
+              ? `Fullscreen view of photo ${lightboxIndex + 1}/${validImages.length} for ${room.name}`
+              : `Xem toàn màn hình ảnh ${lightboxIndex + 1}/${validImages.length} của ${room.name}`
+          }
           onClick={(e) => {
             e.stopPropagation();
             setLightboxIndex(null);
@@ -788,7 +842,9 @@ function RoomDetailDrawerInner({
             <button
               type="button"
               onClick={() => setLightboxIndex(null)}
-              aria-label="Đóng xem ảnh toàn màn hình"
+              aria-label={
+                isEn ? 'Close fullscreen view' : 'Đóng xem ảnh toàn màn hình'
+              }
               className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDFBF7] hover:bg-white/20 active:scale-95 transition-all cursor-pointer touch-manipulation"
             >
               <X className="h-5 w-5" aria-hidden="true" />
@@ -828,7 +884,7 @@ function RoomDetailDrawerInner({
                   e.stopPropagation();
                   handleLightboxStep(-1);
                 }}
-                aria-label="Ảnh trước"
+                aria-label={isEn ? 'Previous photo' : 'Ảnh trước'}
                 className="absolute left-2.5 sm:left-6 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#cba858]/40 bg-[#171310]/85 text-[#FDFBF7] hover:bg-[#171310] hover:border-[#cba858] active:scale-95 transition-all cursor-pointer touch-manipulation shadow-lg"
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -838,7 +894,11 @@ function RoomDetailDrawerInner({
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={validImages[lightboxIndex]}
-              alt={`${room.name} - ảnh ${lightboxIndex + 1}`}
+              alt={
+                isEn
+                  ? `${room.name} - photo ${lightboxIndex + 1}`
+                  : `${room.name} - ảnh ${lightboxIndex + 1}`
+              }
               decoding="async"
               className="max-h-full max-w-full rounded-xl object-contain shadow-2xl select-none"
             />
@@ -850,7 +910,7 @@ function RoomDetailDrawerInner({
                   e.stopPropagation();
                   handleLightboxStep(1);
                 }}
-                aria-label="Ảnh tiếp theo"
+                aria-label={isEn ? 'Next photo' : 'Ảnh tiếp theo'}
                 className="absolute right-2.5 sm:right-6 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#cba858]/40 bg-[#171310]/85 text-[#FDFBF7] hover:bg-[#171310] hover:border-[#cba858] active:scale-95 transition-all cursor-pointer touch-manipulation shadow-lg"
               >
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
@@ -878,7 +938,9 @@ function RoomDetailDrawerInner({
                         setLightboxIndex(idx);
                         setActivePhotoIndex(idx);
                       }}
-                      aria-label={`Xem ảnh ${idx + 1}`}
+                      aria-label={
+                        isEn ? `View photo ${idx + 1}` : `Xem ảnh ${idx + 1}`
+                      }
                       className={cn(
                         'h-12 w-16 min-h-[44px] shrink-0 snap-start overflow-hidden rounded-lg border-2 transition-all cursor-pointer touch-manipulation',
                         isCurrent
@@ -889,7 +951,11 @@ function RoomDetailDrawerInner({
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={src}
-                        alt={`${room.name} ảnh ${idx + 1}`}
+                        alt={
+                          isEn
+                            ? `${room.name} photo ${idx + 1}`
+                            : `${room.name} ảnh ${idx + 1}`
+                        }
                         loading="lazy"
                         decoding="async"
                         className="h-full w-full object-cover"
@@ -913,10 +979,11 @@ export function RoomDetailDrawer({
   onBookNow,
   selectedPrice,
   selectedRangeLabel,
-  holdMinutes = 15,
+  holdMinutes = PENDING_HOLD_MINUTES,
   extraHourPrice = 80000,
   cancellationPolicy,
   zaloPhone,
+  locale = 'vi',
 }: RoomDetailDrawerProps): JSX.Element | null {
   if (!open || !room) {
     return null;
@@ -934,6 +1001,7 @@ export function RoomDetailDrawer({
       extraHourPrice={extraHourPrice}
       cancellationPolicy={cancellationPolicy}
       zaloPhone={zaloPhone}
+      locale={locale}
     />
   );
 }
