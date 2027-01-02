@@ -2,8 +2,9 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, Search, X } from 'lucide-react';
+import { Calendar, Download, Search, X } from 'lucide-react';
 import { updateBookingStatus, updatePaymentStatus } from '../../actions';
+import AdminDateRangePicker from '@/components/admin/AdminDateRangePicker';
 import {
   formatVietnamDateTime,
   getPackageLabel,
@@ -109,12 +110,31 @@ const renderHoldBadge = (booking: { status: string; expiresAt?: Date | string | 
   return null;
 };
 
+function formatDisplayDate(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function formatSummaryRangeLabel(fromDate: string, toDate: string): string {
+  if (fromDate && toDate) {
+    if (fromDate === toDate) {
+      return formatDisplayDate(fromDate);
+    }
+    return `${formatDisplayDate(fromDate)} – ${formatDisplayDate(toDate)}`;
+  }
+  if (fromDate) return `Từ ${formatDisplayDate(fromDate)}`;
+  if (toDate) return `Đến ${formatDisplayDate(toDate)}`;
+  return 'Tất cả thời gian';
+}
+
 type Props = {
   initialBookings: BookingWithRelations[];
   properties: { id: string; name: string }[];
   currentStatus: string;
   currentProperty: string;
-  currentTime: string;
+  initialFromDate: string;
+  initialToDate: string;
   initialSearch?: string;
 };
 
@@ -144,7 +164,8 @@ export default function BookingTable({
   properties,
   currentStatus,
   currentProperty,
-  currentTime,
+  initialFromDate,
+  initialToDate,
   initialSearch = '',
 }: Props) {
   const router = useRouter();
@@ -249,7 +270,34 @@ export default function BookingTable({
     } else {
       params.set(key, value);
     }
-    router.push(`/admin/bookings?${params.toString()}`);
+    const query = params.toString();
+    router.push(query ? `/admin/bookings?${query}` : '/admin/bookings');
+  };
+
+  const handleDateRangeApply = (from: string, to: string) => {
+    const params = new URLSearchParams(window.location.search);
+    params.delete('time');
+
+    let nextFrom = from;
+    let nextTo = to;
+    if (nextFrom && nextTo && nextFrom > nextTo) {
+      [nextFrom, nextTo] = [nextTo, nextFrom];
+    }
+
+    if (nextFrom) {
+      params.set('from', nextFrom);
+    } else {
+      params.delete('from');
+    }
+
+    if (nextTo) {
+      params.set('to', nextTo);
+    } else {
+      params.delete('to');
+    }
+
+    const query = params.toString();
+    router.push(query ? `/admin/bookings?${query}` : '/admin/bookings');
   };
 
   const handleExportCsv = () => {
@@ -297,7 +345,15 @@ export default function BookingTable({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `bookings-${getVietnamTodayStr()}.csv`;
+    if (initialFromDate && initialToDate) {
+      link.download = `bookings-${initialFromDate}_${initialToDate}.csv`;
+    } else if (initialFromDate) {
+      link.download = `bookings-from-${initialFromDate}.csv`;
+    } else if (initialToDate) {
+      link.download = `bookings-to-${initialToDate}.csv`;
+    } else {
+      link.download = `bookings-${getVietnamTodayStr()}.csv`;
+    }
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -344,95 +400,115 @@ export default function BookingTable({
     }
   };
 
+  const hasDateFilter = Boolean(initialFromDate || initialToDate);
+  const summaryRangeLabel = formatSummaryRangeLabel(initialFromDate, initialToDate);
+
   return (
     <>
       {/* Summary Bar */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-            Số đơn
-          </div>
-          <div className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">
-            {summary.count.toLocaleString('vi-VN')}
-          </div>
-          <div className="mt-0.5 text-xs text-gray-500">
-            {summary.excludedCount > 0
-              ? `${summary.activeCount.toLocaleString('vi-VN')} hợp lệ · ${summary.excludedCount.toLocaleString('vi-VN')} hủy/no-show`
-              : `${summary.activeCount.toLocaleString('vi-VN')} đơn hợp lệ`}
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-            Tổng giá trị
-          </div>
-          <div className="mt-1 text-2xl font-bold text-primary-gold tabular-nums">
-            {Math.round(summary.totalValue).toLocaleString('vi-VN')} ₫
-          </div>
-          <div className="mt-0.5 text-xs text-gray-500">
-            Không tính đơn hủy / no-show
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-sm border border-green-100 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-green-700">
-            Đã thu (PAID)
-          </div>
-          <div className="mt-1 text-2xl font-bold text-green-700 tabular-nums">
-            {Math.round(summary.paidValue).toLocaleString('vi-VN')} ₫
-          </div>
-          <div className="mt-0.5 text-xs text-gray-500">
-            {summary.paidCount.toLocaleString('vi-VN')} đơn đã thanh toán đủ
-          </div>
-        </div>
-
-        <div className="bg-white rounded-lg shadow-sm border border-amber-100 p-4">
-          <div className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-            Cần đối soát / Chưa TT
-          </div>
-          <div className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
-            {Math.round(summary.unpaidValue).toLocaleString('vi-VN')} ₫
-          </div>
-          <div className="mt-0.5 text-xs text-gray-600">
-            {summary.unpaidOnlyCount.toLocaleString('vi-VN')} chưa thanh toán ·{' '}
-            {summary.partialCount.toLocaleString('vi-VN')} đã cọc (cần trừ cọc)
-          </div>
-          <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 tabular-nums">
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-[#e8dfd0] bg-[#FDFBF7] px-4 py-2.5">
+          <div className="flex items-center gap-2 text-sm text-[#171310]">
+            <Calendar className="h-4 w-4 shrink-0 text-[#b18934]" />
             <span>
-              Chưa TT: {Math.round(summary.unpaidOnlyValue).toLocaleString('vi-VN')} ₫
+              <span className="text-[#6f6255]">Thống kê ngày nhận phòng:</span>{' '}
+              <strong className="font-semibold tabular-nums">
+                {summaryRangeLabel}
+              </strong>
             </span>
-            <span>
-              Đã cọc: {Math.round(summary.partialValue).toLocaleString('vi-VN')} ₫
-            </span>
+          </div>
+          {hasDateFilter && (
+            <button
+              type="button"
+              onClick={() => handleDateRangeApply('', '')}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#e8dfd0] bg-white px-2.5 py-1 text-xs font-medium text-[#3d342c] hover:bg-[#f5efe4] transition-colors"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Xem tất cả</span>
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              Số đơn
+            </div>
+            <div className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">
+              {summary.count.toLocaleString('vi-VN')}
+            </div>
+            <div className="mt-0.5 text-xs text-gray-500">
+              {summary.excludedCount > 0
+                ? `${summary.activeCount.toLocaleString('vi-VN')} hợp lệ · ${summary.excludedCount.toLocaleString('vi-VN')} hủy/no-show`
+                : `${summary.activeCount.toLocaleString('vi-VN')} đơn hợp lệ`}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+              Tổng giá trị
+            </div>
+            <div className="mt-1 text-2xl font-bold text-primary-gold tabular-nums">
+              {Math.round(summary.totalValue).toLocaleString('vi-VN')} ₫
+            </div>
+            <div className="mt-0.5 text-xs text-gray-500">
+              Không tính đơn hủy / no-show
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-sm border border-green-100 p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-green-700">
+              Đã thu (PAID)
+            </div>
+            <div className="mt-1 text-2xl font-bold text-green-700 tabular-nums">
+              {Math.round(summary.paidValue).toLocaleString('vi-VN')} ₫
+            </div>
+            <div className="mt-0.5 text-xs text-gray-500">
+              {summary.paidCount.toLocaleString('vi-VN')} đơn đã thanh toán đủ
+            </div>
+          </div>
+
+          <div className="bg-white rounded-lg shadow-sm border border-amber-100 p-4">
+            <div className="text-xs font-semibold uppercase tracking-wider text-amber-800">
+              Cần đối soát / Chưa TT
+            </div>
+            <div className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
+              {Math.round(summary.unpaidValue).toLocaleString('vi-VN')} ₫
+            </div>
+            <div className="mt-0.5 text-xs text-gray-600">
+              {summary.unpaidOnlyCount.toLocaleString('vi-VN')} chưa thanh toán ·{' '}
+              {summary.partialCount.toLocaleString('vi-VN')} đã cọc (cần trừ cọc)
+            </div>
+            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 tabular-nums">
+              <span>
+                Chưa TT: {Math.round(summary.unpaidOnlyValue).toLocaleString('vi-VN')} ₫
+              </span>
+              <span>
+                Đã cọc: {Math.round(summary.partialValue).toLocaleString('vi-VN')} ₫
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden">
+      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-visible">
         {/* Filters & Search & CSV Export */}
-        <div className="p-4 border-b border-gray-200 bg-gray-50 space-y-3">
+        <div className="p-4 border-b border-gray-200 bg-gray-50 space-y-3 rounded-t-lg">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex gap-4 flex-wrap items-end">
-              <div>
-                <label className="block text-xs text-gray-500 uppercase font-semibold mb-1">
-                  Thời gian đặt
-                </label>
-                <select
-                  className="border border-gray-300 bg-white rounded px-2.5 py-1.5 text-sm focus:ring-primary-gold min-w-[150px]"
-                  value={currentTime}
-                  onChange={(e) => handleFilterChange('time', e.target.value)}
-                >
-                  <option value="ALL">Tất cả thời gian</option>
-                  <option value="THIS_MONTH">Tháng này</option>
-                  <option value="LAST_MONTH">Tháng trước</option>
-                </select>
-              </div>
+            <div className="flex gap-4 flex-wrap items-end w-full sm:w-auto">
+              <AdminDateRangePicker
+                fromDate={initialFromDate}
+                toDate={initialToDate}
+                onApply={handleDateRangeApply}
+                label="Ngày nhận phòng"
+                className="w-full sm:w-auto min-w-[230px]"
+              />
               <div>
                 <label className="block text-xs text-gray-500 uppercase font-semibold mb-1">
                   Trạng thái
                 </label>
                 <select
-                  className="border border-gray-300 bg-white rounded px-2.5 py-1.5 text-sm focus:ring-primary-gold min-w-[150px]"
+                  className="border border-gray-300 bg-white rounded-xl px-3 py-2 min-h-[44px] text-base md:text-sm focus:ring-primary-gold min-w-[150px]"
                   value={currentStatus}
                   onChange={(e) => handleFilterChange('status', e.target.value)}
                 >
@@ -450,7 +526,7 @@ export default function BookingTable({
                   Cơ sở
                 </label>
                 <select
-                  className="border border-gray-300 bg-white rounded px-2.5 py-1.5 text-sm focus:ring-primary-gold min-w-[150px]"
+                  className="border border-gray-300 bg-white rounded-xl px-3 py-2 min-h-[44px] text-base md:text-sm focus:ring-primary-gold min-w-[150px]"
                   value={currentProperty}
                   onChange={(e) => handleFilterChange('property', e.target.value)}
                 >
@@ -468,7 +544,7 @@ export default function BookingTable({
               type="button"
               onClick={handleExportCsv}
               disabled={filteredBookings.length === 0}
-              className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+              className="inline-flex items-center gap-2 min-h-[44px] rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
             >
               <Download className="h-4 w-4" />
               <span>Xuất CSV</span>
