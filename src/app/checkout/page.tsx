@@ -3,9 +3,11 @@ import Image from 'next/image';
 import { createBooking } from './actions';
 import { BookingProgress } from '@/components/ui/BookingProgress';
 import { SubmitBookingButton } from '@/components/checkout/SubmitBookingButton';
+import { CheckoutMobileSubmitButton } from '@/components/checkout/CheckoutMobileSubmitButton';
 import { getLocale, getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
+  PENDING_HOLD_MINUTES,
   buildZaloUrl,
   formatVietnamDateTime,
   getPackageLabel,
@@ -562,7 +564,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
     settings: quoteSettings,
   }) as QuoteWithExtensions;
 
-  const holdMinutes = settings.holdMinutes > 0 ? settings.holdMinutes : 15;
+  const holdMinutes =
+    settings.holdMinutes > 0 ? settings.holdMinutes : PENDING_HOLD_MINUTES;
   const startParts = getVietnamDateParts(startDate);
   const endParts = getVietnamDateParts(endDate);
   const startTimeHm = `${pad2(startParts.hour)}:${pad2(startParts.minute)}`;
@@ -1377,13 +1380,11 @@ export default async function CheckoutPage({ searchParams }: Props) {
                 {formattedTotal}
               </p>
             </div>
-            <button
-              type="submit"
-              form="checkout-form"
-              className="min-h-[48px] px-3.5 sm:px-5 bg-[#cba858] hover:bg-[#e6c88a] active:scale-[0.98] text-[#171310] font-bold text-[13px] sm:text-sm tracking-wide rounded-sm shrink-0 whitespace-nowrap transition-all cursor-pointer shadow-sm touch-manipulation"
-            >
-              {isEn ? 'Confirm & get QR' : 'Xác nhận & lấy QR'}
-            </button>
+            <CheckoutMobileSubmitButton
+              formId="checkout-form"
+              label={isEn ? 'Confirm & get QR' : 'Xác nhận & lấy QR'}
+              pendingLabel={isEn ? 'Processing...' : 'Đang xử lý...'}
+            />
           </div>
         </div>
       )}

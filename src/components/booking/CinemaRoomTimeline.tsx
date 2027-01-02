@@ -33,6 +33,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import {
+  PENDING_HOLD_MINUTES,
   addDaysToDateStr,
   buildZaloUrl,
   formatVietnamDateTime,
@@ -2148,7 +2149,7 @@ export function CinemaRoomTimeline({
     [extraHourPrice, isEn]
   );
 
-  // Real holdMinutes from settings (fallback 15, NEVER hardcode 30)
+  // Real holdMinutes from settings (unified fallback PENDING_HOLD_MINUTES)
   const effectiveHoldMinutes = useMemo(() => {
     if (
       typeof apiSettings.holdMinutes === 'number' &&
@@ -2159,7 +2160,7 @@ export function CinemaRoomTimeline({
     if (typeof settings.holdMinutes === 'number' && settings.holdMinutes > 0) {
       return settings.holdMinutes;
     }
-    return 15;
+    return PENDING_HOLD_MINUTES;
   }, [apiSettings.holdMinutes, settings.holdMinutes]);
 
   const effectiveCancellationPolicy = useMemo(() => {
@@ -5618,6 +5619,7 @@ export function CinemaRoomTimeline({
         extraHourPrice={extraHourPrice}
         cancellationPolicy={effectiveCancellationPolicy}
         zaloPhone={settings.zaloPhone || settings.hotline}
+        locale={isEn ? 'en' : 'vi'}
       />
     </div>
   );
