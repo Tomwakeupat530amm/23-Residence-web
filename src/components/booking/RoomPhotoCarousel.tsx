@@ -60,6 +60,9 @@ export function RoomPhotoCarousel({
   const programmaticTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
   );
+  const pointerStartRef = useRef<{ x: number; y: number } | null>(null);
+  const isDraggingRef = useRef(false);
+  const lastScrollAtRef = useRef(0);
 
   const [internalIndex, setInternalIndex] = useState(0);
   const [failedSrcs, setFailedSrcs] = useState<Record<string, true>>({});
@@ -151,6 +154,8 @@ export function RoomPhotoCarousel({
         } else {
           return;
         }
+      } else {
+        lastScrollAtRef.current = Date.now();
       }
 
       setInternalIndex((prev) => {
@@ -243,14 +248,35 @@ export function RoomPhotoCarousel({
         className
       )}
     >
-      {/* Native horizontal scroll-snap track */}
+      {/* Native horizontal scroll-snap track (allows vertical page scroll + prevents horizontal bounce) */}
       <div
         ref={trackRef}
         onScroll={handleScroll}
+        onPointerDown={(e) => {
+          pointerStartRef.current = { x: e.clientX, y: e.clientY };
+          isDraggingRef.current = false;
+        }}
+        onPointerMove={(e) => {
+          const start = pointerStartRef.current;
+          if (!start) return;
+          if (
+            Math.abs(e.clientX - start.x) > 8 ||
+            Math.abs(e.clientY - start.y) > 8
+          ) {
+            isDraggingRef.current = true;
+          }
+        }}
+        onPointerUp={() => {
+          pointerStartRef.current = null;
+        }}
+        onPointerCancel={() => {
+          pointerStartRef.current = null;
+          isDraggingRef.current = false;
+        }}
         role="region"
         aria-roledescription="carousel"
         aria-label={`Thư viện ảnh ${alt}`}
-        className="flex h-full w-full overflow-x-auto snap-x snap-mandatory scroll-smooth touch-pan-x [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+        className="flex h-full w-full overflow-x-auto snap-x snap-mandatory overscroll-x-contain [touch-action:pan-x_pan-y] [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
       >
         {validImages.map((item, idx) => {
           const isFailed = Boolean(failedSrcs[item.src]);
@@ -261,7 +287,16 @@ export function RoomPhotoCarousel({
               key={`${item.src}-${item.originalIndex}`}
               onClick={
                 isClickable
-                  ? () => onImageClick?.(item.originalIndex)
+                  ? () => {
+                      if (
+                        isDraggingRef.current ||
+                        Date.now() - lastScrollAtRef.current < 260
+                      ) {
+                        isDraggingRef.current = false;
+                        return;
+                      }
+                      onImageClick?.(item.originalIndex);
+                    }
                   : undefined
               }
               role={isClickable ? 'button' : undefined}
@@ -323,7 +358,12 @@ export function RoomPhotoCarousel({
       {/* Top corner badges in non-overlapping flex row */}
       {(topLeftBadge || topRightBadge) && (
         <div className="pointer-events-none absolute top-2.5 inset-x-2.5 z-10 flex items-start justify-between gap-2">
-          <div className="pointer-events-auto min-w-0 max-w-full">
+          <div
+            className={cn(
+              'pointer-events-auto min-w-0',
+              topRightBadge ? 'max-w-[55%]' : 'max-w-full'
+            )}
+          >
             {topLeftBadge}
           </div>
           <div className="pointer-events-auto shrink-0 max-w-[55%]">
@@ -338,9 +378,9 @@ export function RoomPhotoCarousel({
           type="button"
           onClick={handlePrev}
           aria-label="Ảnh trước"
-          className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] items-center justify-center opacity-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
+          className="hidden sm:flex absolute left-1.5 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] items-center justify-center opacity-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer touch-manipulation focus:outline-none"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171310]/75 text-[#FDFBF7] border border-[#cba858]/40 shadow-md backdrop-blur-sm hover:bg-[#171310] hover:border-[#cba858] transition-colors">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171310]/75 text-[#FDFBF7] border border-[#cba858]/40 shadow-md backdrop-blur-sm hover:bg-[#171310] hover:border-[#cba858] active:scale-95 transition-all">
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </span>
         </button>
@@ -351,9 +391,9 @@ export function RoomPhotoCarousel({
           type="button"
           onClick={handleNext}
           aria-label="Ảnh tiếp theo"
-          className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] items-center justify-center opacity-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer focus:outline-none"
+          className="hidden sm:flex absolute right-1.5 top-1/2 -translate-y-1/2 z-20 min-w-[44px] min-h-[44px] items-center justify-center opacity-90 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-200 cursor-pointer touch-manipulation focus:outline-none"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171310]/75 text-[#FDFBF7] border border-[#cba858]/40 shadow-md backdrop-blur-sm hover:bg-[#171310] hover:border-[#cba858] transition-colors">
+          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#171310]/75 text-[#FDFBF7] border border-[#cba858]/40 shadow-md backdrop-blur-sm hover:bg-[#171310] hover:border-[#cba858] active:scale-95 transition-all">
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </span>
         </button>
@@ -369,7 +409,11 @@ export function RoomPhotoCarousel({
           <div
             className={cn(
               'min-w-0',
-              bottomLeftBadge ? 'pointer-events-auto shrink' : 'flex-1'
+              bottomLeftBadge
+                ? count > 1
+                  ? 'pointer-events-auto shrink max-w-[46%]'
+                  : 'pointer-events-auto shrink max-w-full'
+                : 'flex-1'
             )}
           >
             {bottomLeftBadge}
