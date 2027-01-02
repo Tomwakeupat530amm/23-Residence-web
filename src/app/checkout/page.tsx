@@ -384,8 +384,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
 
   if (!roomId || (!startAtParam && !checkInStr)) {
     return (
-      <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
+      <div className="min-h-screen bg-[#FDFBF7] pt-10 sm:pt-16 pb-16 px-4 text-center overflow-x-clip">
+        <div className="max-w-md mx-auto bg-white p-6 sm:p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
           <h1 className="text-2xl font-heading text-text-dark mb-3">
             {isEn ? 'Missing booking information' : 'Thiếu thông tin đặt phòng'}
           </h1>
@@ -396,7 +396,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </p>
           <Link
             href={searchBackUrl}
-            className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors"
+            className="inline-flex min-h-[48px] items-center justify-center px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors touch-manipulation"
           >
             {isEn ? 'Back to Search' : 'Quay lại chọn phòng'}
           </Link>
@@ -407,8 +407,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
 
   if (!startDate || !endDate) {
     return (
-      <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
+      <div className="min-h-screen bg-[#FDFBF7] pt-10 sm:pt-16 pb-16 px-4 text-center overflow-x-clip">
+        <div className="max-w-md mx-auto bg-white p-6 sm:p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
           <h1 className="text-2xl font-heading text-text-dark mb-3">
             {isEn
               ? 'Invalid booking dates or time'
@@ -421,7 +421,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </p>
           <Link
             href={searchBackUrl}
-            className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors"
+            className="inline-flex min-h-[48px] items-center justify-center px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors touch-manipulation"
           >
             {isEn ? 'Back to Search' : 'Quay lại tìm phòng'}
           </Link>
@@ -452,8 +452,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
 
   if (!room) {
     return (
-      <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-16 px-4 text-center">
-        <div className="max-w-md mx-auto bg-white p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
+      <div className="min-h-screen bg-[#FDFBF7] pt-10 sm:pt-16 pb-16 px-4 text-center overflow-x-clip">
+        <div className="max-w-md mx-auto bg-white p-6 sm:p-8 shadow-sm border border-[#cba858]/30 rounded-sm">
           <h1 className="text-2xl font-heading text-text-dark mb-3">
             {isEn ? 'Room not found' : 'Không tìm thấy phòng'}
           </h1>
@@ -464,7 +464,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
           </p>
           <Link
             href={searchBackUrl}
-            className="inline-block px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors"
+            className="inline-flex min-h-[48px] items-center justify-center px-6 py-3 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-xs tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors touch-manipulation"
           >
             {isEn ? 'Back to Search' : 'Quay lại tìm phòng'}
           </Link>
@@ -763,51 +763,108 @@ export default async function CheckoutPage({ searchParams }: Props) {
       : `Xin chào 23 Residence, tôi muốn hỏi nhanh về đặt phòng ${roomName} (${propertyName}) - ${packageTypeName} (${displayCheckIn} đến ${displayCheckOut}).`
   );
 
+  const shortCheckIn = formatVnHmDdMm(startDate);
+  const shortCheckOut = formatVnHmDdMm(endDate);
+
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-24 pb-[calc(6.5rem+env(safe-area-inset-bottom))] lg:pb-16 font-sans">
+    <div className="min-h-screen bg-[#FDFBF7] pt-2.5 sm:pt-6 lg:pt-10 pb-[max(8rem,calc(6.5rem+env(safe-area-inset-bottom)))] lg:pb-12 font-sans overflow-x-clip">
       <BookingProgress currentStep={2} />
-      <div className="container mx-auto px-4 md:px-8">
-        <div className="flex flex-col md:flex-row justify-between items-center mb-6 md:mb-8 gap-4">
-          <h1 className="text-2xl md:text-3xl font-heading text-[#171310] uppercase tracking-wider text-center lg:text-left">
+      <div className="container mx-auto px-3 sm:px-4 md:px-8">
+        <div className="flex items-center justify-between gap-3 mb-3.5 sm:mb-6 lg:mb-8">
+          <h1 className="text-lg sm:text-2xl lg:text-3xl font-heading text-[#171310] uppercase tracking-wider leading-tight min-w-0">
             {t('title')}
           </h1>
           <Link
             href={searchBackUrl}
-            className="inline-flex min-h-[44px] items-center justify-center px-6 py-2 border border-[#cba858] text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-300 text-xs uppercase tracking-widest font-semibold rounded-sm shrink-0"
+            className="inline-flex min-h-[44px] items-center justify-center px-3.5 sm:px-6 py-2 border border-[#cba858] text-[#8a6d29] hover:bg-[#171310] hover:text-[#e6c88a] hover:border-[#171310] transition-colors duration-300 text-[11px] sm:text-xs uppercase tracking-widest font-semibold rounded-sm shrink-0 whitespace-nowrap touch-manipulation"
           >
             {t('goBack')}
           </Link>
         </div>
 
         {errorBanner && (
-          <div className="mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r">
+          <div
+            role="alert"
+            className="scroll-mt-24 mb-4 sm:mb-6 p-4 bg-red-50 border-l-4 border-red-500 text-red-700 text-sm rounded-r"
+          >
             <p className="font-bold mb-1">{errorBanner.title}</p>
             <p>{errorBanner.desc}</p>
             <Link
               href={searchBackUrl}
-              className="inline-block mt-2 text-xs font-semibold uppercase tracking-wider underline hover:text-red-900"
+              className="inline-flex min-h-[44px] items-center mt-1 text-xs font-semibold uppercase tracking-wider underline hover:text-red-900 touch-manipulation"
             >
               {isEn ? '← Change room or schedule' : '← Chọn lại phòng hoặc lịch'}
             </Link>
           </div>
         )}
 
-        <div className="flex flex-col lg:flex-row gap-6 lg:gap-10 items-start">
-          {/* Minimal 30-Second Checkout Form */}
-          <div className="w-full lg:w-7/12 order-last lg:order-first">
-            <div className="bg-white p-6 md:p-8 shadow-sm border border-[#cba858]/25 rounded-sm">
-              <div className="border-b border-[#cba858]/20 pb-4 mb-6">
-                <h2 className="text-lg font-heading text-[#171310]">
+        {/* Concise Mobile Guest Summary Strip — keeps 2-field form ABOVE THE FOLD on phones */}
+        <div className="lg:hidden mb-3.5 bg-[#171310] text-[#FDFBF7] p-3 rounded-sm border border-[#cba858]/40 shadow-sm">
+          <div className="flex items-center gap-3">
+            <div className="relative w-16 h-16 shrink-0 rounded-sm overflow-hidden border border-[#cba858]/35">
+              <Image
+                src={room.images[0] || '/images/hero-1.jpg'}
+                alt={roomName}
+                fill
+                sizes="64px"
+                className="object-cover"
+              />
+            </div>
+
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-heading text-sm font-semibold text-[#FDFBF7] truncate min-w-0">
+                  {roomName}
+                </p>
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-[#241e19] border border-[#cba858]/35 text-[10px] font-semibold text-[#e6c88a] shrink-0 whitespace-nowrap">
+                  <Clock size={10} />
+                  {durationBadgeLabel}
+                </span>
+              </div>
+
+              <p className="text-[11px] text-[#FDFBF7]/80 leading-snug truncate">
+                {shortCheckIn} → {shortCheckOut} · {guestSummaryText}
+              </p>
+
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 pt-0.5">
+                <div className="flex items-baseline gap-1.5 min-w-0">
+                  <span className="font-heading text-base font-bold text-[#e6c88a] leading-none tabular-nums whitespace-nowrap">
+                    {formattedTotal}
+                  </span>
+                  {losDiscount && (
+                    <span className="text-[11px] line-through text-[#FDFBF7]/60 leading-none tabular-nums whitespace-nowrap">
+                      {formatVnd(subtotalBeforeDiscount)}
+                    </span>
+                  )}
+                </div>
+
+                {losDiscount && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 whitespace-nowrap">
+                    <Sparkles size={10} className="text-emerald-300 shrink-0" />
+                    <span>-{losDiscount.pct}%</span>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-col lg:flex-row gap-5 lg:gap-10 items-start">
+          {/* Minimal 30-Second Checkout Form — FIRST on mobile & left on desktop */}
+          <div className="w-full lg:w-7/12 order-1 lg:order-first">
+            <div className="bg-white p-4 sm:p-6 md:p-8 shadow-sm border border-[#cba858]/25 rounded-sm">
+              <div className="border-b border-[#cba858]/20 pb-3 sm:pb-4 mb-4 sm:mb-6">
+                <h2 className="text-base sm:text-lg font-heading text-[#171310]">
                   {t('guestInfo')}
                 </h2>
-                <p className="text-xs text-gray-500 mt-1">
+                <p className="text-xs text-gray-500 mt-0.5 sm:mt-1">
                   {isEn
                     ? 'Just 2 quick details — takes less than 30 seconds.'
                     : 'Chỉ cần 2 thông tin cơ bản — hoàn tất trong 30 giây.'}
                 </p>
               </div>
 
-              <form id="checkout-form" action={createBooking} className="space-y-5">
+              <form id="checkout-form" action={createBooking} className="space-y-4 sm:space-y-5">
                 <input type="hidden" name="roomId" value={roomId} />
                 <input type="hidden" name="location" value={location} />
                 <input
@@ -855,7 +912,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                 <div>
                   <label
                     htmlFor="customerFullName"
-                    className="block text-sm font-medium text-gray-800 mb-2"
+                    className="block text-sm font-medium text-gray-800 mb-1.5 sm:mb-2"
                   >
                     {isEn ? 'Full Name' : 'Họ và tên'}{' '}
                     <span className="text-red-500">*</span>
@@ -866,10 +923,12 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     name="customerFullName"
                     required
                     autoComplete="name"
+                    autoCapitalize="words"
+                    enterKeyHint="next"
                     placeholder={
                       isEn ? 'e.g. Nguyen Minh Anh' : 'VD: Nguyễn Minh Anh'
                     }
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-base md:text-sm min-h-[48px] transition-colors"
+                    className="scroll-mt-24 w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none px-3.5 py-3 text-base md:text-sm min-h-[48px] transition-colors"
                   />
                 </div>
 
@@ -877,7 +936,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                 <div>
                   <label
                     htmlFor="customerPhone"
-                    className="block text-sm font-medium text-gray-800 mb-2"
+                    className="block text-sm font-medium text-gray-800 mb-1.5 sm:mb-2"
                   >
                     {isEn ? 'Phone / Zalo' : 'Số điện thoại / Zalo'}{' '}
                     <span className="text-red-500">*</span>
@@ -889,16 +948,17 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     name="customerPhone"
                     required
                     autoComplete="tel"
+                    enterKeyHint="done"
                     placeholder={
                       isEn ? 'e.g. 0912 345 678' : 'VD: 0912 345 678'
                     }
-                    className="w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3.5 text-base md:text-sm min-h-[48px] transition-colors"
+                    className="scroll-mt-24 w-full border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none px-3.5 py-3 text-base md:text-sm min-h-[48px] transition-colors"
                   />
                 </div>
 
                 {/* Collapsed Optional Details */}
                 <details className="group border border-[#cba858]/25 rounded-sm bg-[#FDFBF7]/70">
-                  <summary className="flex min-h-[44px] items-center justify-between gap-3 px-4 py-3 text-xs md:text-sm font-medium text-[#6e5621] cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-[44px] items-center justify-between gap-3 px-3.5 sm:px-4 py-3 text-xs md:text-sm font-medium text-[#6e5621] cursor-pointer select-none touch-manipulation list-none [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">
                       {isEn
                         ? 'Add note / Email / Country (optional)'
@@ -910,7 +970,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                     />
                   </summary>
 
-                  <div className="px-4 pb-4 pt-2 space-y-4 border-t border-[#cba858]/20">
+                  <div className="px-3.5 sm:px-4 pb-4 pt-2 space-y-4 border-t border-[#cba858]/20">
                     <div>
                       <label
                         htmlFor="customerEmail"
@@ -921,10 +981,14 @@ export default async function CheckoutPage({ searchParams }: Props) {
                       <input
                         id="customerEmail"
                         type="email"
+                        inputMode="email"
                         name="customerEmail"
                         autoComplete="email"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        enterKeyHint="next"
                         placeholder="email@example.com"
-                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base md:text-sm min-h-[48px] transition-colors"
+                        className="scroll-mt-24 w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base md:text-sm min-h-[48px] transition-colors"
                       />
                     </div>
 
@@ -939,7 +1003,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                         id="customerCountry"
                         name="customerCountry"
                         defaultValue="Vietnam"
-                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base md:text-sm min-h-[48px] transition-colors"
+                        className="scroll-mt-24 w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base md:text-sm min-h-[48px] transition-colors"
                       >
                         <option value="Vietnam">{t('countryVN')}</option>
                         <option value="Japan">{t('countryJP')}</option>
@@ -961,7 +1025,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                         id="specialReq"
                         name="specialReq"
                         rows={3}
-                        className="w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base md:text-sm min-h-[48px] transition-colors"
+                        className="scroll-mt-24 w-full bg-white border border-gray-300 rounded-sm focus:border-[#cba858] focus:outline-none p-3 text-base md:text-sm min-h-[48px] transition-colors"
                         placeholder={t('specialReqPlaceholder')}
                       />
                     </div>
@@ -985,11 +1049,11 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   </div>
                 </details>
 
-                <div className="pt-2">
+                <div className="pt-1 sm:pt-2">
                   {isBlockedOnLoad ? (
                     <Link
                       href={searchBackUrl}
-                      className="block w-full text-center px-8 py-4 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-sm tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300"
+                      className="flex min-h-[48px] items-center justify-center w-full text-center px-6 py-3.5 bg-[#171310] text-[#e6c88a] border border-[#cba858]/40 uppercase text-sm tracking-widest font-semibold hover:bg-[#cba858] hover:text-[#171310] transition-colors duration-300 touch-manipulation"
                     >
                       {isEn
                         ? 'Return to Search to Update'
@@ -1009,7 +1073,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                           }
                         />
                       </div>
-                      <p className="mt-2.5 text-center text-xs font-medium text-[#6e5621] flex items-center justify-center gap-1.5 flex-wrap">
+                      <p className="mt-1 lg:mt-2.5 text-center text-xs font-medium text-[#6e5621] flex items-center justify-center gap-1.5 flex-wrap">
                         <ShieldCheck
                           size={14}
                           className="text-[#8a6d29] shrink-0"
@@ -1027,8 +1091,8 @@ export default async function CheckoutPage({ searchParams }: Props) {
             </div>
           </div>
 
-          {/* Dark-Gold Boutique Booking Summary — shown FIRST on mobile */}
-          <div className="w-full lg:w-5/12 order-first lg:order-last bg-[#171310] text-[#FDFBF7] p-5 md:p-7 shadow-xl border border-[#cba858]/40 rounded-sm">
+          {/* Dark-Gold Boutique Booking Summary — detailed breakdown below form on mobile, sticky right column on desktop */}
+          <div className="w-full lg:w-5/12 order-2 lg:order-last bg-[#171310] text-[#FDFBF7] p-5 md:p-7 shadow-xl border border-[#cba858]/40 rounded-sm">
             <div className="flex items-center justify-between gap-3 border-b border-[#cba858]/30 pb-3.5 mb-4">
               <div className="min-w-0">
                 <p className="text-[10px] uppercase tracking-[0.2em] text-[#cba858] font-semibold">
@@ -1278,7 +1342,7 @@ export default async function CheckoutPage({ searchParams }: Props) {
                   href={zaloUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-[#cba858]/50 text-[#e6c88a] hover:bg-[#cba858] hover:text-[#171310] text-xs font-semibold uppercase tracking-wider rounded-sm transition-colors"
+                  className="w-full inline-flex min-h-[44px] items-center justify-center gap-2 px-4 py-2.5 border border-[#cba858]/50 text-[#e6c88a] hover:bg-[#cba858] hover:text-[#171310] text-xs font-semibold uppercase tracking-wider rounded-sm transition-colors touch-manipulation"
                 >
                   <MessageCircle size={15} />
                   <span>
@@ -1292,27 +1356,31 @@ export default async function CheckoutPage({ searchParams }: Props) {
       </div>
 
       {!isBlockedOnLoad && (
-        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#171310] border-t border-[#cba858]/40 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(23,19,16,0.28)]">
-          <div className="container mx-auto flex items-center justify-between gap-3">
+        <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#171310] border-t border-[#cba858]/40 px-3 sm:px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(23,19,16,0.28)]">
+          <div className="container mx-auto flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] uppercase tracking-wider text-[#FDFBF7]/75 leading-tight">
-                {isEn ? 'Total payment' : 'Tổng thanh toán'}
-              </p>
-              <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 min-w-0">
-                <p className="font-heading text-lg font-bold text-[#e6c88a] leading-tight tabular-nums whitespace-nowrap">
-                  {formattedTotal}
-                </p>
-                {losDiscount && (
-                  <span className="text-[11px] line-through text-[#FDFBF7]/65 tabular-nums whitespace-nowrap">
+              {losDiscount ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[11px] line-through text-[#FDFBF7]/65 leading-tight tabular-nums whitespace-nowrap">
                     {formatVnd(subtotalBeforeDiscount)}
                   </span>
-                )}
-              </div>
+                  <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold leading-none bg-emerald-500/20 text-emerald-200 border border-emerald-400/40 whitespace-nowrap shrink-0">
+                    -{losDiscount.pct}%
+                  </span>
+                </div>
+              ) : (
+                <p className="text-[11px] uppercase tracking-wider text-[#FDFBF7]/75 leading-tight truncate">
+                  {isEn ? 'Total payment' : 'Tổng thanh toán'}
+                </p>
+              )}
+              <p className="font-heading text-base sm:text-lg font-bold text-[#e6c88a] leading-tight tabular-nums whitespace-nowrap mt-0.5">
+                {formattedTotal}
+              </p>
             </div>
             <button
               type="submit"
               form="checkout-form"
-              className="min-h-[46px] px-4 sm:px-5 bg-[#cba858] hover:bg-[#e6c88a] active:scale-[0.98] text-[#171310] font-bold text-sm tracking-wide rounded-sm shrink-0 whitespace-nowrap transition-all cursor-pointer shadow-sm"
+              className="min-h-[48px] px-3.5 sm:px-5 bg-[#cba858] hover:bg-[#e6c88a] active:scale-[0.98] text-[#171310] font-bold text-[13px] sm:text-sm tracking-wide rounded-sm shrink-0 whitespace-nowrap transition-all cursor-pointer shadow-sm touch-manipulation"
             >
               {isEn ? 'Confirm & get QR' : 'Xác nhận & lấy QR'}
             </button>
