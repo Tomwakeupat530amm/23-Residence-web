@@ -445,6 +445,12 @@ export default function RoomPricingMatrixModal({
                 </div>
               )}
 
+              {/* Precedence Helper Note */}
+              <p className="rounded-lg border border-[#cba858]/35 bg-[#FDFBF7] px-3.5 py-2 text-xs text-[#6f5821]">
+                Giá gói riêng lưu trong bảng này luôn được ưu tiên áp dụng thay
+                cho các mức giá gói mặc định trên thông tin phòng.
+              </p>
+
               {/* Boutique Matrix Table */}
               <div className="overflow-hidden rounded-xl border border-[#cba858]/40 bg-white shadow-sm">
                 <div className="overflow-x-auto">

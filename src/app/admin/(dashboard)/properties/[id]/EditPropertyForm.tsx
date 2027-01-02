@@ -22,6 +22,9 @@ import {
   ChevronDown,
   ChevronUp,
   Globe,
+  CheckCircle2,
+  AlertCircle,
+  X,
 } from 'lucide-react';
 
 type AmenityIconKey =
@@ -104,6 +107,10 @@ export default function EditPropertyForm({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{
+    url: string;
+    type: 'cover' | 'gallery';
+  } | null>(null);
 
   const [coverImage, setCoverImage] = useState<string | null>(
     property.coverImage
@@ -126,6 +133,9 @@ export default function EditPropertyForm({
     useState<boolean>(hasEnglishContent);
 
   const defaultNearby = property.nearby ? property.nearby.join('\n') : '';
+
+  const inputClass =
+    'w-full rounded-lg border border-[#e8dfd0] bg-white px-3 py-2 text-sm text-[#171310] outline-none transition-all focus:border-[#cba858] focus:ring-2 focus:ring-[#cba858]/25';
 
   function handleAddAmenity() {
     setAmenities((prev) => [...prev, { name: '', icon: 'check' }]);
@@ -181,7 +191,7 @@ export default function EditPropertyForm({
 
     try {
       await updatePropertyDetails(property.id, formData);
-      setSuccess('Đã cập nhật thông tin thành công!');
+      setSuccess('Đã cập nhật thông tin cơ sở thành công!');
       router.refresh();
     } catch (err: unknown) {
       const message =
@@ -199,6 +209,7 @@ export default function EditPropertyForm({
     try {
       setIsLoading(true);
       setError(null);
+      setSuccess(null);
       const compressedFile = await imageCompression(file, {
         maxSizeMB: 1,
         maxWidthOrHeight: 1920,
@@ -213,6 +224,7 @@ export default function EditPropertyForm({
       if (uploadedUrl) {
         setCoverImage(uploadedUrl);
       }
+      setSuccess('Đã cập nhật ảnh bìa thành công!');
       router.refresh();
     } catch (err: unknown) {
       const message =
@@ -231,6 +243,7 @@ export default function EditPropertyForm({
     try {
       setIsLoading(true);
       setError(null);
+      setSuccess(null);
       const compressedFile = await imageCompression(file, {
         maxSizeMB: 1,
         maxWidthOrHeight: 1920,
@@ -245,6 +258,7 @@ export default function EditPropertyForm({
       if (uploadedUrl) {
         setGalleryImages((prev) => [...prev, uploadedUrl]);
       }
+      setSuccess('Đã tải thêm ảnh vào thư viện cơ sở.');
       router.refresh();
     } catch (err: unknown) {
       const message =
@@ -256,17 +270,24 @@ export default function EditPropertyForm({
     }
   }
 
-  async function handleDeleteImage(url: string, type: 'cover' | 'gallery') {
-    if (!confirm('Bạn có chắc chắn muốn xóa ảnh này?')) return;
+  async function handleConfirmDeleteImage(
+    url: string,
+    type: 'cover' | 'gallery'
+  ) {
     try {
       setIsLoading(true);
       setError(null);
+      setSuccess(null);
       await deletePropertyImage(property.id, url, type);
       if (type === 'cover') {
         setCoverImage(null);
       } else {
         setGalleryImages((prev) => prev.filter((img) => img !== url));
       }
+      setPendingDelete(null);
+      setSuccess(
+        type === 'cover' ? 'Đã xóa ảnh bìa.' : 'Đã xóa ảnh khỏi thư viện.'
+      );
       router.refresh();
     } catch (err: unknown) {
       const message =
@@ -277,17 +298,60 @@ export default function EditPropertyForm({
     }
   }
 
+  const isDeletingTarget = (url: string, type: 'cover' | 'gallery') =>
+    pendingDelete?.url === url && pendingDelete?.type === type;
+
   return (
-    <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-hidden p-6 font-sans">
+    <div className="overflow-hidden rounded-2xl border border-[#e8dfd0] bg-white p-6 font-sans shadow-xs">
       <form onSubmit={handleSubmit} className="space-y-8">
+        {/* Top Inline Status Banners */}
+        {error && (
+          <div
+            role="alert"
+            className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          >
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-rose-600" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              aria-label="Đóng thông báo lỗi"
+              className="text-rose-500 hover:text-rose-700 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+        {success && (
+          <div
+            role="status"
+            className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+          >
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span>{success}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSuccess(null)}
+              aria-label="Đóng thông báo thành công"
+              className="text-emerald-600 hover:text-emerald-800 cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
         {/* Cover Image Section */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold border-b pb-2">
+          <h3 className="border-b border-[#e8dfd0] pb-2 font-heading text-lg font-bold text-[#171310]">
             1. Ảnh bìa (Hiển thị thẻ)
           </h3>
-          <div className="flex gap-4 items-start">
+          <div className="flex flex-wrap items-start gap-4">
             {coverImage ? (
-              <div className="relative w-64 h-40 group rounded-lg overflow-hidden border">
+              <div className="group relative h-40 w-64 overflow-hidden rounded-xl border border-[#e8dfd0]">
                 <Image
                   src={coverImage}
                   alt="Cover"
@@ -295,27 +359,55 @@ export default function EditPropertyForm({
                   sizes="(max-width: 768px) 100vw, 300px"
                   className="object-cover"
                 />
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => handleDeleteImage(coverImage, 'cover')}
-                  className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:cursor-not-allowed"
-                >
-                  Xóa ảnh
-                </button>
+                {isDeletingTarget(coverImage, 'cover') ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#171310]/85 p-3 text-center text-white">
+                    <span className="text-xs font-medium">Xóa ảnh bìa?</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() =>
+                          handleConfirmDeleteImage(coverImage, 'cover')
+                        }
+                        className="rounded-md bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        Xác nhận
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => setPendingDelete(null)}
+                        className="rounded-md border border-white/30 bg-white/10 px-3 py-1 text-xs font-medium text-white hover:bg-white/20 cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() =>
+                      setPendingDelete({ url: coverImage, type: 'cover' })
+                    }
+                    className="absolute inset-0 flex items-center justify-center bg-[#171310]/60 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Xóa ảnh
+                  </button>
+                )}
               </div>
             ) : (
-              <div className="w-64 h-40 bg-gray-100 rounded-lg border flex items-center justify-center text-gray-400">
+              <div className="flex h-40 w-64 items-center justify-center rounded-xl border border-dashed border-[#e8dfd0] bg-[#FDFBF7] text-sm text-stone-400">
                 Chưa có ảnh bìa
               </div>
             )}
 
             <div>
               <label
-                className={`block px-4 py-2 bg-gray-100 rounded text-sm font-medium transition-colors ${
+                className={`inline-block rounded-lg border border-[#e8dfd0] bg-[#FDFBF7] px-4 py-2 text-sm font-semibold text-[#171310] transition-colors ${
                   isLoading
-                    ? 'opacity-50 cursor-not-allowed'
-                    : 'hover:bg-gray-200 cursor-pointer'
+                    ? 'cursor-not-allowed opacity-50'
+                    : 'cursor-pointer hover:border-[#cba858] hover:bg-[#171310] hover:text-[#cba858]'
                 }`}
               >
                 {isLoading ? 'Đang xử lý...' : 'Tải ảnh lên'}
@@ -327,7 +419,7 @@ export default function EditPropertyForm({
                   disabled={isLoading}
                 />
               </label>
-              <p className="text-xs text-gray-500 mt-2">
+              <p className="mt-2 text-xs text-stone-500">
                 Tỉ lệ khuyên dùng: 4:3 hoặc 3:2.
               </p>
             </div>
@@ -336,12 +428,12 @@ export default function EditPropertyForm({
 
         {/* Info Section */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold border-b pb-2">
+          <h3 className="border-b border-[#e8dfd0] pb-2 font-heading text-lg font-bold text-[#171310]">
             2. Thông tin chung
           </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Tên cơ sở *
               </label>
               <input
@@ -349,11 +441,11 @@ export default function EditPropertyForm({
                 name="name"
                 defaultValue={property.name}
                 required
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Địa chỉ *
               </label>
               <input
@@ -361,11 +453,11 @@ export default function EditPropertyForm({
                 name="address"
                 defaultValue={property.address}
                 required
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Giá hiển thị (chỉ từ)
               </label>
               <input
@@ -373,11 +465,11 @@ export default function EditPropertyForm({
                 name="priceRange"
                 defaultValue={property.priceRange || ''}
                 placeholder="VD: 600.000"
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Diện tích
               </label>
               <input
@@ -385,11 +477,11 @@ export default function EditPropertyForm({
                 name="area"
                 defaultValue={property.area || ''}
                 placeholder="VD: 25 - 50 m²"
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Sức chứa
               </label>
               <input
@@ -397,11 +489,11 @@ export default function EditPropertyForm({
                 name="capacityRange"
                 defaultValue={property.capacityRange || ''}
                 placeholder="VD: 1 - 2 Khách"
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Nhãn dán (Badge)
               </label>
               <input
@@ -409,17 +501,17 @@ export default function EditPropertyForm({
                 name="badge"
                 defaultValue={property.badge || ''}
                 placeholder="VD: Cơ sở mới"
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Trạng thái
               </label>
               <select
                 name="status"
                 defaultValue={property.status}
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               >
                 <option value="ACTIVE">Đang hoạt động</option>
                 <option value="INACTIVE">Ngưng hoạt động</option>
@@ -428,58 +520,58 @@ export default function EditPropertyForm({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
+            <label className="mb-1 block text-sm font-medium text-[#171310]">
               Mô tả (Giới thiệu không gian)
             </label>
             <textarea
               name="description"
               defaultValue={property.description || ''}
               rows={4}
-              className="w-full px-3 py-2 border rounded-md"
+              className={inputClass}
             ></textarea>
           </div>
         </section>
 
         {/* Optional English Content Section (Collapsible, inputs always mounted so values persist) */}
-        <section className="rounded-lg border border-gray-200 bg-gray-50/60 overflow-hidden">
+        <section className="overflow-hidden rounded-xl border border-[#e8dfd0] bg-[#FDFBF7]">
           <button
             type="button"
             onClick={() => setShowEnglishSection((prev) => !prev)}
-            className="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-gray-100/70 transition-colors"
+            className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[#cba858]/10 cursor-pointer"
             aria-expanded={showEnglishSection}
           >
             <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-primary-gold" />
-              <span className="font-semibold text-gray-900">
+              <Globe className="h-4 w-4 text-[#cba858]" />
+              <span className="font-semibold text-[#171310]">
                 Nội dung Tiếng Anh (tùy chọn)
               </span>
               {hasEnglishContent && (
-                <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-medium">
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700">
                   Đã có dữ liệu
                 </span>
               )}
             </div>
             {showEnglishSection ? (
-              <ChevronUp className="w-4 h-4 text-gray-500" />
+              <ChevronUp className="h-4 w-4 text-stone-500" />
             ) : (
-              <ChevronDown className="w-4 h-4 text-gray-500" />
+              <ChevronDown className="h-4 w-4 text-stone-500" />
             )}
           </button>
 
           <div
             className={
               showEnglishSection
-                ? 'p-4 pt-2 border-t border-gray-200 bg-white space-y-4'
+                ? 'space-y-4 border-t border-[#e8dfd0] bg-white p-4 pt-3'
                 : 'hidden'
             }
           >
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-stone-500">
               Hiển thị khi khách xem trang web ở ngôn ngữ Tiếng Anh. Để trống sẽ
               tự động dùng nội dung Tiếng Việt.
             </p>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-[#171310]">
                   Tên cơ sở (EN)
                 </label>
                 <input
@@ -487,11 +579,11 @@ export default function EditPropertyForm({
                   name="nameEn"
                   defaultValue={property.nameEn || ''}
                   placeholder="e.g. 23 Residence - Dao Tan"
-                  className="w-full px-3 py-2 border rounded-md"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-[#171310]">
                   Giá hiển thị (EN)
                 </label>
                 <input
@@ -499,11 +591,11 @@ export default function EditPropertyForm({
                   name="priceRangeEn"
                   defaultValue={property.priceRangeEn || ''}
                   placeholder="e.g. From 600,000 VND"
-                  className="w-full px-3 py-2 border rounded-md"
+                  className={inputClass}
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label className="mb-1 block text-sm font-medium text-[#171310]">
                   Nhãn dán / Badge (EN)
                 </label>
                 <input
@@ -511,12 +603,12 @@ export default function EditPropertyForm({
                   name="badgeEn"
                   defaultValue={property.badgeEn || ''}
                   placeholder="e.g. New Opening"
-                  className="w-full px-3 py-2 border rounded-md"
+                  className={inputClass}
                 />
               </div>
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Mô tả không gian (EN)
               </label>
               <textarea
@@ -524,7 +616,7 @@ export default function EditPropertyForm({
                 defaultValue={property.descriptionEn || ''}
                 rows={4}
                 placeholder="English introduction for this residence..."
-                className="w-full px-3 py-2 border rounded-md"
+                className={inputClass}
               ></textarea>
             </div>
           </div>
@@ -532,29 +624,29 @@ export default function EditPropertyForm({
 
         {/* Lists Section */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold border-b pb-2">
+          <h3 className="border-b border-[#e8dfd0] pb-2 font-heading text-lg font-bold text-[#171310]">
             3. Tiện ích &amp; Vị trí lân cận
           </h3>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             {/* Visual Amenities Builder */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-[#171310]">
                     Danh sách tiện ích
                   </label>
-                  <p className="text-xs text-gray-500">
+                  <p className="text-xs text-stone-500">
                     Thêm từng tiện ích và chọn biểu tượng hiển thị tương ứng.
                   </p>
                 </div>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-stone-400 tabular-nums">
                   {amenities.length} mục
                 </span>
               </div>
 
               <div className="space-y-2">
                 {amenities.length === 0 && (
-                  <div className="p-4 text-center text-sm text-gray-400 border border-dashed border-gray-200 rounded-md bg-gray-50">
+                  <div className="rounded-lg border border-dashed border-[#e8dfd0] bg-[#FDFBF7] p-4 text-center text-sm text-stone-400">
                     Chưa có tiện ích nào. Nhấn &ldquo;+ Thêm tiện ích&rdquo; để
                     bắt đầu.
                   </div>
@@ -570,13 +662,13 @@ export default function EditPropertyForm({
                   return (
                     <div
                       key={idx}
-                      className="flex items-center gap-2 p-2 bg-gray-50 border border-gray-200 rounded-md"
+                      className="flex items-center gap-2 rounded-lg border border-[#e8dfd0] bg-[#FDFBF7] p-2"
                     >
                       <div
-                        className="w-8 h-8 rounded bg-white border border-gray-200 flex items-center justify-center text-primary-gold shrink-0"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#e8dfd0] bg-white text-[#a68536]"
                         title={iconOption.label}
                       >
-                        <PreviewIcon className="w-4 h-4" />
+                        <PreviewIcon className="h-4 w-4" />
                       </div>
                       <input
                         type="text"
@@ -585,7 +677,7 @@ export default function EditPropertyForm({
                           handleAmenityChange(idx, 'name', e.target.value)
                         }
                         placeholder="VD: Wifi Tốc Độ Cao"
-                        className="flex-1 min-w-0 px-3 py-1.5 text-sm bg-white border border-gray-300 rounded-md"
+                        className="min-w-0 flex-1 rounded-md border border-[#e8dfd0] bg-white px-3 py-1.5 text-sm text-[#171310] outline-none focus:border-[#cba858] focus:ring-2 focus:ring-[#cba858]/25"
                       />
                       <select
                         value={item.icon}
@@ -593,7 +685,7 @@ export default function EditPropertyForm({
                           handleAmenityChange(idx, 'icon', e.target.value)
                         }
                         aria-label="Biểu tượng tiện ích"
-                        className="w-40 px-2 py-1.5 text-sm bg-white border border-gray-300 rounded-md shrink-0"
+                        className="w-40 shrink-0 rounded-md border border-[#e8dfd0] bg-white px-2 py-1.5 text-sm text-[#171310] outline-none focus:border-[#cba858]"
                       >
                         {AMENITY_ICON_OPTIONS.map((opt) => (
                           <option key={opt.value} value={opt.value}>
@@ -604,11 +696,11 @@ export default function EditPropertyForm({
                       <button
                         type="button"
                         onClick={() => handleRemoveAmenity(idx)}
-                        className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors shrink-0"
+                        className="shrink-0 rounded-md p-1.5 text-stone-400 transition-colors hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                         title="Xóa tiện ích"
                         aria-label="Xóa tiện ích"
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     </div>
                   );
@@ -618,7 +710,7 @@ export default function EditPropertyForm({
               <button
                 type="button"
                 onClick={handleAddAmenity}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium text-primary-gold bg-amber-50/60 hover:bg-amber-100/70 border border-amber-200 rounded-md transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#cba858]/50 bg-[#FDFBF7] px-3 py-1.5 text-sm font-semibold text-[#8c6f2b] transition-colors hover:bg-[#cba858]/15 hover:text-[#171310] cursor-pointer"
               >
                 + Thêm tiện ích
               </button>
@@ -626,10 +718,10 @@ export default function EditPropertyForm({
 
             {/* Nearby Places */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="mb-1 block text-sm font-medium text-[#171310]">
                 Điểm đến lân cận
               </label>
-              <p className="text-xs text-gray-500 mb-2">
+              <p className="mb-2 text-xs text-stone-500">
                 Nhập mỗi địa điểm trên một dòng (VD: khoảng cách, địa danh nổi
                 bật).
               </p>
@@ -637,8 +729,10 @@ export default function EditPropertyForm({
                 name="nearbyText"
                 defaultValue={defaultNearby}
                 rows={7}
-                className="w-full px-3 py-2 border rounded-md text-sm"
-                placeholder={'Trung tâm thương mại Lotte (5 phút)\nHồ Tây (10 phút)'}
+                className={inputClass}
+                placeholder={
+                  'Trung tâm thương mại Lotte (5 phút)\nHồ Tây (10 phút)'
+                }
               ></textarea>
             </div>
           </div>
@@ -646,15 +740,15 @@ export default function EditPropertyForm({
 
         {/* Gallery Section */}
         <section className="space-y-4">
-          <h3 className="text-lg font-bold border-b pb-2">
+          <h3 className="border-b border-[#e8dfd0] pb-2 font-heading text-lg font-bold text-[#171310]">
             4. Thư viện ảnh chi tiết ({galleryImages.length})
           </h3>
-          <div className="flex gap-4 items-center">
+          <div className="flex items-center gap-4">
             <label
-              className={`block px-4 py-2 bg-gray-100 rounded text-sm font-medium transition-colors ${
+              className={`inline-block rounded-lg border border-[#e8dfd0] bg-[#FDFBF7] px-4 py-2 text-sm font-semibold text-[#171310] transition-colors ${
                 isLoading
-                  ? 'opacity-50 cursor-not-allowed'
-                  : 'hover:bg-gray-200 cursor-pointer'
+                  ? 'cursor-not-allowed opacity-50'
+                  : 'cursor-pointer hover:border-[#cba858] hover:bg-[#171310] hover:text-[#cba858]'
               }`}
             >
               {isLoading ? 'Đang xử lý...' : '+ Tải thêm ảnh'}
@@ -667,11 +761,11 @@ export default function EditPropertyForm({
               />
             </label>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5">
             {galleryImages.map((img, idx) => (
               <div
                 key={`${img}-${idx}`}
-                className="relative aspect-square group rounded-lg overflow-hidden border"
+                className="group relative aspect-square overflow-hidden rounded-xl border border-[#e8dfd0]"
               >
                 <Image
                   src={img}
@@ -680,35 +774,50 @@ export default function EditPropertyForm({
                   sizes="(max-width: 768px) 50vw, 200px"
                   className="object-cover"
                 />
-                <button
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => handleDeleteImage(img, 'gallery')}
-                  className="absolute inset-0 bg-black/50 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity disabled:cursor-not-allowed"
-                >
-                  Xóa
-                </button>
+                {isDeletingTarget(img, 'gallery') ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#171310]/85 p-2 text-center text-white">
+                    <span className="text-xs font-medium">Xóa ảnh này?</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => handleConfirmDeleteImage(img, 'gallery')}
+                        className="rounded-md bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700 disabled:opacity-50 cursor-pointer"
+                      >
+                        Xóa
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => setPendingDelete(null)}
+                        className="rounded-md border border-white/30 bg-white/10 px-2.5 py-1 text-xs font-medium text-white hover:bg-white/20 cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() =>
+                      setPendingDelete({ url: img, type: 'gallery' })
+                    }
+                    className="absolute inset-0 flex items-center justify-center bg-[#171310]/60 text-sm font-medium text-white opacity-0 transition-opacity group-hover:opacity-100 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    Xóa
+                  </button>
+                )}
               </div>
             ))}
           </div>
         </section>
 
-        {error && (
-          <div className="p-3 bg-red-50 text-red-700 border border-red-200 rounded">
-            {error}
-          </div>
-        )}
-        {success && (
-          <div className="p-3 bg-green-50 text-green-700 border border-green-200 rounded">
-            {success}
-          </div>
-        )}
-
-        <div className="pt-6 border-t flex justify-end">
+        <div className="flex justify-end border-t border-[#e8dfd0] pt-6">
           <button
             type="submit"
             disabled={isLoading}
-            className="px-6 py-2 bg-primary-gold hover:bg-[#b09349] text-white rounded font-medium disabled:opacity-50 transition-colors"
+            className="rounded-lg bg-[#171310] px-6 py-2.5 text-sm font-semibold text-[#cba858] shadow-xs transition-colors hover:bg-[#cba858] hover:text-[#171310] disabled:opacity-50 cursor-pointer"
           >
             {isLoading ? 'Đang lưu...' : 'Lưu Thay Đổi'}
           </button>
