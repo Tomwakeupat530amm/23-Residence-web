@@ -306,7 +306,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
             <div
               role="radiogroup"
               aria-label={isEn ? 'Booking mode' : 'Hình thức đặt phòng'}
-              className="inline-flex w-full sm:w-auto items-center rounded-full border border-[#e8dfd0] bg-white p-0.5 shadow-[0_1px_2px_rgba(23,19,16,0.04)] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto items-center rounded-full border border-[#e8dfd0] bg-white p-0.5 shadow-[0_1px_2px_rgba(23,19,16,0.04)] overflow-x-auto no-scrollbar"
             >
               {MODE_OPTIONS.map((option) => {
                 const isActive = mode === option.id;
@@ -317,7 +317,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                     role="radio"
                     aria-checked={isActive}
                     onClick={() => setMode(option.id)}
-                    className={`flex-1 sm:flex-initial min-h-[44px] sm:min-h-[36px] rounded-full px-2.5 sm:px-4 text-xs font-semibold tracking-[0.02em] transition-all duration-200 whitespace-nowrap cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[36px] rounded-full px-2 sm:px-4 text-xs font-semibold tracking-[0.02em] transition-all duration-200 whitespace-nowrap cursor-pointer active:scale-[0.98] flex items-center justify-center ${
                       isActive
                         ? 'bg-[#171310] text-[#FDFBF7] shadow-xs'
                         : 'text-[#6e5417] hover:text-[#171310] hover:bg-[#FAF6EE]'
@@ -341,7 +341,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
               <div className="col-span-2 md:col-span-1 flex-1 min-w-0 lg:min-w-[140px]">
                 <label
                   htmlFor="bookingbar-location"
-                  className="flex min-h-[20px] items-center text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5 truncate"
+                  className="flex min-h-[20px] items-center text-xs md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wide md:tracking-wider mb-0.5 truncate"
                 >
                   {isEn ? 'Property' : 'Cơ sở'}
                 </label>
@@ -350,7 +350,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                     id="bookingbar-location"
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
-                    className="w-full text-base md:text-sm min-h-[44px] text-[#171310] font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
+                    className="w-full min-w-0 text-base md:text-sm min-h-[44px] text-[#171310] font-medium bg-transparent rounded-none truncate focus:outline-none appearance-none cursor-pointer pr-6"
                   >
                     <option value="all">
                       {isEn ? 'All properties' : 'Tất cả cơ sở'}
@@ -383,7 +383,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
               <div className="col-span-1 flex-1 min-w-0 lg:min-w-[125px]">
                 <label
                   htmlFor="bookingbar-date"
-                  className="flex min-h-[20px] items-center text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5 truncate"
+                  className="flex min-h-[20px] items-center text-xs md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wide md:tracking-wider mb-0.5 truncate"
                 >
                   {isDailyMode
                     ? isEn
@@ -397,12 +397,15 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                         ? 'Date'
                         : 'Ngày'}
                 </label>
-                <div className="relative border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
+                <div className="relative overflow-hidden border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
                   <div
                     aria-hidden="true"
-                    className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.02em] sm:tracking-normal text-[#171310] font-medium select-none pointer-events-none"
+                    className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.01em] sm:tracking-normal text-[#171310] font-medium select-none pointer-events-none"
                   >
-                    <span className="truncate">
+                    <span className="truncate sm:hidden">
+                      {formatDisplayDate(checkIn, isEn, true)}
+                    </span>
+                    <span className="hidden sm:inline truncate">
                       {formatDisplayDate(checkIn, isEn, isDailyMode)}
                     </span>
                     <Calendar
@@ -423,7 +426,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                         // Fallback to browser default date picker behavior
                       }
                     }}
-                    className="absolute inset-0 w-full h-full opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
+                    className="absolute inset-0 z-10 w-full h-full min-w-0 max-w-full m-0 p-0 border-0 rounded-none appearance-none opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
                     required
                   />
                 </div>
@@ -436,20 +439,20 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                   <div className="col-span-1 flex-1 min-w-0 lg:min-w-[125px]">
                     <label
                       htmlFor="bookingbar-checkout"
-                      className="flex min-h-[20px] items-center justify-between gap-1 text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5"
+                      className="flex min-h-[20px] items-center justify-between gap-1 text-xs md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wide md:tracking-wider mb-0.5"
                     >
                       <span className="min-w-0 truncate">
                         {isEn ? 'Check-out' : 'Trả phòng'}
                       </span>
-                      <span className="shrink-0 whitespace-nowrap rounded-full bg-[#cba858]/20 px-1.5 py-0.5 text-[10px] leading-none font-semibold normal-case tracking-normal text-[#6e5417]">
+                      <span className="shrink-0 whitespace-nowrap rounded-full bg-[#cba858]/20 px-1.5 py-0.5 text-[11px] md:text-[10px] leading-none font-semibold normal-case tracking-normal text-[#6e5417]">
                         {nightsCount}{' '}
                         {isEn ? (nightsCount === 1 ? 'night' : 'nights') : 'đêm'}
                       </span>
                     </label>
-                    <div className="relative border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
+                    <div className="relative overflow-hidden border-b border-[#e8dfd0] hover:border-[#cba858] focus-within:border-[#cba858] transition-colors">
                       <div
                         aria-hidden="true"
-                        className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.02em] sm:tracking-normal text-[#171310] font-medium select-none pointer-events-none"
+                        className="w-full min-h-[44px] flex items-center justify-between gap-1 text-base md:text-sm tracking-[-0.01em] sm:tracking-normal text-[#171310] font-medium select-none pointer-events-none"
                       >
                         <span className="truncate">
                           {formatDisplayDate(effectiveCheckOut, isEn, true)}
@@ -472,7 +475,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                             // Fallback to browser default date picker behavior
                           }
                         }}
-                        className="absolute inset-0 w-full h-full opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
+                        className="absolute inset-0 z-10 w-full h-full min-w-0 max-w-full m-0 p-0 border-0 rounded-none appearance-none opacity-0 text-base md:text-sm min-h-[44px] cursor-pointer"
                         required
                       />
                     </div>
@@ -491,7 +494,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
               >
                 <label
                   htmlFor="bookingbar-guests"
-                  className="flex min-h-[20px] items-center text-[10px] md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wider mb-0.5 truncate"
+                  className="flex min-h-[20px] items-center text-xs md:text-[11px] font-bold text-[#6e5417] uppercase tracking-wide md:tracking-wider mb-0.5 truncate"
                 >
                   {isEn ? 'Guests' : 'Số khách'}
                 </label>
@@ -500,7 +503,7 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
                     id="bookingbar-guests"
                     value={guests}
                     onChange={(e) => setGuests(e.target.value)}
-                    className="w-full text-base md:text-sm min-h-[44px] text-[#171310] font-medium bg-transparent focus:outline-none appearance-none cursor-pointer pr-6"
+                    className="w-full min-w-0 text-base md:text-sm min-h-[44px] text-[#171310] font-medium bg-transparent rounded-none truncate focus:outline-none appearance-none cursor-pointer pr-6"
                   >
                     {GUEST_OPTIONS.map((value) => (
                       <option key={value} value={value}>
@@ -520,9 +523,15 @@ export function BookingBar({ properties, initialValues }: BookingBarProps) {
             <div className="lg:pl-5 xl:pl-6 pt-1 lg:pt-0 shrink-0 flex justify-center lg:justify-end">
               <button
                 type="submit"
-                className="w-full lg:w-auto min-h-[48px] px-6 xl:px-8 py-3 bg-[#171310] hover:bg-[#2a221c] text-[#FDFBF7] border border-[#cba858]/40 text-sm font-semibold tracking-widest uppercase transition-all duration-300 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center"
+                className="group w-full lg:w-auto min-h-[48px] px-6 xl:px-8 py-3 bg-[#171310] hover:bg-[#2a221c] active:scale-[0.98] text-[#FDFBF7] border border-[#cba858]/40 text-sm font-semibold tracking-widest uppercase transition-all duration-200 rounded-sm shadow-md hover:shadow-lg whitespace-nowrap cursor-pointer flex items-center justify-center gap-2"
               >
-                {isEn ? 'Find Rooms' : 'Tìm phòng trống'}
+                <span>{isEn ? 'Find Rooms' : 'Tìm phòng trống'}</span>
+                <span
+                  aria-hidden="true"
+                  className="transition-transform duration-200 group-hover:translate-x-0.5"
+                >
+                  →
+                </span>
               </button>
             </div>
           </div>

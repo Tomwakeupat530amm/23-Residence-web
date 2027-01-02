@@ -73,15 +73,12 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
   const [selectedBranch, setSelectedBranch] = useState<Branch | null>(null);
   const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
 
-  // Lock body scroll when drawer is open
+  // Lock body scroll when drawer is open (restore '' so body overflow-x-clip stays intact)
   useEffect(() => {
-    if (selectedBranch) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (!selectedBranch) return;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
     };
   }, [selectedBranch]);
 
@@ -116,10 +113,10 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
   };
 
   return (
-    <section id="rooms" className="py-24 bg-bg-light relative font-sans">
-      <div className="container mx-auto px-6 md:px-12">
+    <section id="rooms" className="py-16 md:py-24 bg-bg-light relative font-sans">
+      <div className="container mx-auto px-4 sm:px-6 md:px-12">
         {/* Header */}
-        <div className="text-center mb-16">
+        <div className="text-center mb-12 md:mb-16">
           <div className="inline-flex items-center gap-2 mb-3">
             <span className="text-primary-gold text-xs">◆</span>
             <h4 className="text-primary-gold uppercase tracking-[0.25em] text-xs md:text-sm font-semibold">
@@ -137,7 +134,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
         </div>
 
         {/* Branch Cards Grid - Minimalist Outer Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
           {branches.map((branch, idx) => (
             <motion.div 
               key={branch.id} 
@@ -166,14 +163,28 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 <div className="absolute inset-0 bg-black/15 group-hover:bg-black/45 transition-colors duration-300"></div>
                 
                 {/* District Badge (Top Left) */}
-                <div className="absolute top-4 left-4 z-10">
-                  <span className="px-3 py-1 bg-black/60 backdrop-blur-sm text-white text-[11px] font-medium tracking-wider uppercase rounded-full border border-white/20">
+                <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4 z-10">
+                  <span className="px-3 py-1 bg-black/60 backdrop-blur-sm text-white text-xs md:text-[11px] font-medium tracking-wider uppercase rounded-full border border-white/20">
                     {t('district')} {branch.district}
                   </span>
                 </div>
 
+                {/* Mobile Touch Affordance Pill (Bottom Right, hidden on md+ where hover button is used) */}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setCurrentImageIndex(0);
+                    setSelectedBranch(branch);
+                  }}
+                  className="md:hidden absolute bottom-3 right-3 z-10 inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-black/65 backdrop-blur-sm text-white text-xs font-medium tracking-wide border border-white/20 active:scale-95 transition-transform cursor-pointer"
+                >
+                  <Eye size={13} className="text-primary-gold shrink-0" />
+                  <span>{t('viewDetails')}</span>
+                </button>
+
                 {/* Centered Luxury Gold Button (Visible on Hover Only) */}
-                <div className="absolute inset-0 flex items-center justify-center p-4 z-10 pointer-events-none">
+                <div className="hidden md:flex absolute inset-0 items-center justify-center p-4 z-10 pointer-events-none">
                   <button
                     type="button"
                     onClick={(e) => {
@@ -189,11 +200,11 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               </div>
 
               {/* Minimal Card Body */}
-              <div className="p-6 flex-1 flex flex-col justify-between">
+              <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center gap-1.5 text-xs text-primary-gold font-medium uppercase tracking-wider mb-1.5">
                     <MapPin size={13} className="shrink-0" />
-                    <span>{branch.addressShort}</span>
+                    <span className="truncate">{branch.addressShort}</span>
                   </div>
                   <h3 className="font-heading text-xl md:text-2xl font-bold text-text-dark mb-4">
                     {branch.name}
@@ -201,10 +212,10 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 </div>
 
                 {/* Bottom Row: Price + Book Button */}
-                <div className="pt-4 border-t border-gray-100 flex items-center justify-between mt-auto">
-                  <div>
-                    <span className="text-[10px] text-muted-foreground block uppercase font-medium">{t('priceFrom')}</span>
-                    <div className="flex items-baseline gap-1">
+                <div className="pt-4 border-t border-gray-100 flex items-center justify-between gap-3 flex-wrap mt-auto">
+                  <div className="min-w-0">
+                    <span className="text-xs md:text-[11px] text-muted-foreground block uppercase font-medium">{t('priceFrom')}</span>
+                    <div className="flex items-baseline gap-1 flex-wrap">
                       <span className="text-xl font-bold text-primary-gold">{branch.price}</span>
                       <span className="text-xs text-muted-foreground">{t('perNight')}</span>
                     </div>
@@ -212,7 +223,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
 
                   <Link 
                     href={`/search?location=${encodeURIComponent(branch.id)}`} 
-                    className="px-6 py-2.5 bg-primary-gold hover:bg-[#b09349] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-sm hover:shadow-md cursor-pointer"
+                    className="min-h-[44px] inline-flex items-center justify-center px-5 sm:px-6 py-2.5 bg-primary-gold hover:bg-[#b09349] active:scale-[0.98] text-white text-xs font-semibold uppercase tracking-wider rounded-sm transition-all duration-200 shadow-sm hover:shadow-md cursor-pointer shrink-0"
                   >
                     {t('bookNow')}
                   </Link>
@@ -225,7 +236,12 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
 
       {/* Side Drawer Modal (Appears from Left with blurred background) */}
       {selectedBranch && (
-        <div className="fixed inset-0 z-50 flex">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={selectedBranch.name}
+          className="fixed inset-0 z-50 flex"
+        >
           {/* Blurred Dim Backdrop */}
           <div 
             className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity duration-300"
@@ -233,10 +249,10 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
           />
 
           {/* Left Drawer Container */}
-          <div className="relative w-full max-w-[500px] md:max-w-[540px] bg-white h-full shadow-2xl z-10 flex flex-col overflow-hidden animate-in slide-in-from-left duration-300">
+          <div className="relative w-full max-w-[500px] md:max-w-[540px] bg-white h-[100dvh] shadow-2xl z-10 flex flex-col overflow-hidden animate-in slide-in-from-left duration-300">
             
             {/* Top Image Carousel */}
-            <div className="relative h-64 md:h-72 w-full bg-black shrink-0 overflow-hidden group">
+            <div className="relative h-60 sm:h-64 md:h-72 w-full bg-black shrink-0 overflow-hidden group">
               <Image 
                 src={selectedBranch.galleryImages[currentImageIndex]} 
                 alt={`${selectedBranch.name} ${currentImageIndex + 1}`}
@@ -250,53 +266,57 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               <button
                 type="button"
                 onClick={() => setSelectedBranch(null)}
-                className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shadow-md"
+                className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-3 sm:top-4 sm:right-4 z-20 w-11 h-11 md:w-9 md:h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20 shadow-md"
                 aria-label="Đóng"
               >
-                <X size={18} />
+                <X size={20} />
               </button>
 
               {/* Prev Button */}
               <button
                 type="button"
                 onClick={handlePrevImage}
-                className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20"
+                className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 md:w-9 md:h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
                 aria-label="Ảnh trước"
               >
-                <ChevronLeft size={18} />
+                <ChevronLeft size={20} />
               </button>
 
               {/* Next Button */}
               <button
                 type="button"
                 onClick={handleNextImage}
-                className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/60 hover:bg-black/90 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20"
+                className="absolute right-2.5 sm:right-3 top-1/2 -translate-y-1/2 z-20 w-11 h-11 md:w-9 md:h-9 rounded-full bg-black/60 hover:bg-black/90 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
                 aria-label="Ảnh sau"
               >
-                <ChevronRight size={18} />
+                <ChevronRight size={20} />
               </button>
 
               {/* Slide Dots Indicator */}
-              <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5">
+              <div className="absolute bottom-2 left-1/2 -translate-x-1/2 z-20 flex items-center">
                 {selectedBranch.galleryImages.map((_, idx) => (
                   <button
                     key={idx}
                     type="button"
                     onClick={() => setCurrentImageIndex(idx)}
-                    className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
-                      idx === currentImageIndex ? 'w-5 bg-primary-gold' : 'w-1.5 bg-white/60 hover:bg-white'
-                    }`}
+                    className="min-h-[32px] px-1 inline-flex items-center justify-center cursor-pointer"
                     aria-label={`Slide ${idx + 1}`}
-                  />
+                  >
+                    <span
+                      className={`block h-1.5 rounded-full transition-all duration-300 ${
+                        idx === currentImageIndex ? 'w-5 bg-primary-gold' : 'w-1.5 bg-white/60 hover:bg-white'
+                      }`}
+                    />
+                  </button>
                 ))}
               </div>
             </div>
 
             {/* Scrollable Content Body */}
-            <div className="p-6 md:p-8 overflow-y-auto flex-1 font-sans">
+            <div className="p-5 sm:p-6 md:p-8 overflow-y-auto overscroll-contain flex-1 font-sans">
               
               {/* Category Subtitle */}
-              <div className="text-[11px] font-semibold text-primary-gold tracking-[0.2em] uppercase mb-1">
+              <div className="text-xs font-semibold text-primary-gold tracking-[0.2em] uppercase mb-1">
                 {t('subtitle')} • 23 Residence
               </div>
 
@@ -306,25 +326,25 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               </h3>
 
               {/* Price */}
-              <div className="flex items-baseline gap-1.5 mb-5 pb-4 border-b border-gray-100">
+              <div className="flex items-baseline gap-1.5 flex-wrap mb-5 pb-4 border-b border-gray-100">
                 <span className="text-xl md:text-2xl font-bold text-primary-gold">{selectedBranch.price}</span>
                 <span className="text-xs text-muted-foreground">{t('perNight')}</span>
-                <span className="ml-2 text-[11px] px-2 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 rounded-full font-medium">
+                <span className="ml-1 text-xs px-2.5 py-0.5 bg-amber-50 text-amber-900 border border-amber-200 rounded-full font-medium">
                   {selectedBranch.badge}
                 </span>
               </div>
 
-              {/* 3 Outlined Specs Badges (Like reference Image 2) */}
+              {/* 3 Outlined Specs Badges */}
               <div className="grid grid-cols-3 gap-2 mb-6 text-xs text-gray-700">
-                <div className="flex items-center justify-center gap-1.5 py-2 px-2 border border-gray-200 rounded-sm text-center">
+                <div className="flex items-center justify-center gap-1 py-2 px-1.5 sm:px-2 border border-gray-200 rounded-sm text-center min-w-0">
                   <Maximize size={13} className="text-primary-gold shrink-0" />
                   <span className="font-medium truncate">{selectedBranch.area}</span>
                 </div>
-                <div className="flex items-center justify-center gap-1.5 py-2 px-2 border border-gray-200 rounded-sm text-center">
+                <div className="flex items-center justify-center gap-1 py-2 px-1.5 sm:px-2 border border-gray-200 rounded-sm text-center min-w-0">
                   <Users size={13} className="text-primary-gold shrink-0" />
                   <span className="font-medium truncate">{selectedBranch.capacity}</span>
                 </div>
-                <div className="flex items-center justify-center gap-1.5 py-2 px-2 border border-gray-200 rounded-sm text-center">
+                <div className="flex items-center justify-center gap-1 py-2 px-1.5 sm:px-2 border border-gray-200 rounded-sm text-center min-w-0">
                   <Bed size={13} className="text-primary-gold shrink-0" />
                   <span className="font-medium truncate">Studio / 1-2PN</span>
                 </div>
@@ -338,23 +358,23 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                 <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-2">
                   {t('spaceIntro')}
                 </h5>
-                <p className="text-xs md:text-sm text-gray-600 font-light leading-relaxed">
+                <p className="text-sm text-gray-600 font-light leading-relaxed">
                   {selectedBranch.description}
                 </p>
               </div>
 
               {/* Full Address */}
-              <div className="mb-6 p-3 bg-bg-light rounded-sm border border-gray-100">
-                <div className="flex items-start gap-2 text-xs text-text-dark">
+              <div className="mb-6 p-3.5 bg-bg-light rounded-sm border border-gray-100">
+                <div className="flex items-start gap-2 text-xs sm:text-sm text-text-dark">
                   <MapPin size={15} className="text-primary-gold shrink-0 mt-0.5" />
-                  <div>
+                  <div className="min-w-0">
                     <span className="font-semibold block mb-0.5">{t('addressTitle')}</span>
-                    <span className="text-muted-foreground">{selectedBranch.address}</span>
+                    <span className="text-muted-foreground break-words">{selectedBranch.address}</span>
                   </div>
                 </div>
               </div>
 
-              {/* Amenities Grid (Bordered Boxes like reference Image 2) */}
+              {/* Amenities Grid */}
               <div className="mb-6">
                 <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-3">
                   {t('amenitiesTitle')}
@@ -363,7 +383,7 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
                   {selectedBranch.amenitiesList.map((amenity, idx) => (
                     <div 
                       key={idx} 
-                      className="flex items-center gap-2 p-2.5 border border-gray-200/80 rounded-sm text-xs text-gray-700 bg-white hover:border-primary-gold transition-colors"
+                      className="flex items-center gap-2 p-2.5 border border-gray-200/80 rounded-sm text-xs text-gray-700 bg-white hover:border-primary-gold transition-colors min-w-0"
                     >
                       {renderAmenityIcon(amenity.icon)}
                       <span className="truncate">{amenity.name}</span>
@@ -373,39 +393,39 @@ export function RoomsSection({ branches = [] }: { branches?: Branch[] }) {
               </div>
 
               {/* Nearby Locations */}
-              <div className="mb-8">
+              <div className="mb-2">
                 <h5 className="text-xs font-bold text-text-dark uppercase tracking-wider mb-2.5">
                   {t('nearbyTitle')}
                 </h5>
                 <ul className="space-y-2">
                   {selectedBranch.nearby.map((point, idx) => (
-                    <li key={idx} className="text-xs text-muted-foreground flex items-start gap-2">
-                      <span className="text-primary-gold text-[10px] mt-0.5">●</span>
+                    <li key={idx} className="text-xs sm:text-sm text-muted-foreground flex items-start gap-2">
+                      <span className="text-primary-gold text-[10px] mt-1">●</span>
                       <span>{point}</span>
                     </li>
                   ))}
                 </ul>
               </div>
+            </div>
 
-              {/* CTA Action Buttons at bottom of Drawer */}
-              <div className="sticky bottom-0 bg-white pt-4 pb-2 border-t border-gray-100 flex gap-3">
-                <button
-                  type="button"
-                  onClick={handleBookNow}
-                  className="flex-1 py-3 bg-primary-gold hover:bg-[#b09349] text-white text-xs md:text-sm font-semibold uppercase tracking-wider rounded-sm transition-all duration-300 shadow-md text-center cursor-pointer"
-                >
-                  {t('bookNow')}
-                </button>
-                <a
-                  href="tel:0363883051"
-                  className="px-4 py-3 bg-bg-dark hover:bg-black text-white text-xs font-semibold rounded-sm transition-colors flex items-center justify-center gap-1.5"
-                  title="Gọi Hotline"
-                >
-                  <Phone size={14} />
-                  <span className="hidden sm:inline">0363 883 051</span>
-                </a>
-              </div>
-
+            {/* Dedicated Bottom CTA Bar (outside scroll container for clean safe-area padding & zero scroll bleed) */}
+            <div className="shrink-0 bg-white px-5 sm:px-6 md:px-8 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-gray-100 flex gap-3">
+              <button
+                type="button"
+                onClick={handleBookNow}
+                className="flex-1 min-h-[48px] py-3 bg-primary-gold hover:bg-[#b09349] active:scale-[0.98] text-white text-xs md:text-sm font-semibold uppercase tracking-wider rounded-sm transition-all duration-200 shadow-md text-center cursor-pointer"
+              >
+                {t('bookNow')}
+              </button>
+              <a
+                href="tel:0363883051"
+                className="min-w-[48px] min-h-[48px] px-4 py-3 bg-bg-dark hover:bg-black active:scale-[0.98] text-white text-xs font-semibold rounded-sm transition-all flex items-center justify-center gap-1.5 shrink-0"
+                title="Gọi Hotline"
+                aria-label="Gọi Hotline 0363 883 051"
+              >
+                <Phone size={16} />
+                <span className="hidden sm:inline">0363 883 051</span>
+              </a>
             </div>
           </div>
         </div>

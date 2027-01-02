@@ -34,13 +34,13 @@ export function FloatingContact({
   );
 
   return (
-    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-3 sm:bottom-5 sm:right-5 z-40 flex flex-col gap-2">
+    <div className="fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-[calc(0.75rem+env(safe-area-inset-right))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:right-[calc(1.25rem+env(safe-area-inset-right))] z-40 flex flex-col gap-2.5">
       <a
         href={zaloUrl}
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat Zalo 23 Residence"
-        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0068FF] text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center"
+        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-[#0068FF] text-white shadow-lg hover:scale-105 active:scale-95 transition-transform flex items-center justify-center"
         title="Chat Zalo nhanh"
       >
         <MessageCircle className="w-5 h-5 sm:w-[22px] sm:h-[22px]" />
@@ -48,7 +48,7 @@ export function FloatingContact({
       <a
         href={`tel:${resolvedHotline}`}
         aria-label={`Gọi hotline ${resolvedHotline}`}
-        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-primary-gold text-white shadow-lg hover:scale-105 transition-transform flex items-center justify-center"
+        className="w-11 h-11 sm:w-12 sm:h-12 rounded-full bg-primary-gold text-white shadow-lg hover:scale-105 active:scale-95 transition-transform flex items-center justify-center"
         title={`Hotline ${resolvedHotline}`}
       >
         <Phone className="w-[18px] h-[18px] sm:w-5 sm:h-5" />

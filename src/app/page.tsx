@@ -102,7 +102,7 @@ export default async function Home() {
   });
 
   return (
-    <main className="min-h-screen bg-bg-light text-text-dark selection:bg-primary-gold selection:text-white">
+    <main className="min-h-[100dvh] bg-bg-light text-text-dark selection:bg-primary-gold selection:text-white overflow-x-clip">
       <Navbar />
       
       <HeroSection />

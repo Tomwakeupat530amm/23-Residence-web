@@ -49,9 +49,9 @@ export default async function RootLayout({
   return (
     <html
       lang={locale}
-      className={`${montserrat.variable} ${playfair.variable} h-full antialiased`}
+      className={`${montserrat.variable} ${playfair.variable} h-full antialiased overflow-x-clip`}
     >
-      <body className="min-h-full flex flex-col overflow-x-clip">
+      <body className="min-h-[100dvh] flex flex-col overflow-x-clip">
         <NextIntlClientProvider messages={messages} locale={locale}>
           {children}
           <FloatingContact

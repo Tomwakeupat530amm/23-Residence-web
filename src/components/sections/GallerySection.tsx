@@ -59,15 +59,12 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxIndex, images.length]);
 
-  // Lock body scroll when lightbox is open
+  // Lock body scroll when lightbox is open (restore '' so body overflow-x-clip stays intact)
   useEffect(() => {
-    if (lightboxIndex !== null) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = 'unset';
-    }
+    if (lightboxIndex === null) return;
+    document.body.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = 'unset';
+      document.body.style.overflow = '';
     };
   }, [lightboxIndex]);
 
@@ -213,7 +210,7 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
           role="dialog"
           aria-modal="true"
           onClick={() => setLightboxIndex(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-md p-4 animate-in fade-in duration-200"
+          className="fixed inset-0 h-[100dvh] z-50 flex items-center justify-center bg-black/95 backdrop-blur-md pt-[calc(3.75rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] px-3 sm:p-6 animate-in fade-in duration-200"
         >
           <button
             type="button"
@@ -221,7 +218,7 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
               e.stopPropagation();
               setLightboxIndex(null);
             }}
-            className="absolute top-6 right-6 z-50 w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20"
+            className="absolute top-[calc(0.75rem+env(safe-area-inset-top))] right-[calc(0.75rem+env(safe-area-inset-right))] sm:top-6 sm:right-6 z-50 w-11 h-11 rounded-full bg-white/10 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20"
             aria-label="Đóng ảnh"
           >
             <X size={22} />
@@ -235,7 +232,7 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
                 prev !== null ? (prev - 1 + images.length) % images.length : null
               );
             }}
-            className="absolute left-4 md:left-8 top-1/2 -translate-y-1/2 z-50 w-12 h-12 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shadow-lg"
+            className="absolute left-2 sm:left-4 md:left-8 top-1/2 -translate-y-1/2 z-50 w-11 h-11 md:w-12 md:h-12 rounded-full bg-white/10 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20 shadow-lg"
             aria-label="Ảnh trước"
           >
             <ChevronLeft size={24} />
@@ -249,7 +246,7 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
                 prev !== null ? (prev + 1) % images.length : null
               );
             }}
-            className="absolute right-4 md:right-8 top-1/2 -translate-y-1/2 z-50 w-12 h-12 rounded-full bg-white/10 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shadow-lg"
+            className="absolute right-2 sm:right-4 md:right-8 top-1/2 -translate-y-1/2 z-50 w-11 h-11 md:w-12 md:h-12 rounded-full bg-white/10 hover:bg-white/25 active:scale-95 text-white flex items-center justify-center transition-all cursor-pointer border border-white/20 shadow-lg"
             aria-label="Ảnh sau"
           >
             <ChevronRight size={24} />
@@ -257,9 +254,9 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
 
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full h-full max-w-[95vw] max-h-[90vh] flex flex-col items-center justify-center"
+            className="w-full h-full max-w-[95vw] flex flex-col items-center justify-center"
           >
-            <div className="relative w-full h-[85vh] md:h-[90vh]">
+            <div className="relative flex-1 min-h-0 w-full">
               <Image
                 src={images[lightboxIndex].url}
                 alt={images[lightboxIndex].title || 'Gallery image'}
@@ -270,13 +267,13 @@ export function GallerySection({ images = [] }: { images?: GalleryPhoto[] }) {
               />
             </div>
 
-            <div className="mt-4 text-center">
+            <div className="mt-3 sm:mt-4 shrink-0 text-center px-2">
               {images[lightboxIndex].title && (
-                <h4 className="font-heading text-lg md:text-xl font-bold text-white">
+                <h4 className="font-heading text-base sm:text-lg md:text-xl font-bold text-white">
                   {images[lightboxIndex].title}
                 </h4>
               )}
-              <div className="mt-2 inline-block px-3 py-0.5 bg-white/10 rounded-full text-xs text-primary-gold font-medium">
+              <div className="mt-1.5 inline-block px-3 py-0.5 bg-white/10 rounded-full text-xs text-primary-gold font-medium">
                 {lightboxIndex + 1} / {images.length}
               </div>
             </div>

@@ -41,10 +41,10 @@ export function Footer({ settings }: FooterProps = {}) {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true }}
       transition={{ duration: 0.6 }}
-      className="bg-bg-dark text-[#cccccc] pt-20 pb-8 border-t border-white/10 font-sans"
+      className="bg-bg-dark text-[#cccccc] pt-16 md:pt-20 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-8 border-t border-white/10 font-sans overflow-x-clip"
     >
-      <div className="container mx-auto px-6 md:px-12">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 mb-16">
+      <div className="container mx-auto px-4 sm:px-6 md:px-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 md:gap-12 mb-12 md:mb-16">
           
           {/* Column 1: Logo & Intro */}
           <div className="flex flex-col gap-6">
@@ -53,7 +53,7 @@ export function Footer({ settings }: FooterProps = {}) {
               alt="23 Residence Logo" 
               width={200}
               height={96}
-              className="h-24 w-auto object-contain self-start"
+              className="h-20 sm:h-24 w-auto object-contain self-start"
             />
             <p className="text-sm leading-relaxed">
               {t('desc')}
@@ -65,7 +65,7 @@ export function Footer({ settings }: FooterProps = {}) {
                 rel="noopener noreferrer"
                 aria-label="Zalo 23 Residence"
                 title="Zalo"
-                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                className="w-11 h-11 md:w-10 md:h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white active:scale-95 transition-all duration-300"
               >
                 <MessageCircle size={18} />
               </a>
@@ -73,7 +73,7 @@ export function Footer({ settings }: FooterProps = {}) {
                 href={`tel:${hotline}`}
                 aria-label={`Hotline ${hotline}`}
                 title={hotline}
-                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                className="w-11 h-11 md:w-10 md:h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white active:scale-95 transition-all duration-300"
               >
                 <Phone size={18} />
               </a>
@@ -81,7 +81,7 @@ export function Footer({ settings }: FooterProps = {}) {
                 href={`mailto:${email}`}
                 aria-label="Email 23 Residence"
                 title={email}
-                className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                className="w-11 h-11 md:w-10 md:h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white active:scale-95 transition-all duration-300"
               >
                 <Mail size={18} />
               </a>
@@ -92,7 +92,7 @@ export function Footer({ settings }: FooterProps = {}) {
                   rel="noopener noreferrer"
                   aria-label="Facebook 23 Residence"
                   title="Facebook"
-                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                  className="w-11 h-11 md:w-10 md:h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white active:scale-95 transition-all duration-300"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -111,7 +111,7 @@ export function Footer({ settings }: FooterProps = {}) {
                   rel="noopener noreferrer"
                   aria-label="TikTok 23 Residence"
                   title="TikTok"
-                  className="w-10 h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white transition-colors duration-300"
+                  className="w-11 h-11 md:w-10 md:h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white active:scale-95 transition-all duration-300"
                 >
                   <svg
                     viewBox="0 0 24 24"
@@ -127,35 +127,35 @@ export function Footer({ settings }: FooterProps = {}) {
           </div>
 
           {/* Column 2: Quick Links */}
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5 md:gap-6">
             <h3 className="text-white font-heading text-xl tracking-wider font-semibold mb-2 relative after:content-[''] after:absolute after:-bottom-2 after:left-0 after:w-12 after:h-[2px] after:bg-primary-gold">
               {t('quickLinks')}
             </h3>
-            <ul className="flex flex-col gap-3">
-              <li><Link href="#about" className="hover:text-primary-gold transition-colors text-sm">{t('links.about')}</Link></li>
-              <li><Link href="#rooms" className="hover:text-primary-gold transition-colors text-sm">{t('links.rooms')}</Link></li>
-              <li><Link href="#gallery" className="hover:text-primary-gold transition-colors text-sm">{t('links.gallery')}</Link></li>
-              <li><Link href="#contact" className="hover:text-primary-gold transition-colors text-sm">{t('links.contact')}</Link></li>
+            <ul className="flex flex-col gap-0.5 md:gap-3">
+              <li><Link href="#about" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors text-sm">{t('links.about')}</Link></li>
+              <li><Link href="#rooms" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors text-sm">{t('links.rooms')}</Link></li>
+              <li><Link href="#gallery" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors text-sm">{t('links.gallery')}</Link></li>
+              <li><Link href="#contact" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors text-sm">{t('links.contact')}</Link></li>
             </ul>
           </div>
 
           {/* Column 3: Contact Info */}
-          <div className="flex flex-col gap-6">
+          <div className="flex flex-col gap-5 md:gap-6">
             <h3 className="text-white font-heading text-xl tracking-wider font-semibold mb-2 relative after:content-[''] after:absolute after:-bottom-2 after:left-0 after:w-12 after:h-[2px] after:bg-primary-gold">
               {t('contactInfo')}
             </h3>
-            <ul className="flex flex-col gap-4">
+            <ul className="flex flex-col gap-3 md:gap-4">
               <li className="flex items-start gap-3 text-sm">
                 <MapPin className="text-primary-gold shrink-0 mt-1" size={18} />
-                <span>{address}</span>
+                <span className="min-w-0 break-words">{address}</span>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Phone className="text-primary-gold shrink-0" size={18} />
-                <a href={`tel:${hotline}`} className="hover:text-primary-gold transition-colors">{hotline}</a>
+                <a href={`tel:${hotline}`} className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors">{hotline}</a>
               </li>
-              <li className="flex items-center gap-3 text-sm">
+              <li className="flex items-center gap-3 text-sm min-w-0">
                 <Mail className="text-primary-gold shrink-0" size={18} />
-                <a href={`mailto:${email}`} className="hover:text-primary-gold transition-colors">{email}</a>
+                <a href={`mailto:${email}`} className="inline-flex items-center min-h-[44px] md:min-h-0 min-w-0 break-all hover:text-primary-gold transition-colors">{email}</a>
               </li>
               <li className="flex items-center gap-3 text-sm">
                 <Clock className="text-primary-gold shrink-0" size={18} />
@@ -180,11 +180,11 @@ export function Footer({ settings }: FooterProps = {}) {
         </div>
 
         {/* Bottom Bar */}
-        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-xs text-white/50">
+        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-3 md:gap-4 text-xs text-white/60 text-center md:text-left">
           <p>© {new Date().getFullYear()} {t('rights')}</p>
-          <div className="flex gap-4">
-            <Link href="#" className="hover:text-primary-gold transition-colors">{t('terms')}</Link>
-            <Link href="#" className="hover:text-primary-gold transition-colors">{t('privacy')}</Link>
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1">
+            <Link href="#" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors">{t('terms')}</Link>
+            <Link href="#" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors">{t('privacy')}</Link>
           </div>
         </div>
       </div>
