@@ -134,7 +134,6 @@ interface CalendarGridProps {
 const DAY_CELL_WIDTH_15 = 92;
 const DAY_CELL_WIDTH_30 = 54;
 const HOUR_CELL_WIDTH = 44;
-const STICKY_COL_WIDTH = 200;
 const DRAG_THRESHOLD_PX = 6;
 const EDGE_THRESHOLD_PX = 32;
 const VN_WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -223,7 +222,9 @@ export function getSourceStyle(source: string): {
                 ? 'Facebook'
                 : key === 'OTA'
                   ? 'OTA'
-                  : 'Khách ngoài',
+                  : key === 'MANUAL'
+                    ? 'Thủ công'
+                    : 'Khách ngoài',
       };
   }
 }
@@ -1234,10 +1235,32 @@ export default function CalendarGrid({
             </span>
           </div>
         </div>
+
+        {/* Mobile-only compact range-load controls (avoids floating edge pills colliding on < 640px) */}
+        {totalRoomsCount > 0 && (
+          <div className="flex sm:hidden items-center justify-between gap-2 pt-1.5 border-t border-stone-200/60">
+            <button
+              type="button"
+              onClick={handleLoadEarlier}
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#171310] hover:border-[#cba858] transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="h-3.5 w-3.5 text-[#cba858]" />
+              <span>Tải thêm trước</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLoadLater}
+              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#171310] hover:border-[#cba858] transition-colors cursor-pointer"
+            >
+              <span>Tải thêm sau</span>
+              <ChevronRight className="h-3.5 w-3.5 text-[#cba858]" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Grid Wrapper: isolated stacking context (z-0) so bars & sticky room col never overlap sticky toolbar (z-10) or AdminShell (z-20) */}
-      <div className="relative z-0 rounded-b-2xl overflow-hidden">
+      <div className="relative z-0 rounded-b-2xl overflow-hidden [--cal-sticky-w:120px] sm:[--cal-sticky-w:200px]">
       {/* Empty State */}
       {totalRoomsCount === 0 ? (
         <div className="px-6 py-12 text-center text-stone-500">
@@ -1252,77 +1275,77 @@ export default function CalendarGrid({
           onMouseDown={handleMouseDown}
           onClickCapture={handleClickCapture}
           onScroll={handleScroll}
-          className={`overflow-x-auto relative ${
+          className={`max-h-[calc(100vh-14rem)] overflow-auto relative ${
             isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
           }`}
         >
           <div
             className="relative"
-            style={{ width: `${STICKY_COL_WIDTH + totalHours * HOUR_CELL_WIDTH}px` }}
+            style={{ width: `calc(var(--cal-sticky-w) + ${totalHours * HOUR_CELL_WIDTH}px)` }}
           >
-            {/* Header Row 1: Day Group Headers */}
-            <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-30">
-              <div
-                className="shrink-0 px-3 py-2 border-r border-stone-700/80 sticky left-0 z-40 bg-[#171310] flex items-center justify-between"
-                style={{ width: `${STICKY_COL_WIDTH}px` }}
-              >
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#e3c882]">
-                  Phòng / {totalHours}h (VN)
-                </span>
-              </div>
-              {hourlyDays.map((day) => (
-                <div
-                  key={day.dateStr}
-                  className={`shrink-0 px-3 py-1.5 text-xs font-semibold flex items-center justify-between border-r border-stone-700/80 ${
-                    day.isToday
-                      ? 'bg-[#261f18] text-[#e3c882]'
-                      : 'bg-[#171310] text-[#FDFBF7]/90'
-                  }`}
-                  style={{ width: `${24 * HOUR_CELL_WIDTH}px` }}
-                >
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarDays className="h-3.5 w-3.5 text-[#cba858]" />
-                    {day.label}
-                  </span>
-                  <span className="text-[10px] font-normal text-[#FDFBF7]/60">
-                    00:00 – 23:59
+            {/* Unified Sticky Header Wrapper (Row 1 + Row 2 together so Row 2 never overlaps Row 1) */}
+            <div className="sticky top-0 z-30">
+              {/* Header Row 1: Day Group Headers */}
+              <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7]">
+                <div className="shrink-0 w-[120px] sm:w-[200px] px-2 sm:px-3 py-2 border-r border-stone-700/80 sticky left-0 z-40 bg-[#171310] flex items-center justify-between">
+                  <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[#e3c882] truncate">
+                    Phòng / {totalHours}h
                   </span>
                 </div>
-              ))}
-            </div>
-
-            {/* Header Row 2: Hour Ticks (00..23 x 4) */}
-            <div className="flex border-b border-stone-200 bg-[#FDFBF7] sticky top-0 z-30">
-              <div
-                className="shrink-0 px-3 py-1.5 border-r border-stone-200 sticky left-0 z-40 bg-[#FDFBF7] text-[11px] font-medium text-stone-500 flex items-center"
-                style={{ width: `${STICKY_COL_WIDTH}px` }}
-              >
-                Click ô trống để đặt / khóa
+                {hourlyDays.map((day) => (
+                  <div
+                    key={day.dateStr}
+                    className={`shrink-0 px-3 py-1.5 text-xs font-semibold flex items-center justify-between border-r border-stone-700/80 ${
+                      day.isToday
+                        ? 'bg-[#261f18] text-[#e3c882]'
+                        : 'bg-[#171310] text-[#FDFBF7]/90'
+                    }`}
+                    style={{ width: `${24 * HOUR_CELL_WIDTH}px` }}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-3.5 w-3.5 text-[#cba858]" />
+                      {day.label}
+                    </span>
+                    <span className="text-[10px] font-normal text-[#FDFBF7]/60">
+                      00:00 – 23:59
+                    </span>
+                  </div>
+                ))}
               </div>
-              {hourlyDays.map((day, dayIdx) =>
-                Array.from({ length: 24 }, (_, hour) => {
-                  const isCurrentHour =
-                    day.dateStr === currentVnParts.dateStr &&
-                    hour === currentVnParts.hour;
-                  return (
-                    <div
-                      key={`${day.dateStr}-${hour}`}
-                      className={`shrink-0 py-1.5 text-center text-[11px] font-mono border-r ${
-                        dayIdx > 0 && hour === 0
-                          ? 'border-l-2 border-l-[#cba858]'
-                          : ''
-                      } ${
-                        isCurrentHour
-                          ? 'bg-[#cba858]/25 text-[#171310] font-bold border-r-stone-200'
-                          : 'text-stone-600 border-r-stone-200/70'
-                      }`}
-                      style={{ width: `${HOUR_CELL_WIDTH}px` }}
-                    >
-                      {String(hour).padStart(2, '0')}h
-                    </div>
-                  );
-                })
-              )}
+
+              {/* Header Row 2: Hour Ticks (00..23 x 4) */}
+              <div className="flex border-b border-stone-200 bg-[#FDFBF7]">
+                <div className="shrink-0 w-[120px] sm:w-[200px] px-2 sm:px-3 py-1.5 border-r border-stone-200 sticky left-0 z-40 bg-[#FDFBF7] text-[11px] font-medium text-stone-500 flex items-center">
+                  <span className="hidden sm:inline truncate">
+                    Click ô trống để đặt / khóa
+                  </span>
+                  <span className="sm:hidden truncate">Chạm ô đặt</span>
+                </div>
+                {hourlyDays.map((day, dayIdx) =>
+                  Array.from({ length: 24 }, (_, hour) => {
+                    const isCurrentHour =
+                      day.dateStr === currentVnParts.dateStr &&
+                      hour === currentVnParts.hour;
+                    return (
+                      <div
+                        key={`${day.dateStr}-${hour}`}
+                        className={`shrink-0 py-1.5 text-center text-[11px] font-mono border-r ${
+                          dayIdx > 0 && hour === 0
+                            ? 'border-l-2 border-l-[#cba858]'
+                            : ''
+                        } ${
+                          isCurrentHour
+                            ? 'bg-[#cba858]/25 text-[#171310] font-bold border-r-stone-200'
+                            : 'text-stone-600 border-r-stone-200/70'
+                        }`}
+                        style={{ width: `${HOUR_CELL_WIDTH}px` }}
+                      >
+                        {String(hour).padStart(2, '0')}h
+                      </div>
+                    );
+                  })
+                )}
+              </div>
             </div>
 
             {/* Body Rows by Property */}
@@ -1332,7 +1355,7 @@ export default function CalendarGrid({
                 <div
                   className="pointer-events-none absolute top-0 bottom-0 z-[15]"
                   style={{
-                    left: `${STICKY_COL_WIDTH + currentTimeHourOffsetPx}px`,
+                    left: `calc(var(--cal-sticky-w) + ${currentTimeHourOffsetPx}px)`,
                   }}
                 >
                   <div className="relative h-full w-[2px] bg-rose-500/80 shadow-[0_0_6px_rgba(244,63,94,0.45)]">
@@ -1348,10 +1371,7 @@ export default function CalendarGrid({
                 <React.Fragment key={property.id}>
                   {/* Property Group Header */}
                   <div className="flex border-b border-stone-200 bg-stone-100">
-                    <div
-                      className="shrink-0 sticky left-0 z-20 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100 border-r border-stone-200 shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)]"
-                      style={{ width: `${STICKY_COL_WIDTH}px` }}
-                    >
+                    <div className="shrink-0 w-[120px] sm:w-[200px] sticky left-0 z-20 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100 border-r border-stone-200 shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] truncate">
                       {property.name}
                     </div>
                     <div className="flex-1" />
@@ -1378,19 +1398,16 @@ export default function CalendarGrid({
                         style={{ height: `${rowHeight}px` }}
                       >
                         {/* Sticky Left Room Column */}
-                        <div
-                          className="shrink-0 h-full px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-20 bg-white group-hover:bg-[#FDFBF7] shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] flex items-center gap-2 transition-colors"
-                          style={{ width: `${STICKY_COL_WIDTH}px` }}
-                        >
+                        <div className="shrink-0 w-[120px] sm:w-[200px] h-full px-2 sm:px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-20 bg-white group-hover:bg-[#FDFBF7] shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] flex items-center gap-2 transition-colors">
                           {room.images[0] ? (
                             <img
                               src={room.images[0]}
                               alt={room.name}
                               draggable={false}
-                              className="h-8 w-8 rounded-lg object-cover border border-stone-200 shrink-0"
+                              className="hidden sm:block h-8 w-8 rounded-lg object-cover border border-stone-200 shrink-0"
                             />
                           ) : (
-                            <div className="h-8 w-8 rounded-lg bg-[#171310] text-[#cba858] flex items-center justify-center font-bold text-xs shrink-0">
+                            <div className="hidden sm:flex h-8 w-8 rounded-lg bg-[#171310] text-[#cba858] items-center justify-center font-bold text-xs shrink-0">
                               {room.name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
@@ -1569,22 +1586,22 @@ export default function CalendarGrid({
           onMouseDown={handleMouseDown}
           onClickCapture={handleClickCapture}
           onScroll={handleScroll}
-          className={`overflow-x-auto relative ${
+          className={`max-h-[calc(100vh-14rem)] overflow-auto relative ${
             isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'
           }`}
         >
           <div
             className="relative"
-            style={{ width: `${STICKY_COL_WIDTH + loadedDays * dayCellWidth}px` }}
+            style={{ width: `calc(var(--cal-sticky-w) + ${loadedDays * dayCellWidth}px)` }}
           >
             {/* Sticky Day Header */}
             <div className="flex border-b border-stone-200 bg-[#171310] text-[#FDFBF7] sticky top-0 z-30">
-              <div
-                className="shrink-0 px-3 py-2.5 border-r border-stone-700/80 sticky left-0 z-40 bg-[#171310] flex items-center"
-                style={{ width: `${STICKY_COL_WIDTH}px` }}
-              >
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#e3c882]">
-                  Phòng ({daysCount}N · {loadedDays}N)
+              <div className="shrink-0 w-[120px] sm:w-[200px] px-2 sm:px-3 py-2.5 border-r border-stone-700/80 sticky left-0 z-40 bg-[#171310] flex items-center">
+                <span className="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[#e3c882] truncate">
+                  <span className="hidden sm:inline">
+                    Phòng ({daysCount}N · {loadedDays}N)
+                  </span>
+                  <span className="sm:hidden">Phòng ({daysCount}N)</span>
                 </span>
               </div>
               {daysList.map((day) => {
@@ -1621,10 +1638,7 @@ export default function CalendarGrid({
               <React.Fragment key={property.id}>
                 {/* Property Header */}
                 <div className="flex border-b border-stone-200 bg-stone-100">
-                  <div
-                    className="shrink-0 sticky left-0 z-20 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100 border-r border-stone-200 shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)]"
-                    style={{ width: `${STICKY_COL_WIDTH}px` }}
-                  >
+                  <div className="shrink-0 w-[120px] sm:w-[200px] sticky left-0 z-20 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-[#171310] bg-stone-100 border-r border-stone-200 shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] truncate">
                     {property.name}
                   </div>
                   <div className="flex-1" />
@@ -1651,19 +1665,16 @@ export default function CalendarGrid({
                       style={{ height: `${rowHeight}px` }}
                     >
                       {/* Sticky Left Room Column */}
-                      <div
-                        className="shrink-0 h-full px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-20 bg-white group-hover:bg-[#FDFBF7] shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] flex items-center gap-2 transition-colors"
-                        style={{ width: `${STICKY_COL_WIDTH}px` }}
-                      >
+                      <div className="shrink-0 w-[120px] sm:w-[200px] h-full px-2 sm:px-2.5 py-1.5 border-r border-stone-200 sticky left-0 z-20 bg-white group-hover:bg-[#FDFBF7] shadow-[2px_0_6px_-2px_rgba(23,19,16,0.08)] flex items-center gap-2 transition-colors">
                         {room.images[0] ? (
                           <img
                             src={room.images[0]}
                             alt={room.name}
                             draggable={false}
-                            className="h-8 w-8 rounded-lg object-cover border border-stone-200 shrink-0"
+                            className="hidden sm:block h-8 w-8 rounded-lg object-cover border border-stone-200 shrink-0"
                           />
                         ) : (
-                          <div className="h-8 w-8 rounded-lg bg-[#171310] text-[#cba858] flex items-center justify-center font-bold text-xs shrink-0">
+                          <div className="hidden sm:flex h-8 w-8 rounded-lg bg-[#171310] text-[#cba858] items-center justify-center font-bold text-xs shrink-0">
                             {room.name.slice(0, 2).toUpperCase()}
                           </div>
                         )}
@@ -1847,14 +1858,14 @@ export default function CalendarGrid({
         </div>
       )}
 
-      {/* Boundary "Load More" Edge Indicators (appear when scrolled to buffer ends) */}
+      {/* Boundary "Load More" Edge Indicators (desktop/tablet only; mobile uses toolbar controls above) */}
       {totalRoomsCount > 0 && scrollEdges.atLeft && (
         <button
           type="button"
           onClick={handleLoadEarlier}
-          className={`absolute left-[208px] ${
+          className={`hidden sm:inline-flex absolute sm:left-[208px] ${
             viewMode === 'hour' ? 'top-[76px]' : 'top-14'
-          } z-40 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
+          } z-40 items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
           title="Tải thêm dữ liệu trước đó"
         >
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -1865,9 +1876,9 @@ export default function CalendarGrid({
         <button
           type="button"
           onClick={handleLoadLater}
-          className={`absolute right-3 ${
+          className={`hidden sm:inline-flex absolute right-3 ${
             viewMode === 'hour' ? 'top-[76px]' : 'top-14'
-          } z-40 inline-flex items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
+          } z-40 items-center gap-1 rounded-full border border-[#cba858]/60 bg-[#171310]/92 px-2.5 py-1 text-[11px] font-semibold text-[#e3c882] shadow-md backdrop-blur-xs hover:bg-[#2C261F] transition-all cursor-pointer`}
           title="Tải thêm dữ liệu sau đó"
         >
           <span>Tải thêm sau</span>
@@ -1879,7 +1890,7 @@ export default function CalendarGrid({
       {totalRoomsCount > 0 && (
         <div
           aria-hidden="true"
-          className={`pointer-events-none absolute bottom-2.5 right-3 z-20 inline-flex items-center gap-1.5 rounded-full border border-[#cba858]/35 bg-[#171310]/85 px-2.5 py-1 text-[11px] font-medium text-[#e3c882] shadow-sm backdrop-blur-xs transition-opacity duration-300 ${
+          className={`pointer-events-none hidden sm:inline-flex absolute bottom-2.5 right-3 z-20 items-center gap-1.5 rounded-full border border-[#cba858]/35 bg-[#171310]/85 px-2.5 py-1 text-[11px] font-medium text-[#e3c882] shadow-sm backdrop-blur-xs transition-opacity duration-300 ${
             hasPanned ? 'opacity-45' : 'opacity-90'
           }`}
         >

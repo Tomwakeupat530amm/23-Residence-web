@@ -2,9 +2,20 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Calendar, Download, Search, X } from 'lucide-react';
-import { updateBookingStatus, updatePaymentStatus } from '../../actions';
+import {
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Search,
+  X,
+} from 'lucide-react';
 import AdminDateRangePicker from '@/components/admin/AdminDateRangePicker';
+import BookingDetailsModal from '../calendar/BookingDetailsModal';
+import {
+  getSourceStyle,
+  type CalendarMoveRoomOption,
+} from '../calendar/CalendarGrid';
 import {
   formatVietnamDateTime,
   getPackageLabel,
@@ -13,25 +24,32 @@ import {
   isHoldExpired,
 } from '@/lib/booking';
 
-type BookingWithRelations = {
+export type BookingListItem = {
   id: string;
-  createdAt: Date;
+  roomId: string;
+  createdAt: string;
   status: string;
   paymentStatus: string;
-  bookingType?: string;
-  source?: string;
-  expiresAt?: Date | string | null;
+  bookingType: string;
+  source: string;
+  expiresAt: string | null;
   totalPrice: number;
-  checkIn: Date;
-  checkOut: Date;
+  checkIn: string;
+  checkOut: string;
   specialReq: string | null;
+  note: string | null;
+  externalSource: string | null;
+  externalId: string | null;
+  externalMeta: Record<string, unknown> | null;
   guest: {
+    id: string;
     firstName: string;
     lastName: string;
     phone: string;
     email: string;
   };
   room: {
+    id: string;
     name: string;
     property: {
       id: string;
@@ -40,7 +58,16 @@ type BookingWithRelations = {
   };
 };
 
-function formatHoldTime(expiresAt: Date | string): string {
+export type BookingSummaryMetrics = {
+  count: number;
+  activeCount: number;
+  excludedCount: number;
+  totalValue: number;
+  paidValue: number;
+  paidCount: number;
+};
+
+function formatHoldTime(expiresAt: string): string {
   const parts = getVietnamDateParts(new Date(expiresAt));
   return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
 }
@@ -72,7 +99,7 @@ function getStatusText(status: string): string {
     case 'CANCELLED':
       return 'Đã hủy';
     case 'NO_SHOW':
-      return 'No-show';
+      return 'Khách không đến';
     default:
       return status;
   }
@@ -91,11 +118,14 @@ function getPaymentStatusText(status: string): string {
   }
 }
 
-const renderHoldBadge = (booking: { status: string; expiresAt?: Date | string | null }) => {
+const renderHoldBadge = (booking: {
+  status: string;
+  expiresAt?: string | null;
+}) => {
   if (booking.status !== 'PENDING') return null;
   if (isHoldExpired(booking)) {
     return (
-      <span className="inline-block px-2 py-0.5 text-[11px] rounded-full font-medium bg-red-50 text-red-700 border border-red-200">
+      <span className="inline-block px-2 py-0.5 text-[11px] rounded-full font-medium bg-rose-50 text-rose-700 border border-rose-200">
         Hết hạn giữ chỗ
       </span>
     );
@@ -128,50 +158,154 @@ function formatSummaryRangeLabel(fromDate: string, toDate: string): string {
   return 'Tất cả thời gian';
 }
 
+function buildPaginationSlots(
+  currentPage: number,
+  totalPages: number
+): Array<number | 'ellipsis'> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = new Set<number>([
+    1,
+    totalPages,
+    currentPage,
+    Math.max(1, currentPage - 1),
+    Math.min(totalPages, currentPage + 1),
+  ]);
+  const sorted = Array.from(pages).sort((a, b) => a - b);
+  const result: Array<number | 'ellipsis'> = [];
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i] - sorted[i - 1] > 1) {
+      result.push('ellipsis');
+    }
+    result.push(sorted[i]);
+  }
+  return result;
+}
+
 type Props = {
-  initialBookings: BookingWithRelations[];
+  initialBookings: BookingListItem[];
   properties: { id: string; name: string }[];
+  allRooms?: CalendarMoveRoomOption[];
   currentStatus: string;
   currentProperty: string;
   initialFromDate: string;
   initialToDate: string;
   initialSearch?: string;
+  currentPage: number;
+  totalPages: number;
+  totalCount: number;
+  pageSize?: number;
+  serverSummary?: BookingSummaryMetrics;
 };
 
 const renderStatus = (status: string) => {
   switch (status) {
-    case 'PENDING': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-amber-100 text-amber-800">Chờ xác nhận</span>;
-    case 'CONFIRMED': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-blue-100 text-blue-800">Đã xác nhận</span>;
-    case 'CHECKED_IN': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-green-100 text-green-800">Đã check-in</span>;
-    case 'CHECKED_OUT': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-gray-100 text-gray-800">Đã check-out</span>;
-    case 'CANCELLED': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-red-100 text-red-800">Đã hủy</span>;
-    case 'NO_SHOW': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-purple-100 text-purple-800">No-show</span>;
-    default: return <span className="px-2 py-1 text-xs rounded-full font-medium bg-gray-100 text-gray-800">{status}</span>;
+    case 'PENDING':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-amber-100 text-amber-800 border border-amber-200/80">
+          Chờ xác nhận
+        </span>
+      );
+    case 'CONFIRMED':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200/80">
+          Đã xác nhận
+        </span>
+      );
+    case 'CHECKED_IN':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-sky-100 text-sky-800 border border-sky-200/80">
+          Đã check-in
+        </span>
+      );
+    case 'CHECKED_OUT':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-stone-200 text-stone-700 border border-stone-300/80">
+          Đã check-out
+        </span>
+      );
+    case 'CANCELLED':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-rose-100 text-rose-800 border border-rose-200/80">
+          Đã hủy
+        </span>
+      );
+    case 'NO_SHOW':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-purple-100 text-purple-800 border border-purple-200/80">
+          Khách không đến
+        </span>
+      );
+    default:
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+          {status}
+        </span>
+      );
   }
 };
 
 const renderPaymentStatus = (status: string) => {
   switch (status) {
-    case 'UNPAID': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-red-100 text-red-800">Chưa thanh toán</span>;
-    case 'PARTIAL': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-blue-100 text-blue-800">Đã cọc</span>;
-    case 'PAID': return <span className="px-2 py-1 text-xs rounded-full font-medium bg-green-100 text-green-800">Đã thanh toán đủ</span>;
-    default: return <span className="px-2 py-1 text-xs rounded-full font-medium bg-gray-100 text-gray-800">{status}</span>;
+    case 'UNPAID':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-rose-100 text-rose-800 border border-rose-200/80">
+          Chưa TT
+        </span>
+      );
+    case 'PARTIAL':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-amber-100 text-amber-800 border border-amber-200/80">
+          Đã cọc
+        </span>
+      );
+    case 'PAID':
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200/80">
+          Đã TT đủ
+        </span>
+      );
+    default:
+      return (
+        <span className="px-2.5 py-0.5 text-xs rounded-full font-semibold bg-stone-100 text-stone-700 border border-stone-200">
+          {status}
+        </span>
+      );
   }
 };
 
 export default function BookingTable({
   initialBookings,
   properties,
+  allRooms = [],
   currentStatus,
   currentProperty,
   initialFromDate,
   initialToDate,
   initialSearch = '',
+  currentPage,
+  totalPages,
+  totalCount,
+  pageSize = 50,
+  serverSummary,
 }: Props) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [isUpdating, setIsUpdating] = useState<string | null>(null);
-  const [selectedBooking, setSelectedBooking] = useState<BookingWithRelations | null>(null);
+  const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
+    null
+  );
+
+  const selectedBooking = useMemo(
+    () =>
+      selectedBookingId
+        ? initialBookings.find((b) => b.id === selectedBookingId) ?? null
+        : null,
+    [initialBookings, selectedBookingId]
+  );
+
+  const hasLocalDraftSearch =
+    searchQuery.trim() !== initialSearch.trim() && searchQuery.trim().length > 0;
 
   const filteredBookings = useMemo(() => {
     const trimmed = searchQuery.trim();
@@ -192,6 +326,7 @@ export default function BookingTable({
         b.guest.email,
         b.room.name,
         b.room.property.name,
+        b.source,
       ]
         .join(' ')
         .toLowerCase();
@@ -213,17 +348,12 @@ export default function BookingTable({
     });
   }, [initialBookings, searchQuery]);
 
-  const summary = useMemo(() => {
+  const localSummary = useMemo<BookingSummaryMetrics>(() => {
     let activeCount = 0;
     let excludedCount = 0;
     let totalValue = 0;
     let paidValue = 0;
     let paidCount = 0;
-    let unpaidValue = 0;
-    let unpaidOnlyValue = 0;
-    let unpaidOnlyCount = 0;
-    let partialValue = 0;
-    let partialCount = 0;
 
     for (const b of filteredBookings) {
       if (b.status === 'CANCELLED' || b.status === 'NO_SHOW') {
@@ -237,14 +367,6 @@ export default function BookingTable({
       if (b.paymentStatus === 'PAID') {
         paidValue += b.totalPrice;
         paidCount += 1;
-      } else if (b.paymentStatus === 'UNPAID') {
-        unpaidValue += b.totalPrice;
-        unpaidOnlyValue += b.totalPrice;
-        unpaidOnlyCount += 1;
-      } else if (b.paymentStatus === 'PARTIAL') {
-        unpaidValue += b.totalPrice;
-        partialValue += b.totalPrice;
-        partialCount += 1;
       }
     }
 
@@ -255,49 +377,90 @@ export default function BookingTable({
       totalValue,
       paidValue,
       paidCount,
-      unpaidValue,
-      unpaidOnlyValue,
-      unpaidOnlyCount,
-      partialValue,
-      partialCount,
     };
   }, [filteredBookings]);
 
-  const handleFilterChange = (key: string, value: string) => {
+  const summary =
+    serverSummary && !hasLocalDraftSearch ? serverSummary : localSummary;
+
+  const pushUrlParams = (updater: (params: URLSearchParams) => void) => {
     const params = new URLSearchParams(window.location.search);
-    if (value === 'ALL') {
-      params.delete(key);
-    } else {
-      params.set(key, value);
-    }
+    params.delete('new');
+    updater(params);
     const query = params.toString();
     router.push(query ? `/admin/bookings?${query}` : '/admin/bookings');
   };
 
+  const handleFilterChange = (key: string, value: string) => {
+    pushUrlParams((params) => {
+      params.delete('page');
+      if (value === 'ALL') {
+        params.delete(key);
+      } else {
+        params.set(key, value);
+      }
+    });
+  };
+
   const handleDateRangeApply = (from: string, to: string) => {
-    const params = new URLSearchParams(window.location.search);
-    params.delete('time');
+    pushUrlParams((params) => {
+      params.delete('time');
+      params.delete('page');
 
-    let nextFrom = from;
-    let nextTo = to;
-    if (nextFrom && nextTo && nextFrom > nextTo) {
-      [nextFrom, nextTo] = [nextTo, nextFrom];
+      let nextFrom = from;
+      let nextTo = to;
+      if (nextFrom && nextTo && nextFrom > nextTo) {
+        [nextFrom, nextTo] = [nextTo, nextFrom];
+      }
+
+      if (nextFrom) {
+        params.set('from', nextFrom);
+      } else {
+        params.delete('from');
+      }
+
+      if (nextTo) {
+        params.set('to', nextTo);
+      } else {
+        params.delete('to');
+      }
+    });
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = searchQuery.trim();
+    pushUrlParams((params) => {
+      params.delete('page');
+      if (trimmed) {
+        params.set('q', trimmed);
+      } else {
+        params.delete('q');
+      }
+    });
+  };
+
+  const handleClearSearch = () => {
+    setSearchQuery('');
+    if (initialSearch.trim()) {
+      pushUrlParams((params) => {
+        params.delete('q');
+        params.delete('page');
+      });
     }
+  };
 
-    if (nextFrom) {
-      params.set('from', nextFrom);
-    } else {
-      params.delete('from');
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage < 1 || nextPage > totalPages || nextPage === currentPage) {
+      return;
     }
-
-    if (nextTo) {
-      params.set('to', nextTo);
-    } else {
-      params.delete('to');
-    }
-
-    const query = params.toString();
-    router.push(query ? `/admin/bookings?${query}` : '/admin/bookings');
+    pushUrlParams((params) => {
+      if (nextPage === 1) {
+        params.delete('page');
+      } else {
+        params.set('page', String(nextPage));
+      }
+    });
   };
 
   const handleExportCsv = () => {
@@ -360,68 +523,41 @@ export default function BookingTable({
     URL.revokeObjectURL(url);
   };
 
-  const handleStatusChange = async (bookingId: string, newStatus: string) => {
-    const confirmMsg =
-      newStatus === 'CHECKED_OUT'
-        ? 'Xác nhận Check-out? Phòng sẽ tự động chuyển sang trạng thái Đang dọn dẹp (Housekeeping).'
-        : `Bạn có chắc chắn muốn chuyển sang trạng thái: ${newStatus}?`;
-    if (!confirm(confirmMsg)) return;
-
-    setIsUpdating(bookingId);
-    try {
-      await updateBookingStatus(bookingId, newStatus);
-      if (selectedBooking && selectedBooking.id === bookingId) {
-        setSelectedBooking(null);
-      }
-      router.refresh();
-    } catch (error) {
-      console.error(error);
-      alert('Có lỗi xảy ra khi cập nhật trạng thái');
-    } finally {
-      setIsUpdating(null);
-    }
-  };
-
-  const handlePaymentChange = async (bookingId: string, newPaymentStatus: string) => {
-    setIsUpdating(`payment-${bookingId}`);
-    try {
-      await updatePaymentStatus(bookingId, newPaymentStatus);
-      if (selectedBooking && selectedBooking.id === bookingId) {
-        setSelectedBooking((prev) =>
-          prev ? { ...prev, paymentStatus: newPaymentStatus } : null
-        );
-      }
-      router.refresh();
-    } catch (error) {
-      console.error(error);
-      alert('Có lỗi xảy ra khi cập nhật thanh toán');
-    } finally {
-      setIsUpdating(null);
-    }
-  };
-
   const hasDateFilter = Boolean(initialFromDate || initialToDate);
-  const summaryRangeLabel = formatSummaryRangeLabel(initialFromDate, initialToDate);
+  const summaryRangeLabel = formatSummaryRangeLabel(
+    initialFromDate,
+    initialToDate
+  );
+
+  const rangeStart =
+    totalCount === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const rangeEnd = Math.min(totalCount, (currentPage - 1) * pageSize + initialBookings.length);
+  const paginationSlots = buildPaginationSlots(currentPage, totalPages);
 
   return (
     <>
       {/* Summary Bar */}
       <div className="space-y-3">
         <div className="flex items-center justify-between gap-3 flex-wrap rounded-xl border border-[#e8dfd0] bg-[#FDFBF7] px-4 py-2.5">
-          <div className="flex items-center gap-2 text-sm text-[#171310]">
-            <Calendar className="h-4 w-4 shrink-0 text-[#b18934]" />
+          <div className="flex items-center gap-2 text-sm text-[#171310] flex-wrap">
+            <Calendar className="h-4 w-4 shrink-0 text-[#cba858]" />
             <span>
               <span className="text-[#6f6255]">Thống kê ngày nhận phòng:</span>{' '}
               <strong className="font-semibold tabular-nums">
                 {summaryRangeLabel}
               </strong>
             </span>
+            {hasLocalDraftSearch && (
+              <span className="rounded-full bg-[#cba858]/20 border border-[#cba858]/40 px-2 py-0.5 text-[11px] font-semibold text-[#7d5e1c]">
+                Lọc nhanh trang hiện tại
+              </span>
+            )}
           </div>
           {hasDateFilter && (
             <button
               type="button"
               onClick={() => handleDateRangeApply('', '')}
-              className="inline-flex items-center gap-1 rounded-lg border border-[#e8dfd0] bg-white px-2.5 py-1 text-xs font-medium text-[#3d342c] hover:bg-[#f5efe4] transition-colors"
+              className="inline-flex items-center gap-1 rounded-lg border border-[#e8dfd0] bg-white px-2.5 py-1 text-xs font-medium text-[#3d342c] hover:bg-[#f5efe4] transition-colors cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />
               <span>Xem tất cả</span>
@@ -429,73 +565,52 @@ export default function BookingTable({
           )}
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="bg-white rounded-xl shadow-xs border border-[#e8dfd0] p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-stone-500">
               Số đơn
             </div>
-            <div className="mt-1 text-2xl font-bold text-gray-900 tabular-nums">
+            <div className="mt-1 text-2xl font-bold text-[#171310] tabular-nums">
               {summary.count.toLocaleString('vi-VN')}
             </div>
-            <div className="mt-0.5 text-xs text-gray-500">
+            <div className="mt-0.5 text-xs text-stone-500">
               {summary.excludedCount > 0
                 ? `${summary.activeCount.toLocaleString('vi-VN')} hợp lệ · ${summary.excludedCount.toLocaleString('vi-VN')} hủy/no-show`
                 : `${summary.activeCount.toLocaleString('vi-VN')} đơn hợp lệ`}
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+          <div className="bg-white rounded-xl shadow-xs border border-[#e8dfd0] p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-stone-500">
               Tổng giá trị
             </div>
-            <div className="mt-1 text-2xl font-bold text-primary-gold tabular-nums">
+            <div className="mt-1 text-2xl font-bold text-[#9c7827] tabular-nums">
               {Math.round(summary.totalValue).toLocaleString('vi-VN')} ₫
             </div>
-            <div className="mt-0.5 text-xs text-gray-500">
+            <div className="mt-0.5 text-xs text-stone-500">
               Không tính đơn hủy / no-show
             </div>
           </div>
 
-          <div className="bg-white rounded-lg shadow-sm border border-green-100 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-green-700">
+          <div className="bg-white rounded-xl shadow-xs border border-emerald-200/80 p-4">
+            <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">
               Đã thu (PAID)
             </div>
-            <div className="mt-1 text-2xl font-bold text-green-700 tabular-nums">
+            <div className="mt-1 text-2xl font-bold text-emerald-700 tabular-nums">
               {Math.round(summary.paidValue).toLocaleString('vi-VN')} ₫
             </div>
-            <div className="mt-0.5 text-xs text-gray-500">
+            <div className="mt-0.5 text-xs text-stone-500">
               {summary.paidCount.toLocaleString('vi-VN')} đơn đã thanh toán đủ
-            </div>
-          </div>
-
-          <div className="bg-white rounded-lg shadow-sm border border-amber-100 p-4">
-            <div className="text-xs font-semibold uppercase tracking-wider text-amber-800">
-              Cần đối soát / Chưa TT
-            </div>
-            <div className="mt-1 text-2xl font-bold text-amber-700 tabular-nums">
-              {Math.round(summary.unpaidValue).toLocaleString('vi-VN')} ₫
-            </div>
-            <div className="mt-0.5 text-xs text-gray-600">
-              {summary.unpaidOnlyCount.toLocaleString('vi-VN')} chưa thanh toán ·{' '}
-              {summary.partialCount.toLocaleString('vi-VN')} đã cọc (cần trừ cọc)
-            </div>
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-gray-500 tabular-nums">
-              <span>
-                Chưa TT: {Math.round(summary.unpaidOnlyValue).toLocaleString('vi-VN')} ₫
-              </span>
-              <span>
-                Đã cọc: {Math.round(summary.partialValue).toLocaleString('vi-VN')} ₫
-              </span>
             </div>
           </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-lg shadow-sm border border-gray-100 overflow-visible">
+      <div className="bg-white rounded-2xl shadow-xs border border-stone-200/90 overflow-visible">
         {/* Filters & Search & CSV Export */}
-        <div className="p-4 border-b border-gray-200 bg-gray-50 space-y-3 rounded-t-lg">
+        <div className="p-4 border-b border-stone-200/80 bg-[#FDFBF7] space-y-3 rounded-t-2xl">
           <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="flex gap-4 flex-wrap items-end w-full sm:w-auto">
+            <div className="flex gap-3.5 flex-wrap items-end w-full sm:w-auto">
               <AdminDateRangePicker
                 fromDate={initialFromDate}
                 toDate={initialToDate}
@@ -504,11 +619,11 @@ export default function BookingTable({
                 className="w-full sm:w-auto min-w-[230px]"
               />
               <div>
-                <label className="block text-xs text-gray-500 uppercase font-semibold mb-1">
+                <label className="block text-[11px] text-stone-500 uppercase font-bold tracking-wider mb-1">
                   Trạng thái
                 </label>
                 <select
-                  className="border border-gray-300 bg-white rounded-xl px-3 py-2 min-h-[44px] text-base md:text-sm focus:ring-primary-gold min-w-[150px]"
+                  className="border border-stone-200 bg-white rounded-xl px-3 py-2 min-h-[44px] text-base md:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/25 min-w-[155px]"
                   value={currentStatus}
                   onChange={(e) => handleFilterChange('status', e.target.value)}
                 >
@@ -518,17 +633,19 @@ export default function BookingTable({
                   <option value="CHECKED_IN">Đã Check-in</option>
                   <option value="CHECKED_OUT">Đã Check-out</option>
                   <option value="CANCELLED">Đã Hủy</option>
-                  <option value="NO_SHOW">No-show</option>
+                  <option value="NO_SHOW">Khách không đến</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs text-gray-500 uppercase font-semibold mb-1">
+                <label className="block text-[11px] text-stone-500 uppercase font-bold tracking-wider mb-1">
                   Cơ sở
                 </label>
                 <select
-                  className="border border-gray-300 bg-white rounded-xl px-3 py-2 min-h-[44px] text-base md:text-sm focus:ring-primary-gold min-w-[150px]"
+                  className="border border-stone-200 bg-white rounded-xl px-3 py-2 min-h-[44px] text-base md:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/25 min-w-[155px]"
                   value={currentProperty}
-                  onChange={(e) => handleFilterChange('property', e.target.value)}
+                  onChange={(e) =>
+                    handleFilterChange('property', e.target.value)
+                  }
                 >
                   <option value="ALL">Tất cả</option>
                   {properties.map((p) => (
@@ -544,117 +661,159 @@ export default function BookingTable({
               type="button"
               onClick={handleExportCsv}
               disabled={filteredBookings.length === 0}
-              className="inline-flex items-center gap-2 min-h-[44px] rounded-xl border border-gray-300 bg-white px-3.5 py-2 text-sm font-medium text-gray-700 shadow-xs hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-50 transition-colors"
+              title={
+                totalPages > 1
+                  ? `Xuất CSV các đơn trên trang ${currentPage}/${totalPages}`
+                  : 'Xuất CSV danh sách đơn đang hiển thị'
+              }
+              className="inline-flex items-center gap-2 min-h-[44px] rounded-xl border border-stone-200 bg-white px-3.5 py-2 text-sm font-semibold text-[#171310] shadow-2xs hover:border-[#cba858] hover:bg-[#FDFBF7] disabled:cursor-not-allowed disabled:opacity-50 transition-colors cursor-pointer"
             >
-              <Download className="h-4 w-4" />
+              <Download className="h-4 w-4 text-[#cba858]" />
               <span>Xuất CSV</span>
             </button>
           </div>
 
           {/* Search Input */}
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Tìm theo mã đơn, tên khách, SĐT, email, tên phòng hoặc cơ sở..."
-              className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-9 text-sm text-gray-900 placeholder:text-gray-400 focus:border-primary-gold focus:outline-none focus:ring-2 focus:ring-primary-gold/30"
-            />
-            {searchQuery && (
+          <form onSubmit={handleSearchSubmit} className="relative flex gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Tìm theo mã đơn, tên khách, SĐT, email, tên phòng, nguồn hoặc cơ sở..."
+                className="w-full rounded-xl border border-stone-200 bg-white py-2 pl-9 pr-9 text-sm text-[#171310] placeholder:text-stone-400 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/25"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={handleClearSearch}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-600 cursor-pointer"
+                  aria-label="Xóa từ khóa tìm kiếm"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+            {searchQuery.trim() !== initialSearch.trim() && (
               <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
-                aria-label="Xóa từ khóa tìm kiếm"
+                type="submit"
+                className="shrink-0 rounded-xl bg-[#171310] px-3.5 py-2 text-xs font-semibold text-[#e3c882] hover:bg-[#2C261F] transition-colors cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                Tìm toàn bộ
               </button>
             )}
-          </div>
+          </form>
         </div>
 
         {/* Table */}
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
-            <thead className="bg-gray-50 text-gray-500 uppercase text-xs border-b border-gray-200">
+            <thead className="bg-[#171310] text-[#e3c882] uppercase text-[11px] tracking-wider border-b border-stone-800">
               <tr>
-                <th className="px-6 py-3 font-medium">Mã / Ngày đặt</th>
-                <th className="px-6 py-3 font-medium">Khách hàng</th>
-                <th className="px-6 py-3 font-medium">Phòng / Cơ sở</th>
-                <th className="px-6 py-3 font-medium">Thời gian</th>
-                <th className="px-6 py-3 font-medium">Tổng tiền</th>
-                <th className="px-6 py-3 font-medium">Thanh toán</th>
-                <th className="px-6 py-3 font-medium">Trạng thái</th>
-                <th className="px-6 py-3 font-medium text-right">Thao tác</th>
+                <th className="px-5 py-3 font-semibold">Mã / Ngày đặt</th>
+                <th className="px-5 py-3 font-semibold">Khách hàng</th>
+                <th className="px-5 py-3 font-semibold">Phòng / Cơ sở</th>
+                <th className="px-5 py-3 font-semibold">Nguồn</th>
+                <th className="px-5 py-3 font-semibold">Thời gian</th>
+                <th className="px-5 py-3 font-semibold">Tổng tiền</th>
+                <th className="px-5 py-3 font-semibold">Thanh toán</th>
+                <th className="px-5 py-3 font-semibold">Trạng thái</th>
+                <th className="px-5 py-3 font-semibold text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200">
-              {filteredBookings.map((b) => (
-                <tr
-                  key={b.id}
-                  className="hover:bg-gray-50 cursor-pointer"
-                  onClick={() => setSelectedBooking(b)}
-                >
-                  <td className="px-6 py-4">
-                    <div className="font-mono text-gray-900 font-medium">
-                      {b.id.slice(0, 8)}
-                    </div>
-                    <div className="text-gray-500 text-xs">
-                      {formatVietnamDateTime(new Date(b.createdAt), 'vi')}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="font-medium text-gray-900">
-                      {b.guest.lastName} {b.guest.firstName}
-                    </div>
-                    <div className="text-gray-500 text-xs">{b.guest.phone}</div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="font-medium">{b.room.name}</div>
-                    <div className="text-gray-500 text-xs">
-                      {b.room.property.name}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="text-xs font-medium text-gray-900">
-                      {formatVietnamDateTime(new Date(b.checkIn), 'vi')}
-                    </div>
-                    <div className="text-xs text-gray-500">
-                      ➔ {formatVietnamDateTime(new Date(b.checkOut), 'vi')}
-                    </div>
-                    <span className="inline-block mt-1 px-2 py-0.5 text-[11px] rounded bg-amber-50 text-amber-900 border border-amber-200/70 font-medium">
-                      {getPackageLabel(b.bookingType || 'DAILY', 'vi')}
-                    </span>
-                  </td>
-                  <td className="px-6 py-4 font-bold text-primary-gold">
-                    {b.totalPrice.toLocaleString('vi-VN')} ₫
-                  </td>
-                  <td className="px-6 py-4">
-                    {renderPaymentStatus(b.paymentStatus)}
-                  </td>
-                  <td className="px-6 py-4">
-                    <div className="flex flex-col items-start gap-1">
-                      {renderStatus(b.status)}
-                      {renderHoldBadge(b)}
-                    </div>
-                  </td>
-                  <td className="px-6 py-4 text-right">
-                    <button
-                      className="text-primary-gold hover:underline text-sm font-medium"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSelectedBooking(b);
-                      }}
-                    >
-                      Chi tiết
-                    </button>
-                  </td>
-                </tr>
-              ))}
+            <tbody className="divide-y divide-stone-200/80">
+              {filteredBookings.map((b) => {
+                const sourceStyle = getSourceStyle(b.source || 'WEBSITE');
+                const isDummyPhone =
+                  !b.guest.phone ||
+                  b.guest.phone.trim().toLowerCase().startsWith('dld_');
+
+                return (
+                  <tr
+                    key={b.id}
+                    className="hover:bg-[#FDFBF7] cursor-pointer transition-colors"
+                    onClick={() => setSelectedBookingId(b.id)}
+                  >
+                    <td className="px-5 py-3.5">
+                      <div className="font-mono text-[#171310] font-semibold text-xs">
+                        #{b.id.slice(-8)}
+                      </div>
+                      <div className="text-stone-500 text-xs mt-0.5">
+                        {formatVietnamDateTime(new Date(b.createdAt), 'vi')}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="font-semibold text-[#171310]">
+                        {b.guest.lastName} {b.guest.firstName}
+                      </div>
+                      <div className="text-stone-500 text-xs font-mono">
+                        {isDummyPhone ? 'Chưa có SĐT' : b.guest.phone}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="font-semibold text-[#171310]">
+                        {b.room.name}
+                      </div>
+                      <div className="text-stone-500 text-xs">
+                        {b.room.property.name}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span
+                        className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap"
+                        style={{
+                          backgroundColor: sourceStyle.bg,
+                          color: sourceStyle.text,
+                        }}
+                      >
+                        {sourceStyle.label}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="text-xs font-medium text-[#171310] font-mono">
+                        {formatVietnamDateTime(new Date(b.checkIn), 'vi')}
+                      </div>
+                      <div className="text-xs text-stone-500 font-mono">
+                        → {formatVietnamDateTime(new Date(b.checkOut), 'vi')}
+                      </div>
+                      <span className="inline-block mt-1 px-2 py-0.5 text-[11px] rounded-md bg-[#cba858]/15 text-[#7d5e1c] border border-[#cba858]/30 font-semibold">
+                        {getPackageLabel(b.bookingType || 'DAILY', 'vi')}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 font-bold text-[#9c7827] tabular-nums whitespace-nowrap">
+                      {b.totalPrice.toLocaleString('vi-VN')} ₫
+                    </td>
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      {renderPaymentStatus(b.paymentStatus)}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="flex flex-col items-start gap-1">
+                        {renderStatus(b.status)}
+                        {renderHoldBadge(b)}
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        className="inline-flex items-center rounded-lg border border-stone-200 bg-[#FDFBF7] px-2.5 py-1 text-xs font-semibold text-[#171310] hover:border-[#cba858] hover:bg-[#cba858]/15 transition-colors cursor-pointer"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedBookingId(b.id);
+                        }}
+                      >
+                        Chi tiết
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
               {filteredBookings.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-12 text-center text-gray-500">
+                  <td
+                    colSpan={9}
+                    className="px-6 py-12 text-center text-stone-500"
+                  >
                     Không tìm thấy đơn đặt phòng nào phù hợp.
                   </td>
                 </tr>
@@ -662,221 +821,107 @@ export default function BookingTable({
             </tbody>
           </table>
         </div>
-      </div>
 
-      {/* Booking Details Modal */}
-      {selectedBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-          <div className="bg-white rounded-xl shadow-xl w-full max-w-2xl overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-gray-50">
-              <div>
-                <h3 className="text-lg font-bold text-gray-900">Chi tiết Đặt phòng</h3>
-                <p className="text-sm font-mono text-gray-500">{selectedBooking.id}</p>
-              </div>
+        {/* Pagination Footer */}
+        <div className="px-4 py-3 border-t border-stone-200/80 bg-[#FDFBF7] rounded-b-2xl flex flex-wrap items-center justify-between gap-3 text-xs text-stone-600">
+          <div className="tabular-nums">
+            {hasLocalDraftSearch ? (
+              <span>
+                Khớp{' '}
+                <strong className="font-semibold text-[#171310]">
+                  {filteredBookings.length.toLocaleString('vi-VN')}
+                </strong>{' '}
+                / {initialBookings.length.toLocaleString('vi-VN')} đơn trên
+                trang {currentPage} (tổng{' '}
+                {totalCount.toLocaleString('vi-VN')} đơn)
+              </span>
+            ) : totalCount > 0 ? (
+              <span>
+                Hiển thị{' '}
+                <strong className="font-semibold text-[#171310]">
+                  {rangeStart.toLocaleString('vi-VN')}–
+                  {rangeEnd.toLocaleString('vi-VN')}
+                </strong>{' '}
+                trong tổng số{' '}
+                <strong className="font-semibold text-[#171310]">
+                  {totalCount.toLocaleString('vi-VN')}
+                </strong>{' '}
+                đơn
+                {totalPages > 1 && ` · Trang ${currentPage}/${totalPages}`}
+              </span>
+            ) : (
+              <span>0 đơn đặt phòng</span>
+            )}
+          </div>
+
+          {totalPages > 1 && (
+            <div className="inline-flex items-center gap-1">
               <button
-                onClick={() => setSelectedBooking(null)}
-                className="text-gray-400 hover:text-gray-600 p-2"
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => handlePageChange(currentPage - 1)}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-semibold text-[#171310] hover:border-[#cba858] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                aria-label="Trang trước"
               >
-                ✕
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Trước</span>
+              </button>
+
+              {paginationSlots.map((slot, idx) =>
+                slot === 'ellipsis' ? (
+                  <span
+                    key={`ellipsis-${idx}`}
+                    className="px-2 py-1 text-stone-400"
+                  >
+                    …
+                  </span>
+                ) : (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => handlePageChange(slot)}
+                    className={`min-w-[32px] rounded-lg border px-2 py-1.5 font-semibold tabular-nums transition-colors cursor-pointer ${
+                      slot === currentPage
+                        ? 'border-[#171310] bg-[#171310] text-[#e3c882]'
+                        : 'border-stone-200 bg-white text-[#171310] hover:border-[#cba858]'
+                    }`}
+                  >
+                    {slot}
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => handlePageChange(currentPage + 1)}
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 bg-white px-2.5 py-1.5 font-semibold text-[#171310] hover:border-[#cba858] disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                aria-label="Trang sau"
+              >
+                <span className="hidden sm:inline">Sau</span>
+                <ChevronRight className="h-3.5 w-3.5" />
               </button>
             </div>
-
-            <div className="p-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 mb-8">
-                <div>
-                  <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                    Thông tin Khách
-                  </h4>
-                  <div className="space-y-2 text-sm">
-                    <p>
-                      <span className="text-gray-500 w-20 inline-block">Họ tên:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {selectedBooking.guest.lastName} {selectedBooking.guest.firstName}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-gray-500 w-20 inline-block">SĐT:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {selectedBooking.guest.phone}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-gray-500 w-20 inline-block">Email:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {selectedBooking.guest.email}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-                <div>
-                  <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
-                    Thông tin Lưu trú
-                  </h4>
-                  <div className="space-y-2 text-sm">
-                    <p>
-                      <span className="text-gray-500 w-24 inline-block">Cơ sở:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {selectedBooking.room.property.name}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-gray-500 w-24 inline-block">Phòng:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {selectedBooking.room.name}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-gray-500 w-24 inline-block">Gói:</span>
-                      <span className="inline-block px-2 py-0.5 text-xs rounded bg-amber-50 text-amber-900 border border-amber-200/70 font-medium">
-                        {getPackageLabel(selectedBooking.bookingType || 'DAILY', 'vi')}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-gray-500 w-24 inline-block">Check-in:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {formatVietnamDateTime(new Date(selectedBooking.checkIn), 'vi')}
-                      </span>
-                    </p>
-                    <p>
-                      <span className="text-gray-500 w-24 inline-block">Check-out:</span>{' '}
-                      <span className="font-medium text-gray-900">
-                        {formatVietnamDateTime(new Date(selectedBooking.checkOut), 'vi')}
-                      </span>
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-gray-50 p-4 rounded-lg mb-8">
-                <div className="flex justify-between items-center gap-2 flex-wrap">
-                  <span className="text-gray-600 font-medium">Trạng thái hiện tại:</span>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {renderStatus(selectedBooking.status)}
-                    {renderHoldBadge(selectedBooking)}
-                  </div>
-                </div>
-                <div className="flex justify-between items-center mt-3">
-                  <span className="text-gray-600 font-medium">Tổng tiền phòng:</span>
-                  <span className="text-xl font-bold text-primary-gold">
-                    {selectedBooking.totalPrice.toLocaleString('vi-VN')} ₫
-                  </span>
-                </div>
-                <div className="flex justify-between items-center mt-3 pt-3 border-t border-gray-200">
-                  <span className="text-gray-600 font-medium">Thanh toán:</span>
-                  <div className="flex items-center gap-3">
-                    {renderPaymentStatus(selectedBooking.paymentStatus)}
-                    {selectedBooking.paymentStatus !== 'PAID' && (
-                      <div className="flex gap-2 ml-2">
-                        {selectedBooking.paymentStatus === 'UNPAID' && (
-                          <button
-                            onClick={() => handlePaymentChange(selectedBooking.id, 'PARTIAL')}
-                            disabled={isUpdating === `payment-${selectedBooking.id}`}
-                            className="px-3 py-1 bg-blue-50 text-blue-600 rounded text-xs font-semibold hover:bg-blue-100 border border-blue-200"
-                          >
-                            Thu cọc
-                          </button>
-                        )}
-                        <button
-                          onClick={() => handlePaymentChange(selectedBooking.id, 'PAID')}
-                          disabled={isUpdating === `payment-${selectedBooking.id}`}
-                          className="px-3 py-1 bg-green-50 text-green-600 rounded text-xs font-semibold hover:bg-green-100 border border-green-200"
-                        >
-                          Thu đủ
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {selectedBooking.specialReq && (
-                  <div className="mt-4 pt-4 border-t border-gray-200">
-                    <span className="text-gray-600 font-medium block mb-1">
-                      Ghi chú của khách:
-                    </span>
-                    <p className="text-sm text-gray-800 italic">
-                      &ldquo;{selectedBooking.specialReq}&rdquo;
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              <div className="flex flex-wrap gap-3 justify-end border-t border-gray-100 pt-6">
-                {selectedBooking.status === 'PENDING' && (
-                  <>
-                    <button
-                      onClick={() => handleStatusChange(selectedBooking.id, 'CANCELLED')}
-                      disabled={isUpdating === selectedBooking.id}
-                      className="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-semibold hover:bg-red-50"
-                    >
-                      Hủy đặt phòng
-                    </button>
-                    <button
-                      onClick={() => handleStatusChange(selectedBooking.id, 'CONFIRMED')}
-                      disabled={isUpdating === selectedBooking.id}
-                      className="px-4 py-2 bg-primary-gold text-white rounded-lg text-sm font-semibold hover:bg-primary-gold/90"
-                    >
-                      Xác nhận Booking
-                    </button>
-                  </>
-                )}
-
-                {selectedBooking.status === 'CONFIRMED' && (
-                  <>
-                    <button
-                      onClick={() => handleStatusChange(selectedBooking.id, 'CANCELLED')}
-                      disabled={isUpdating === selectedBooking.id}
-                      className="px-4 py-2 border border-red-200 text-red-600 rounded-lg text-sm font-semibold hover:bg-red-50"
-                    >
-                      Hủy đặt phòng
-                    </button>
-                    <button
-                      onClick={() => handleStatusChange(selectedBooking.id, 'NO_SHOW')}
-                      disabled={isUpdating === selectedBooking.id}
-                      className="px-4 py-2 border border-purple-200 text-purple-600 rounded-lg text-sm font-semibold hover:bg-purple-50"
-                    >
-                      Khách không đến (No-show)
-                    </button>
-                    <button
-                      onClick={() => handleStatusChange(selectedBooking.id, 'CHECKED_IN')}
-                      disabled={isUpdating === selectedBooking.id}
-                      className="px-4 py-2 bg-green-600 text-white rounded-lg text-sm font-semibold hover:bg-green-700"
-                    >
-                      Check-in
-                    </button>
-                  </>
-                )}
-
-                {selectedBooking.status === 'CHECKED_IN' && (
-                  <div className="w-full flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-                      Check-out sẽ tự động chuyển phòng sang trạng thái{' '}
-                      <strong>Đang dọn dẹp (Housekeeping)</strong>.
-                    </p>
-                    <button
-                      onClick={() => handleStatusChange(selectedBooking.id, 'CHECKED_OUT')}
-                      disabled={isUpdating === selectedBooking.id}
-                      title="Check-out và chuyển phòng sang trạng thái Đang dọn dẹp (CLEANING / Housekeeping)"
-                      className="px-4 py-2 bg-gray-800 text-white rounded-lg text-sm font-semibold hover:bg-gray-900"
-                    >
-                      Check-out
-                    </button>
-                  </div>
-                )}
-
-                {(selectedBooking.status === 'CANCELLED' ||
-                  selectedBooking.status === 'CHECKED_OUT' ||
-                  selectedBooking.status === 'NO_SHOW') && (
-                  <button
-                    onClick={() => setSelectedBooking(null)}
-                    className="px-4 py-2 border border-gray-200 text-gray-700 rounded-lg text-sm font-semibold hover:bg-gray-50"
-                  >
-                    Đóng
-                  </button>
-                )}
-              </div>
-            </div>
-          </div>
+          )}
         </div>
-      )}
+      </div>
+
+      {/* Unified Booking Details Modal */}
+      <BookingDetailsModal
+        isOpen={!!selectedBooking}
+        onClose={() => setSelectedBookingId(null)}
+        booking={selectedBooking}
+        room={
+          selectedBooking
+            ? {
+                id: selectedBooking.room.id,
+                name: selectedBooking.room.name,
+                propertyName: selectedBooking.room.property.name,
+              }
+            : null
+        }
+        allRooms={allRooms}
+      />
     </>
   );
 }

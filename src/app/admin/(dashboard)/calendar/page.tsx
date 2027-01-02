@@ -167,6 +167,7 @@ export default async function CalendarPage({
     }),
     prisma.roomBlock.findMany({
       where: {
+        startAt: { lt: bufferEndDate },
         endAt: { gte: bufferStartDate },
         ...(selectedPropertyId
           ? { room: { propertyId: selectedPropertyId } }

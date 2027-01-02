@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -33,17 +33,49 @@ import {
 } from '@/lib/booking';
 import {
   getSourceStyle,
-  type CalendarBooking,
   type CalendarMoveRoomOption,
-  type CalendarRoom,
 } from './CalendarGrid';
+
+export type BookingDetailsGuest = {
+  id?: string;
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email?: string | null;
+};
+
+export type BookingDetailsItem = {
+  id: string;
+  roomId: string;
+  bookingType?: string;
+  checkIn: string | Date;
+  checkOut: string | Date;
+  totalPrice: number;
+  specialReq?: string | null;
+  paymentStatus: string;
+  status: string;
+  source?: string | null;
+  expiresAt?: string | Date | null;
+  note?: string | null;
+  externalSource?: string | null;
+  externalId?: string | null;
+  externalMeta?: Record<string, unknown> | null;
+  createdAt: string | Date;
+  guest: BookingDetailsGuest;
+};
+
+export type BookingDetailsRoom = {
+  id?: string;
+  name: string;
+  propertyName?: string;
+};
 
 type Props = {
   isOpen: boolean;
   onClose: () => void;
-  booking: CalendarBooking | null;
-  room: CalendarRoom | null;
-  allRooms: CalendarMoveRoomOption[];
+  booking: BookingDetailsItem | null;
+  room: BookingDetailsRoom | null;
+  allRooms?: CalendarMoveRoomOption[];
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -52,7 +84,7 @@ const STATUS_LABELS: Record<string, string> = {
   CHECKED_IN: 'Đã check-in',
   CHECKED_OUT: 'Đã check-out',
   CANCELLED: 'Đã hủy',
-  NO_SHOW: 'No-show',
+  NO_SHOW: 'Khách không đến',
 };
 
 const STATUS_BADGE_CLASSES: Record<string, string> = {
@@ -61,7 +93,7 @@ const STATUS_BADGE_CLASSES: Record<string, string> = {
   PENDING: 'bg-amber-100 text-amber-800 border-amber-200',
   CHECKED_OUT: 'bg-stone-200 text-stone-700 border-stone-300',
   CANCELLED: 'bg-rose-100 text-rose-800 border-rose-200',
-  NO_SHOW: 'bg-stone-200 text-stone-700 border-stone-300',
+  NO_SHOW: 'bg-purple-100 text-purple-800 border-purple-200',
 };
 
 const PAYMENT_OPTIONS: Array<{ value: string; label: string; activeCls: string }> = [
@@ -85,27 +117,31 @@ const PAYMENT_OPTIONS: Array<{ value: string; label: string; activeCls: string }
 const QUICK_STATUS_BUTTONS: Array<{
   value: string;
   label: string;
-  tone: 'default' | 'danger';
+  tone: 'default' | 'muted' | 'danger';
 }> = [
   { value: 'CONFIRMED', label: 'Xác nhận', tone: 'default' },
   { value: 'CHECKED_IN', label: 'Check-in', tone: 'default' },
   { value: 'CHECKED_OUT', label: 'Check-out', tone: 'default' },
+  { value: 'NO_SHOW', label: 'Khách không đến', tone: 'muted' },
   { value: 'CANCELLED', label: 'Hủy đơn', tone: 'danger' },
 ];
 
-function toVnDateTimeLocalValue(iso: string): string {
-  const parts = getVietnamDateParts(new Date(iso));
+function toVnDateTimeLocalValue(value: string | Date): string {
+  const parts = getVietnamDateParts(new Date(value));
   return `${parts.dateStr}T${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
 }
 
-function formatHoldTime(expiresAt: string): string {
+function formatHoldTime(expiresAt: string | Date): string {
   const parts = getVietnamDateParts(new Date(expiresAt));
   return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
 }
 
-function computeVnNights(checkInIso: string, checkOutIso: string): number {
-  const inDate = getVietnamDateParts(new Date(checkInIso)).dateStr;
-  const outDate = getVietnamDateParts(new Date(checkOutIso)).dateStr;
+function computeVnNights(
+  checkInValue: string | Date,
+  checkOutValue: string | Date
+): number {
+  const inDate = getVietnamDateParts(new Date(checkInValue)).dateStr;
+  const outDate = getVietnamDateParts(new Date(checkOutValue)).dateStr;
   const inUtc = Date.parse(`${inDate}T00:00:00Z`);
   const outUtc = Date.parse(`${outDate}T00:00:00Z`);
   return Math.max(1, Math.round((outUtc - inUtc) / 86_400_000));
@@ -118,8 +154,8 @@ function BookingDetailsModalContent({
   allRooms,
 }: {
   onClose: () => void;
-  booking: CalendarBooking;
-  room: CalendarRoom;
+  booking: BookingDetailsItem;
+  room: BookingDetailsRoom;
   allRooms: CalendarMoveRoomOption[];
 }) {
   const router = useRouter();
@@ -161,11 +197,11 @@ function BookingDetailsModalContent({
 
   const checkInDate = new Date(booking.checkIn);
   const checkOutDate = new Date(booking.checkOut);
-  const bookingType = normalizeBookingType(booking.bookingType);
+  const bookingType = normalizeBookingType(booking.bookingType ?? 'DAILY');
   const packageLabel = getPackageLabel(bookingType, 'vi');
   const nights = computeVnNights(booking.checkIn, booking.checkOut);
   const expired = isHoldExpired(booking);
-  const sourceStyle = getSourceStyle(booking.source);
+  const sourceStyle = getSourceStyle(booking.source || 'WEBSITE');
 
   const meta = booking.externalMeta ?? {};
   const confirmationCode =
@@ -185,6 +221,13 @@ function BookingDetailsModalContent({
     !booking.guest.phone ||
     booking.guest.phone.trim().toLowerCase().startsWith('dld_');
   const displayPhone = isDummyPhone ? 'Chưa có SĐT' : booking.guest.phone;
+  const rawEmail = booking.guest.email?.trim() ?? '';
+  const displayEmail =
+    rawEmail &&
+    !rawEmail.toLowerCase().endsWith('@noemail.com') &&
+    !rawEmail.toLowerCase().startsWith('dld_')
+      ? rawEmail
+      : null;
   const guestName =
     `${booking.guest.lastName} ${booking.guest.firstName}`.trim();
 
@@ -367,12 +410,24 @@ function BookingDetailsModalContent({
 
   const isBusy = busyAction !== null;
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !isBusy) {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isBusy, onClose]);
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#171310]/60 backdrop-blur-xs p-4"
       onClick={() => !isBusy && onClose()}
     >
       <div
+        role="dialog"
+        aria-modal="true"
         className="w-full max-w-xl max-h-[92vh] rounded-2xl bg-white border border-stone-200 shadow-2xl overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
@@ -425,9 +480,15 @@ function BookingDetailsModalContent({
               )}
             </div>
 
-            <div className="flex items-baseline gap-2">
+            <div className="flex items-baseline gap-2 min-w-0">
               <h2 className="text-lg font-heading font-semibold text-[#FDFBF7] truncate">
                 {room.name}
+                {room.propertyName ? (
+                  <span className="text-sm font-sans font-normal text-[#FDFBF7]/70">
+                    {' '}
+                    · {room.propertyName}
+                  </span>
+                ) : null}
               </h2>
               <span className="text-xs font-mono text-[#FDFBF7]/55 shrink-0">
                 #{booking.id.slice(-8)}
@@ -488,6 +549,9 @@ function BookingDetailsModalContent({
                   </a>
                 )}
               </div>
+              {displayEmail && (
+                <p className="text-xs text-stone-500 truncate">{displayEmail}</p>
+              )}
               {(numberOfGuests || saleName) && (
                 <p className="text-[11px] text-stone-500">
                   {numberOfGuests ? `${numberOfGuests} khách` : ''}
@@ -644,51 +708,53 @@ function BookingDetailsModalContent({
           </div>
 
           {/* Quick Move Room */}
-          <div className="rounded-xl border border-stone-200/80 bg-white p-4 space-y-2.5">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
-              <ArrowRightLeft className="h-3.5 w-3.5 text-[#cba858]" />
-              Đổi phòng
+          {allRooms.length > 0 && (
+            <div className="rounded-xl border border-stone-200/80 bg-white p-4 space-y-2.5">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500 flex items-center gap-1.5">
+                <ArrowRightLeft className="h-3.5 w-3.5 text-[#cba858]" />
+                Đổi phòng
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  value={targetRoomId}
+                  onChange={(e) => setTargetRoomId(e.target.value)}
+                  disabled={isBusy}
+                  className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs sm:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/25"
+                >
+                  {groupedRooms.map((group) => (
+                    <optgroup key={group.propertyId} label={group.propertyName}>
+                      {group.rooms.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}
+                          {r.id === booking.roomId ? ' (Hiện tại)' : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={isBusy || targetRoomId === booking.roomId}
+                  onClick={handleMoveRoom}
+                  className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#171310] px-3.5 py-2 text-xs font-semibold text-[#e3c882] hover:bg-[#2C261F] transition-colors disabled:opacity-45 cursor-pointer"
+                >
+                  {busyAction === 'move' ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ArrowRightLeft className="h-3.5 w-3.5 text-[#cba858]" />
+                  )}
+                  <span>Đổi phòng</span>
+                </button>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <select
-                value={targetRoomId}
-                onChange={(e) => setTargetRoomId(e.target.value)}
-                disabled={isBusy}
-                className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs sm:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/25"
-              >
-                {groupedRooms.map((group) => (
-                  <optgroup key={group.propertyId} label={group.propertyName}>
-                    {group.rooms.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                        {r.id === booking.roomId ? ' (Hiện tại)' : ''}
-                      </option>
-                    ))}
-                  </optgroup>
-                ))}
-              </select>
-              <button
-                type="button"
-                disabled={isBusy || targetRoomId === booking.roomId}
-                onClick={handleMoveRoom}
-                className="shrink-0 inline-flex items-center gap-1.5 rounded-xl bg-[#171310] px-3.5 py-2 text-xs font-semibold text-[#e3c882] hover:bg-[#2C261F] transition-colors disabled:opacity-45 cursor-pointer"
-              >
-                {busyAction === 'move' ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <ArrowRightLeft className="h-3.5 w-3.5 text-[#cba858]" />
-                )}
-                <span>Đổi phòng</span>
-              </button>
-            </div>
-          </div>
+          )}
 
           {/* Quick Status Actions */}
           <div className="rounded-xl border border-stone-200/80 bg-white p-4 space-y-2.5">
             <div className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
               Trạng thái đơn
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               {QUICK_STATUS_BUTTONS.map((btn) => {
                 const isCurrent = booking.status === btn.value;
                 const loadingThis = busyAction === `status:${btn.value}`;
@@ -708,7 +774,9 @@ function BookingDetailsModalContent({
                           ? 'border-rose-600 bg-rose-600 text-white'
                           : btn.tone === 'danger'
                             ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
-                            : 'border-stone-200 bg-[#FDFBF7] text-[#171310] hover:border-[#cba858] hover:bg-[#cba858]/15'
+                            : btn.tone === 'muted'
+                              ? 'border-purple-200 bg-purple-50 text-purple-700 hover:bg-purple-100'
+                              : 'border-stone-200 bg-[#FDFBF7] text-[#171310] hover:border-[#cba858] hover:bg-[#cba858]/15'
                     }`}
                   >
                     {loadingThis && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
@@ -717,6 +785,12 @@ function BookingDetailsModalContent({
                 );
               })}
             </div>
+            {booking.status === 'CHECKED_IN' && (
+              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-3 py-1.5">
+                Lưu ý: Check-out sẽ tự động chuyển phòng sang trạng thái{' '}
+                <strong>Đang dọn dẹp (Housekeeping)</strong>.
+              </p>
+            )}
             {confirmCancel && (
               <div className="flex items-center justify-between rounded-lg bg-rose-50 border border-rose-200 px-3 py-1.5 text-[11px] text-rose-800">
                 <span>Bấm lại &quot;Xác nhận hủy?&quot; để hủy đơn này.</span>
@@ -786,7 +860,7 @@ export default function BookingDetailsModal({
   onClose,
   booking,
   room,
-  allRooms,
+  allRooms = [],
 }: Props) {
   if (!isOpen || !booking || !room) return null;
 
