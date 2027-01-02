@@ -126,7 +126,8 @@ function RoomDetailDrawerInner({
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const lightboxTouchStartX = useRef<number | null>(null);
+  const lightboxThumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lightboxTouchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   const safeActiveIndex =
     validImages.length > 0
@@ -144,6 +145,19 @@ function RoomDetailDrawerInner({
       });
     }
   }, [safeActiveIndex]);
+
+  // Keep active lightbox thumbnail visible when stepping through photos
+  useEffect(() => {
+    if (lightboxIndex === null) return;
+    const thumb = lightboxThumbRefs.current[lightboxIndex];
+    if (thumb) {
+      thumb.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'center',
+      });
+    }
+  }, [lightboxIndex]);
 
   // Body scroll lock isolated from lightbox state so stepping photos never flickers scrollbars
   useEffect(() => {
@@ -317,14 +331,14 @@ function RoomDetailDrawerInner({
             type="button"
             onClick={onClose}
             aria-label="Đóng chi tiết phòng"
-            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#F7F2E9] transition-colors cursor-pointer"
+            className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#F7F2E9] active:scale-95 transition-all cursor-pointer touch-manipulation"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="min-w-0 w-full flex-1 overflow-y-auto overscroll-contain">
           {/* 1. Hero photo carousel + thumbnail strip */}
           <div className="border-b border-[#e8dfd0] bg-[#F7F2E9]/60">
             <RoomPhotoCarousel
@@ -353,7 +367,7 @@ function RoomDetailDrawerInner({
                       handleOpenLightbox(safeActiveIndex);
                     }}
                     aria-label="Xem ảnh toàn màn hình"
-                    className="inline-flex min-h-[36px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-[#171310]/75 hover:bg-[#171310] backdrop-blur-sm border border-[#cba858]/35 px-3 py-1 text-[11px] font-semibold text-[#FDFBF7] transition-colors cursor-pointer"
+                    className="inline-flex min-h-[40px] sm:min-h-[36px] shrink-0 whitespace-nowrap items-center gap-1.5 rounded-full bg-[#171310]/75 hover:bg-[#171310] backdrop-blur-sm border border-[#cba858]/35 px-3 py-1 text-[11px] font-semibold text-[#FDFBF7] active:scale-95 transition-all cursor-pointer touch-manipulation"
                   >
                     <Maximize2
                       className="h-3.5 w-3.5 text-[#cba858]"
@@ -367,7 +381,7 @@ function RoomDetailDrawerInner({
 
             {validImages.length > 1 && (
               <div className="px-4 py-2.5 sm:px-6">
-                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 snap-x snap-proximity overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                   {validImages.map((src, idx) => {
                     const isActive = idx === safeActiveIndex;
                     return (
@@ -381,7 +395,7 @@ function RoomDetailDrawerInner({
                         aria-label={`Chọn ảnh ${idx + 1}/${validImages.length}`}
                         aria-current={isActive ? 'true' : undefined}
                         className={cn(
-                          'relative h-12 w-16 sm:h-[52px] sm:w-[72px] min-h-[44px] shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer focus:outline-none',
+                          'relative h-12 w-16 sm:h-[52px] sm:w-[72px] min-h-[44px] shrink-0 snap-start overflow-hidden rounded-lg border-2 transition-all cursor-pointer touch-manipulation focus:outline-none',
                           isActive
                             ? 'border-[#cba858] ring-2 ring-[#cba858]/35 opacity-100 scale-[1.02]'
                             : 'border-transparent opacity-65 hover:opacity-100 hover:border-[#cba858]/50'
@@ -406,7 +420,7 @@ function RoomDetailDrawerInner({
             )}
           </div>
 
-          <div className="space-y-6 px-4 py-5 sm:px-6">
+          <div className="min-w-0 space-y-6 px-4 py-5 sm:px-6">
             {/* 2. Room title, branch badge, area / bedType / capacity row */}
             <section className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -540,8 +554,8 @@ function RoomDetailDrawerInner({
                   </span>
                 </div>
 
-                <div className="overflow-hidden rounded-2xl border border-[#e8dfd0] bg-white shadow-xs">
-                  <div className="w-full overflow-x-auto">
+                <div className="w-full min-w-0 overflow-hidden rounded-2xl border border-[#e8dfd0] bg-white shadow-xs">
+                  <div className="w-full overflow-x-auto overscroll-x-contain">
                     <table className="w-full border-collapse text-left text-xs sm:text-sm">
                       <thead>
                         <tr className="border-b border-[#e8dfd0] bg-[#F7F2E9] text-[11px] font-semibold uppercase tracking-wide text-[#6b5a46]">
@@ -678,8 +692,8 @@ function RoomDetailDrawerInner({
         </div>
 
         {/* Sticky bottom CTA bar */}
-        <div className="shrink-0 border-t border-[#e8dfd0] bg-white/95 backdrop-blur-md px-4 pt-2.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6 shadow-[0_-8px_24px_-12px_rgba(23,19,16,0.12)]">
-          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium text-[#7c5c19]">
+        <div className="shrink-0 border-t border-[#e8dfd0] bg-white/95 backdrop-blur-md px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 shadow-[0_-8px_24px_-12px_rgba(23,19,16,0.12)]">
+          <div className="mb-2 flex items-center gap-1.5 text-[11px] font-medium leading-snug text-[#7c5c19]">
             <ShieldCheck
               className="h-3.5 w-3.5 shrink-0 text-[#cba858]"
               aria-hidden="true"
@@ -689,10 +703,10 @@ function RoomDetailDrawerInner({
             </span>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-2.5 sm:gap-3">
             <div className="min-w-0 flex-1">
               {selectedPrice != null && selectedPrice > 0 ? (
-                <p className="text-lg sm:text-xl font-bold text-[#171310] tabular-nums leading-tight truncate">
+                <p className="text-[17px] sm:text-xl font-bold text-[#171310] tabular-nums leading-tight truncate">
                   {formatVnd(selectedPrice)}
                 </p>
               ) : (
@@ -719,7 +733,7 @@ function RoomDetailDrawerInner({
                   rel="noopener noreferrer"
                   aria-label="Nhắn Zalo tư vấn nhanh"
                   title="Nhắn Zalo tư vấn nhanh"
-                  className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#cba858]/60 bg-[#FDFBF7] px-3 text-xs font-semibold text-[#171310] hover:bg-[#cba858]/15 hover:border-[#cba858] transition-colors"
+                  className="inline-flex min-h-[48px] min-w-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#cba858]/60 bg-[#FDFBF7] px-3 text-xs font-semibold text-[#171310] hover:bg-[#cba858]/15 hover:border-[#cba858] active:scale-[0.98] transition-all touch-manipulation"
                 >
                   <MessageCircle
                     className="h-4 w-4 text-[#9a7422]"
@@ -732,7 +746,7 @@ function RoomDetailDrawerInner({
               <button
                 type="button"
                 onClick={() => onBookNow(room.id)}
-                className="inline-flex min-h-[44px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#171310] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#FDFBF7] border border-[#cba858]/50 shadow-sm hover:bg-[#2a221c] hover:border-[#cba858] active:scale-[0.99] transition-all cursor-pointer"
+                className="inline-flex min-h-[48px] shrink-0 whitespace-nowrap items-center justify-center gap-1.5 rounded-xl bg-[#171310] px-4 sm:px-5 py-2.5 text-sm font-semibold text-[#FDFBF7] border border-[#cba858]/50 shadow-sm hover:bg-[#2a221c] hover:border-[#cba858] active:scale-[0.98] transition-all cursor-pointer touch-manipulation"
               >
                 <span>Đặt ngay</span>
                 <ArrowRight
@@ -760,7 +774,7 @@ function RoomDetailDrawerInner({
           {/* Lightbox top bar */}
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 sm:px-6 border-b border-white/10"
+            className="flex shrink-0 items-center justify-between gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-6 border-b border-white/10"
           >
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-[#cba858] tabular-nums">
@@ -775,7 +789,7 @@ function RoomDetailDrawerInner({
               type="button"
               onClick={() => setLightboxIndex(null)}
               aria-label="Đóng xem ảnh toàn màn hình"
-              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDFBF7] hover:bg-white/20 transition-colors cursor-pointer"
+              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-[#FDFBF7] hover:bg-white/20 active:scale-95 transition-all cursor-pointer touch-manipulation"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -785,26 +799,37 @@ function RoomDetailDrawerInner({
           <div
             onClick={(e) => e.stopPropagation()}
             onTouchStart={(e) => {
-              lightboxTouchStartX.current = e.touches[0]?.clientX ?? null;
+              const t = e.touches[0];
+              lightboxTouchStartRef.current = t
+                ? { x: t.clientX, y: t.clientY }
+                : null;
             }}
             onTouchEnd={(e) => {
-              const startX = lightboxTouchStartX.current;
-              lightboxTouchStartX.current = null;
-              if (startX === null) return;
-              const endX = e.changedTouches[0]?.clientX ?? startX;
-              const diff = endX - startX;
-              if (Math.abs(diff) > 48) {
-                handleLightboxStep(diff > 0 ? -1 : 1);
+              const start = lightboxTouchStartRef.current;
+              lightboxTouchStartRef.current = null;
+              if (!start) return;
+              const t = e.changedTouches[0];
+              if (!t) return;
+              const diffX = t.clientX - start.x;
+              const diffY = t.clientY - start.y;
+              if (
+                Math.abs(diffX) > 40 &&
+                Math.abs(diffX) > Math.abs(diffY) * 1.2
+              ) {
+                handleLightboxStep(diffX > 0 ? -1 : 1);
               }
             }}
-            className="relative flex flex-1 items-center justify-center overflow-hidden p-4 sm:p-8"
+            className="relative flex flex-1 items-center justify-center overflow-hidden p-3 sm:p-8 [touch-action:pan-y]"
           >
             {validImages.length > 1 && (
               <button
                 type="button"
-                onClick={() => handleLightboxStep(-1)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLightboxStep(-1);
+                }}
                 aria-label="Ảnh trước"
-                className="absolute left-3 sm:left-6 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#cba858]/40 bg-[#171310]/80 text-[#FDFBF7] hover:bg-[#171310] hover:border-[#cba858] transition-colors cursor-pointer"
+                className="absolute left-2.5 sm:left-6 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#cba858]/40 bg-[#171310]/85 text-[#FDFBF7] hover:bg-[#171310] hover:border-[#cba858] active:scale-95 transition-all cursor-pointer touch-manipulation shadow-lg"
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -821,9 +846,12 @@ function RoomDetailDrawerInner({
             {validImages.length > 1 && (
               <button
                 type="button"
-                onClick={() => handleLightboxStep(1)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleLightboxStep(1);
+                }}
                 aria-label="Ảnh tiếp theo"
-                className="absolute right-3 sm:right-6 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#cba858]/40 bg-[#171310]/80 text-[#FDFBF7] hover:bg-[#171310] hover:border-[#cba858] transition-colors cursor-pointer"
+                className="absolute right-2.5 sm:right-6 z-10 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-full border border-[#cba858]/40 bg-[#171310]/85 text-[#FDFBF7] hover:bg-[#171310] hover:border-[#cba858] active:scale-95 transition-all cursor-pointer touch-manipulation shadow-lg"
               >
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -834,14 +862,17 @@ function RoomDetailDrawerInner({
           {validImages.length > 1 && (
             <div
               onClick={(e) => e.stopPropagation()}
-              className="shrink-0 border-t border-white/10 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6"
+              className="shrink-0 border-t border-white/10 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
             >
-              <div className="mx-auto flex max-w-3xl items-center justify-start sm:justify-center gap-2 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+              <div className="mx-auto flex max-w-3xl items-center justify-start sm:justify-center gap-2 overflow-x-auto snap-x snap-proximity overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
                 {validImages.map((src, idx) => {
                   const isCurrent = idx === lightboxIndex;
                   return (
                     <button
                       key={`${src}-lb-${idx}`}
+                      ref={(el) => {
+                        lightboxThumbRefs.current[idx] = el;
+                      }}
                       type="button"
                       onClick={() => {
                         setLightboxIndex(idx);
@@ -849,7 +880,7 @@ function RoomDetailDrawerInner({
                       }}
                       aria-label={`Xem ảnh ${idx + 1}`}
                       className={cn(
-                        'h-12 w-16 min-h-[44px] shrink-0 overflow-hidden rounded-lg border-2 transition-all cursor-pointer',
+                        'h-12 w-16 min-h-[44px] shrink-0 snap-start overflow-hidden rounded-lg border-2 transition-all cursor-pointer touch-manipulation',
                         isCurrent
                           ? 'border-[#cba858] opacity-100'
                           : 'border-transparent opacity-50 hover:opacity-90'
