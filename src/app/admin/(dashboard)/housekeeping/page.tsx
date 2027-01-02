@@ -1,21 +1,66 @@
 import React from 'react';
 import { prisma } from '@/lib/prisma';
-import { getVietnamDateParts } from '@/lib/booking';
+import { getVietnamDateParts, parseVietnamDateTime } from '@/lib/booking';
 import HousekeepingClient, {
   type ActiveBookingOption,
   type CleaningTicketItem,
   type HousekeepingRoomItem,
+  type ScheduleBookingEntry,
+  type ScheduleEntryKind,
 } from './HousekeepingClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function HousekeepingPage() {
+type PageProps = {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+};
+
+function diffDateStrDays(fromDateStr: string, toDateStr: string): number {
+  const fromMs = Date.parse(`${fromDateStr}T00:00:00Z`);
+  const toMs = Date.parse(`${toDateStr}T00:00:00Z`);
+  return Math.round((toMs - fromMs) / (24 * 60 * 60 * 1000));
+}
+
+function resolveSelectedDate(
+  rawDateParam: string | string[] | undefined,
+  fallbackDateStr: string
+): string {
+  const candidate = Array.isArray(rawDateParam)
+    ? rawDateParam[0]
+    : rawDateParam;
+  if (!candidate || !/^\d{4}-\d{2}-\d{2}$/.test(candidate)) {
+    return fallbackDateStr;
+  }
+  try {
+    parseVietnamDateTime(candidate, '00:00');
+    return candidate;
+  } catch {
+    return fallbackDateStr;
+  }
+}
+
+export default async function HousekeepingPage({ searchParams }: PageProps) {
+  const resolvedParams = await searchParams;
   const now = new Date();
   const cutoff180Days = new Date(now.getTime() - 180 * 24 * 60 * 60 * 1000);
   const vnParts = getVietnamDateParts(now);
+  const todayVnStr = vnParts.dateStr;
   const initialMonth = `${String(vnParts.year).padStart(4, '0')}-${String(vnParts.month).padStart(2, '0')}`;
 
-  const [rooms, properties, activeBookingsRaw, ticketsRaw] = await Promise.all([
+  const selectedDate = resolveSelectedDate(resolvedParams.date, todayVnStr);
+  const dayStart = parseVietnamDateTime(selectedDate, '00:00');
+  const dayEnd = new Date(
+    parseVietnamDateTime(selectedDate, '23:59').getTime() + 59_999
+  );
+
+  const [
+    rooms,
+    properties,
+    activeBookingsRaw,
+    scheduleBookingsRaw,
+    recentTicketsRaw,
+    selectedDateTicketsRaw,
+  ] = await Promise.all([
     prisma.room.findMany({
       include: {
         property: {
@@ -94,11 +139,47 @@ export default async function HousekeepingPage() {
         },
       },
     }),
+    prisma.booking.findMany({
+      where: {
+        checkIn: { lte: dayEnd },
+        checkOut: { gt: dayStart },
+        status: { in: ['CHECKED_IN', 'CONFIRMED', 'CHECKED_OUT'] },
+      },
+      orderBy: [{ room: { name: 'asc' } }, { checkIn: 'asc' }],
+      select: {
+        id: true,
+        roomId: true,
+        checkIn: true,
+        checkOut: true,
+        status: true,
+        bookingType: true,
+        guest: {
+          select: {
+            firstName: true,
+            lastName: true,
+          },
+        },
+        room: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            property: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+    }),
     prisma.cleaningTicket.findMany({
       where: {
         OR: [
           { createdAt: { gte: cutoff180Days } },
           { status: { in: ['PENDING', 'IN_PROGRESS'] } },
+          { scheduledAt: { gte: dayStart, lte: dayEnd } },
         ],
       },
       include: {
@@ -119,7 +200,48 @@ export default async function HousekeepingPage() {
       orderBy: [{ createdAt: 'desc' }],
       take: 300,
     }),
+    prisma.cleaningTicket.findMany({
+      where: {
+        OR: [
+          { scheduledAt: { gte: dayStart, lte: dayEnd } },
+          {
+            scheduledAt: null,
+            createdAt: { gte: dayStart, lte: dayEnd },
+          },
+        ],
+      },
+      include: {
+        room: {
+          select: {
+            id: true,
+            name: true,
+            status: true,
+            property: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ createdAt: 'desc' }],
+    }),
   ]);
+
+  // Merge recentTicketsRaw and selectedDateTicketsRaw (deduplicated) so past/future scheduled tickets on selectedDate are never clipped
+  const ticketMapById = new Map<string, (typeof recentTicketsRaw)[number]>();
+  for (const t of recentTicketsRaw) {
+    ticketMapById.set(t.id, t);
+  }
+  for (const t of selectedDateTicketsRaw) {
+    if (!ticketMapById.has(t.id)) {
+      ticketMapById.set(t.id, t);
+    }
+  }
+  const ticketsRaw = Array.from(ticketMapById.values()).sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+  );
 
   const ticketBookingIds = Array.from(
     new Set(
@@ -217,6 +339,78 @@ export default async function HousekeepingPage() {
       (b.status === 'CONFIRMED' && b.checkIn <= now && b.checkOut > now),
   }));
 
+  const scheduleEntries: ScheduleBookingEntry[] = scheduleBookingsRaw.map(
+    (b) => {
+      const checkInDateStr = getVietnamDateParts(b.checkIn).dateStr;
+      const checkOutDateStr = getVietnamDateParts(b.checkOut).dateStr;
+
+      let kind: ScheduleEntryKind;
+      let stayNightIndex: number | null = null;
+      let totalNights: number | null = null;
+
+      if (checkInDateStr < selectedDate && checkOutDateStr > selectedDate) {
+        kind = 'STAYOVER';
+        stayNightIndex = Math.max(
+          1,
+          diffDateStrDays(checkInDateStr, selectedDate) + 1
+        );
+        totalNights = Math.max(
+          1,
+          diffDateStrDays(checkInDateStr, checkOutDateStr)
+        );
+      } else if (
+        checkInDateStr === selectedDate &&
+        checkOutDateStr === selectedDate
+      ) {
+        kind = 'DAYUSE';
+      } else if (checkOutDateStr === selectedDate) {
+        kind = 'CHECKOUT';
+        totalNights = Math.max(
+          1,
+          diffDateStrDays(checkInDateStr, checkOutDateStr)
+        );
+      } else if (
+        checkInDateStr === selectedDate &&
+        checkOutDateStr > selectedDate
+      ) {
+        kind = 'CHECKIN';
+        totalNights = Math.max(
+          1,
+          diffDateStrDays(checkInDateStr, checkOutDateStr)
+        );
+      } else {
+        kind = 'STAYOVER';
+        stayNightIndex = Math.max(
+          1,
+          diffDateStrDays(checkInDateStr, selectedDate) + 1
+        );
+        totalNights = Math.max(
+          1,
+          diffDateStrDays(checkInDateStr, checkOutDateStr)
+        );
+      }
+
+      return {
+        bookingId: b.id,
+        roomId: b.roomId,
+        roomName: b.room.name,
+        roomStatus: b.room.status,
+        propertyId: b.room.property.id,
+        propertyName: b.room.property.name,
+        guestName: `${b.guest.lastName} ${b.guest.firstName}`.trim(),
+        bookingStatus: b.status,
+        bookingType: b.bookingType,
+        checkIn: b.checkIn.toISOString(),
+        checkOut: b.checkOut.toISOString(),
+        checkInDateStr,
+        checkOutDateStr,
+        kind,
+        stayNightIndex,
+        totalNights,
+      };
+    }
+  );
+
   const tickets: CleaningTicketItem[] = ticketsRaw.map((t) => {
     const linked = t.bookingId ? bookingMap.get(t.bookingId) : undefined;
     return {
@@ -248,7 +442,7 @@ export default async function HousekeepingPage() {
             Phân hệ Buồng phòng
           </h2>
           <p className="text-sm text-[#171310]/60 mt-0.5">
-            Quản lý tình trạng phòng, ticket dọn lưu và bảng tính công nhân viên buồng phòng
+            Quản lý lịch dọn lưu theo ngày, tình trạng phòng, ticket dọn phòng và bảng tính công
           </p>
         </div>
       </div>
@@ -259,7 +453,9 @@ export default async function HousekeepingPage() {
         activeBookings={activeBookings}
         tickets={tickets}
         initialMonth={initialMonth}
-        todayVnStr={vnParts.dateStr}
+        todayVnStr={todayVnStr}
+        selectedDate={selectedDate}
+        scheduleEntries={scheduleEntries}
       />
     </div>
   );

@@ -3,16 +3,23 @@
 import React, { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
+  BedDouble,
   Building2,
   Calendar,
+  CalendarDays,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Clock,
   History,
+  LogIn,
+  LogOut,
   Play,
   Plus,
   RotateCcw,
   Sparkles,
+  Sun,
   Trash2,
   User,
   Wallet,
@@ -29,7 +36,12 @@ import {
   type CleaningTicketType,
   type RoomStatus,
 } from './actions';
-import { formatVietnamDateTime, getVietnamDateParts } from '@/lib/booking';
+import {
+  addDaysToDateStr,
+  formatVietnamDateTime,
+  getPackageLabel,
+  getVietnamDateParts,
+} from '@/lib/booking';
 
 export type HousekeepingBookingSummary = {
   id: string;
@@ -88,7 +100,29 @@ export type CleaningTicketItem = {
   updatedAt: string;
 };
 
-type MainTab = 'ROOMS' | 'TICKETS' | 'HISTORY';
+export type ScheduleEntryKind = 'STAYOVER' | 'CHECKOUT' | 'CHECKIN' | 'DAYUSE';
+
+export type ScheduleBookingEntry = {
+  bookingId: string;
+  roomId: string;
+  roomName: string;
+  roomStatus: string;
+  propertyId: string;
+  propertyName: string;
+  guestName: string;
+  bookingStatus: string;
+  bookingType: string;
+  checkIn: string;
+  checkOut: string;
+  checkInDateStr: string;
+  checkOutDateStr: string;
+  kind: ScheduleEntryKind;
+  stayNightIndex: number | null;
+  totalNights: number | null;
+};
+
+type MainTab = 'SCHEDULE' | 'ROOMS' | 'TICKETS' | 'HISTORY';
+type ScheduleFilter = 'ALL' | 'STAYOVER' | 'CHECKOUT' | 'CHECKIN';
 type StatusTab = 'CLEANING' | 'OCCUPIED' | 'AVAILABLE' | 'MAINTENANCE' | 'ALL';
 
 type Props = {
@@ -98,6 +132,8 @@ type Props = {
   tickets: CleaningTicketItem[];
   initialMonth: string;
   todayVnStr: string;
+  selectedDate: string;
+  scheduleEntries: ScheduleBookingEntry[];
 };
 
 const STATUS_META: Record<
@@ -184,17 +220,124 @@ const TICKET_STATUS_META: Record<
 const QUICK_FEE_OPTIONS = [30000, 50000, 80000, 100000];
 const UNASSIGNED_KEY = '__UNASSIGNED__';
 
+const VN_WEEKDAYS = [
+  'Chủ nhật',
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+] as const;
+
+const SCHEDULE_KIND_ORDER: Record<ScheduleEntryKind, number> = {
+  STAYOVER: 0,
+  CHECKOUT: 1,
+  DAYUSE: 2,
+  CHECKIN: 3,
+};
+
+const SCHEDULE_KIND_META: Record<
+  ScheduleEntryKind,
+  {
+    label: string;
+    badgeClass: string;
+    cardAccentClass: string;
+  }
+> = {
+  STAYOVER: {
+    label: 'Đang lưu trú',
+    badgeClass: 'bg-[#cba858]/20 text-[#7a5d17] border border-[#cba858]/50',
+    cardAccentClass: 'border-[#cba858]/55',
+  },
+  CHECKOUT: {
+    label: 'Trả phòng',
+    badgeClass: 'bg-rose-50 text-rose-800 border border-rose-200',
+    cardAccentClass: 'border-rose-200',
+  },
+  DAYUSE: {
+    label: 'Trong ngày',
+    badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+    cardAccentClass: 'border-amber-200',
+  },
+  CHECKIN: {
+    label: 'Nhận phòng',
+    badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200',
+    cardAccentClass: 'border-[#e8dfd0]',
+  },
+};
+
 function getBookingStatusLabel(status: string): string {
   switch (status) {
     case 'CHECKED_IN':
       return 'Đang lưu trú';
     case 'CONFIRMED':
       return 'Đã xác nhận';
+    case 'CHECKED_OUT':
+      return 'Đã trả phòng';
     case 'PENDING':
       return 'Chờ xác nhận';
     default:
       return status;
   }
+}
+
+function formatVnDateDMY(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const [y, m, d] = dateStr.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function formatShortVnDate(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const [, m, d] = dateStr.split('-');
+  return `${d}/${m}`;
+}
+
+function formatVnDateWithWeekday(dateStr: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+  const parts = getVietnamDateParts(new Date(`${dateStr}T12:00:00+07:00`));
+  const weekday = VN_WEEKDAYS[parts.dayOfWeek] ?? '';
+  return `${weekday}, ${formatVnDateDMY(dateStr)}`;
+}
+
+function formatShortVnDateTime(iso: string): string {
+  const parts = getVietnamDateParts(new Date(iso));
+  return `${String(parts.day).padStart(2, '0')}/${String(parts.month).padStart(2, '0')} ${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
+}
+
+function formatVnTimeHHmm(iso: string): string {
+  const parts = getVietnamDateParts(new Date(iso));
+  return `${String(parts.hour).padStart(2, '0')}:${String(parts.minute).padStart(2, '0')}`;
+}
+
+function getTicketStatusPriority(status: string): number {
+  if (status === 'IN_PROGRESS') return 0;
+  if (status === 'PENDING') return 1;
+  if (status === 'DONE') return 2;
+  return 3;
+}
+
+function getExistingTicketPill(status: string): {
+  label: string;
+  badgeClass: string;
+} {
+  if (status === 'IN_PROGRESS') {
+    return {
+      label: 'Đã tạo ticket · Đang dọn',
+      badgeClass: 'bg-sky-50 text-sky-800 border border-sky-200',
+    };
+  }
+  if (status === 'DONE') {
+    return {
+      label: 'Đã tạo ticket · Đã dọn',
+      badgeClass: 'bg-emerald-50 text-emerald-800 border border-emerald-200',
+    };
+  }
+  return {
+    label: 'Đã tạo ticket · Chờ dọn',
+    badgeClass: 'bg-amber-50 text-amber-800 border border-amber-200',
+  };
 }
 
 function getTicketTypeMeta(rawType: string) {
@@ -238,11 +381,19 @@ export default function HousekeepingClient({
   tickets,
   initialMonth,
   todayVnStr,
+  selectedDate,
+  scheduleEntries,
 }: Props) {
   const router = useRouter();
   const hasCleaning = rooms.some((r) => r.status === 'CLEANING');
 
-  const [mainTab, setMainTab] = useState<MainTab>('ROOMS');
+  const [mainTab, setMainTab] = useState<MainTab>('SCHEDULE');
+  const [schedulePropertyFilter, setSchedulePropertyFilter] =
+    useState<string>('ALL');
+  const [scheduleFilterState, setScheduleFilterState] = useState<{
+    date: string;
+    filter: ScheduleFilter;
+  } | null>(null);
   const [activeStatus, setActiveStatus] = useState<StatusTab>(
     hasCleaning ? 'CLEANING' : 'ALL'
   );
@@ -371,15 +522,142 @@ export default function HousekeepingClient({
     [tickets]
   );
 
-  const stayoverTodayCount = useMemo(
+  const stayoverSelectedDateCount = useMemo(
     () =>
       tickets.filter((t) => {
         if (t.type !== 'STAYOVER' || t.status === 'CANCELLED') return false;
         const refDate = t.scheduledAt ?? t.createdAt;
-        return getVietnamDateParts(new Date(refDate)).dateStr === todayVnStr;
+        return getVietnamDateParts(new Date(refDate)).dateStr === selectedDate;
       }).length,
-    [tickets, todayVnStr]
+    [tickets, selectedDate]
   );
+
+  // Schedule (Lịch theo ngày) derived state
+  const yesterdayVnStr = useMemo(
+    () => addDaysToDateStr(todayVnStr, -1),
+    [todayVnStr]
+  );
+  const tomorrowVnStr = useMemo(
+    () => addDaysToDateStr(todayVnStr, 1),
+    [todayVnStr]
+  );
+
+  const totalStayoverEntriesCount = useMemo(
+    () => scheduleEntries.filter((e) => e.kind === 'STAYOVER').length,
+    [scheduleEntries]
+  );
+
+  const propertyScopedScheduleEntries = useMemo(() => {
+    if (schedulePropertyFilter === 'ALL') return scheduleEntries;
+    return scheduleEntries.filter(
+      (entry) => entry.propertyId === schedulePropertyFilter
+    );
+  }, [scheduleEntries, schedulePropertyFilter]);
+
+  const scheduleCounts = useMemo(() => {
+    let stayover = 0;
+    let checkout = 0;
+    let checkin = 0;
+    for (const entry of propertyScopedScheduleEntries) {
+      if (entry.kind === 'STAYOVER') stayover += 1;
+      else if (entry.kind === 'CHECKOUT' || entry.kind === 'DAYUSE')
+        checkout += 1;
+      else if (entry.kind === 'CHECKIN') checkin += 1;
+    }
+    return {
+      ALL: propertyScopedScheduleEntries.length,
+      STAYOVER: stayover,
+      CHECKOUT: checkout,
+      CHECKIN: checkin,
+    };
+  }, [propertyScopedScheduleEntries]);
+
+  const activeScheduleFilter: ScheduleFilter =
+    scheduleFilterState && scheduleFilterState.date === selectedDate
+      ? scheduleFilterState.filter
+      : scheduleCounts.STAYOVER > 0
+        ? 'STAYOVER'
+        : 'ALL';
+
+  const visibleScheduleEntries = useMemo(() => {
+    const filtered = propertyScopedScheduleEntries.filter((entry) => {
+      if (activeScheduleFilter === 'ALL') return true;
+      if (activeScheduleFilter === 'STAYOVER') return entry.kind === 'STAYOVER';
+      if (activeScheduleFilter === 'CHECKOUT')
+        return entry.kind === 'CHECKOUT' || entry.kind === 'DAYUSE';
+      return entry.kind === 'CHECKIN';
+    });
+
+    return [...filtered].sort((a, b) => {
+      const kindDiff = SCHEDULE_KIND_ORDER[a.kind] - SCHEDULE_KIND_ORDER[b.kind];
+      if (kindDiff !== 0) return kindDiff;
+      const propCmp = a.propertyName.localeCompare(b.propertyName, 'vi');
+      if (propCmp !== 0) return propCmp;
+      const roomCmp = a.roomName.localeCompare(b.roomName, 'vi');
+      if (roomCmp !== 0) return roomCmp;
+      return Date.parse(a.checkIn) - Date.parse(b.checkIn);
+    });
+  }, [propertyScopedScheduleEntries, activeScheduleFilter]);
+
+  // Non-CANCELLED tickets whose VN date falls on selectedDate, indexed for O(1) lookup
+  const ticketsOnSelectedDate = useMemo(() => {
+    return tickets
+      .filter((t) => {
+        if (t.status === 'CANCELLED') return false;
+        const refDate = t.scheduledAt ?? t.createdAt;
+        return getVietnamDateParts(new Date(refDate)).dateStr === selectedDate;
+      })
+      .sort(
+        (a, b) =>
+          getTicketStatusPriority(a.status) - getTicketStatusPriority(b.status)
+      );
+  }, [tickets, selectedDate]);
+
+  const matchingTicketByBookingId = useMemo(() => {
+    const map = new Map<string, CleaningTicketItem>();
+    for (const entry of scheduleEntries) {
+      // 1. Direct match by linked bookingId on selectedDate
+      const linkedMatch = ticketsOnSelectedDate.find(
+        (t) => t.bookingId === entry.bookingId
+      );
+      if (linkedMatch) {
+        map.set(entry.bookingId, linkedMatch);
+        continue;
+      }
+
+      // 2. Fallback match by unlinked room ticket on selectedDate
+      const roomUnlinkedTickets = ticketsOnSelectedDate.filter(
+        (t) => t.roomId === entry.roomId && !t.bookingId
+      );
+      if (roomUnlinkedTickets.length === 0) continue;
+
+      if (entry.kind === 'STAYOVER') {
+        const preferred =
+          roomUnlinkedTickets.find((t) => t.type === 'STAYOVER') ??
+          roomUnlinkedTickets[0];
+        map.set(entry.bookingId, preferred);
+      } else if (entry.kind === 'CHECKOUT' || entry.kind === 'DAYUSE') {
+        const preferred =
+          roomUnlinkedTickets.find((t) => t.type === 'CHECKOUT') ??
+          roomUnlinkedTickets[0];
+        map.set(entry.bookingId, preferred);
+      } else {
+        // For CHECKIN, avoid matching a previous guest's unlinked CHECKOUT ticket
+        const preferred = roomUnlinkedTickets.find(
+          (t) => t.type !== 'CHECKOUT'
+        );
+        if (preferred) {
+          map.set(entry.bookingId, preferred);
+        }
+      }
+    }
+    return map;
+  }, [scheduleEntries, ticketsOnSelectedDate]);
+
+  const navigateToDate = (nextDateStr: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(nextDateStr)) return;
+    router.push(`/admin/housekeeping?date=${nextDateStr}`);
+  };
 
   // Room Board filters
   const propertyScopedRooms = useMemo(() => {
@@ -582,16 +860,40 @@ export default function HousekeepingClient({
     return list;
   }, [pastTickets]);
 
-  const bookingsForSelectedRoom = useMemo(
-    () => activeBookings.filter((b) => b.roomId === formRoomId),
-    [activeBookings, formRoomId]
-  );
+  const bookingsForSelectedRoom = useMemo(() => {
+    const map = new Map<string, ActiveBookingOption>();
+    for (const b of activeBookings) {
+      if (b.roomId === formRoomId) {
+        map.set(b.id, b);
+      }
+    }
+    for (const entry of scheduleEntries) {
+      if (entry.roomId === formRoomId && !map.has(entry.bookingId)) {
+        map.set(entry.bookingId, {
+          id: entry.bookingId,
+          roomId: entry.roomId,
+          roomName: entry.roomName,
+          propertyName: entry.propertyName,
+          checkIn: entry.checkIn,
+          checkOut: entry.checkOut,
+          status: entry.bookingStatus,
+          bookingType: entry.bookingType,
+          guestName: entry.guestName,
+          isCurrentlyStaying: entry.kind === 'STAYOVER',
+        });
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) => Date.parse(a.checkIn) - Date.parse(b.checkIn)
+    );
+  }, [activeBookings, scheduleEntries, formRoomId]);
 
   // Handlers
   const openCreateModal = (preset?: {
     roomId?: string;
     type?: CleaningTicketType;
     bookingId?: string | null;
+    scheduledAt?: string;
   }) => {
     const targetRoomId = preset?.roomId || rooms[0]?.id || '';
     const targetType: CleaningTicketType = preset?.type ?? 'STAYOVER';
@@ -599,12 +901,13 @@ export default function HousekeepingClient({
       (b) => b.roomId === targetRoomId
     );
     const defaultBooking =
-      preset?.bookingId ??
-      (targetType === 'STAYOVER'
-        ? (matchingBookings.find((b) => b.isCurrentlyStaying)?.id ??
-          matchingBookings[0]?.id ??
-          '')
-        : '');
+      preset?.bookingId !== undefined
+        ? preset.bookingId
+        : targetType === 'STAYOVER'
+          ? (matchingBookings.find((b) => b.isCurrentlyStaying)?.id ??
+            matchingBookings[0]?.id ??
+            '')
+          : '';
 
     setModalError(null);
     setFormRoomId(targetRoomId);
@@ -612,7 +915,7 @@ export default function HousekeepingClient({
     setFormBookingId(defaultBooking || '');
     setFormAssignee('');
     setFormFee('');
-    setFormScheduledAt('');
+    setFormScheduledAt(preset?.scheduledAt ?? '');
     setFormNote('');
     setIsModalOpen(true);
   };
@@ -703,7 +1006,9 @@ export default function HousekeepingClient({
         }
         const selectedRoom = rooms.find((r) => r.id === formRoomId);
         setIsModalOpen(false);
-        setMainTab('TICKETS');
+        if (mainTab !== 'SCHEDULE') {
+          setMainTab('TICKETS');
+        }
         setFeedback({
           type: 'success',
           text: `Đã tạo ticket ${getTicketTypeMeta(formType).shortLabel.toLowerCase()} cho phòng ${selectedRoom?.name ?? ''}.`,
@@ -819,9 +1124,17 @@ export default function HousekeepingClient({
     key: MainTab;
     label: string;
     icon: React.ComponentType<{ className?: string }>;
-    badge?: number;
+    badge?: string | number;
     badgeUrgent?: boolean;
+    badgeGold?: boolean;
   }[] = [
+    {
+      key: 'SCHEDULE',
+      label: 'Lịch theo ngày',
+      icon: CalendarDays,
+      badge: `${totalStayoverEntriesCount} lưu trú`,
+      badgeGold: totalStayoverEntriesCount > 0,
+    },
     {
       key: 'ROOMS',
       label: 'Phòng cần dọn',
@@ -843,6 +1156,26 @@ export default function HousekeepingClient({
       badge: pastTickets.filter((t) => t.status === 'DONE').length,
     },
   ];
+
+  const scheduleFilterChips: {
+    key: ScheduleFilter;
+    label: string;
+    count: number;
+  }[] = [
+    { key: 'ALL', label: 'Tất cả', count: scheduleCounts.ALL },
+    { key: 'STAYOVER', label: 'Lưu trú', count: scheduleCounts.STAYOVER },
+    { key: 'CHECKOUT', label: 'Trả phòng', count: scheduleCounts.CHECKOUT },
+    { key: 'CHECKIN', label: 'Nhận phòng', count: scheduleCounts.CHECKIN },
+  ];
+
+  const selectedDateRelativeTag =
+    selectedDate === todayVnStr
+      ? 'Hôm nay'
+      : selectedDate === yesterdayVnStr
+        ? 'Hôm qua'
+        : selectedDate === tomorrowVnStr
+          ? 'Ngày mai'
+          : `Đang xem ${formatShortVnDate(selectedDate)}`;
 
   return (
     <div className="space-y-5">
@@ -867,8 +1200,8 @@ export default function HousekeepingClient({
         </div>
       )}
 
-      {/* Top 3-Tab Navigation + Global CTA */}
-      <div className="rounded-2xl border border-[#e7dfd1] bg-[#FDFBF7] p-2.5 shadow-sm flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      {/* Top Navigation Tabs + Global CTA */}
+      <div className="rounded-2xl border border-[#e8dfd0] bg-[#FDFBF7] p-2.5 shadow-sm flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-1.5" role="tablist">
           {mainTabs.map((tab) => {
             const Icon = tab.icon;
@@ -880,7 +1213,7 @@ export default function HousekeepingClient({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setMainTab(tab.key)}
-                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
                   isActive
                     ? 'bg-[#171310] text-[#FDFBF7] shadow-sm'
                     : 'text-[#171310]/75 hover:bg-[#171310]/5 hover:text-[#171310]'
@@ -892,14 +1225,16 @@ export default function HousekeepingClient({
                   }`}
                 />
                 <span>{tab.label}</span>
-                {typeof tab.badge === 'number' && (
+                {tab.badge !== undefined && (
                   <span
                     className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
                       isActive
                         ? 'bg-[#cba858] text-[#171310]'
                         : tab.badgeUrgent
                           ? 'bg-rose-100 text-rose-800'
-                          : 'bg-[#171310]/10 text-[#171310]/70'
+                          : tab.badgeGold
+                            ? 'bg-[#cba858]/20 text-[#7a5d17]'
+                            : 'bg-[#171310]/10 text-[#171310]/70'
                     }`}
                   >
                     {tab.badge}
@@ -912,13 +1247,412 @@ export default function HousekeepingClient({
 
         <button
           type="button"
-          onClick={() => openCreateModal({ type: 'STAYOVER' })}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#cba858] px-4 py-2.5 text-sm font-semibold text-[#171310] shadow-sm hover:bg-[#b99646] transition-colors shrink-0"
+          onClick={() =>
+            openCreateModal({
+              type: 'STAYOVER',
+              scheduledAt:
+                mainTab === 'SCHEDULE' ? `${selectedDate}T11:00` : undefined,
+            })
+          }
+          className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#cba858] px-4 py-2.5 text-sm font-semibold text-[#171310] shadow-sm hover:bg-[#b99646] transition-colors shrink-0"
         >
           <Plus className="h-4 w-4" />
           <span>Tạo ticket dọn</span>
         </button>
       </div>
+
+      {/* ==================== TAB 0: LỊCH THEO NGÀY ==================== */}
+      {mainTab === 'SCHEDULE' && (
+        <div className="space-y-5">
+          {/* Date Calendar Toolbar */}
+          <div className="rounded-2xl border border-[#e8dfd0] bg-[#FDFBF7] p-4 sm:p-5 shadow-sm space-y-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base sm:text-lg font-heading uppercase tracking-wider text-[#171310]">
+                    Lịch lưu trú theo ngày
+                  </h3>
+                  <span
+                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      selectedDate === todayVnStr
+                        ? 'bg-[#171310] text-[#cba858]'
+                        : 'bg-[#cba858]/20 text-[#7a5d17] border border-[#cba858]/40'
+                    }`}
+                  >
+                    {selectedDateRelativeTag}
+                  </span>
+                </div>
+                <p className="text-sm text-[#171310]/65 mt-0.5">
+                  {formatVnDateWithWeekday(selectedDate)} • Chọn ngày để xem
+                  phòng đang lưu trú và tạo ticket dọn 1 chạm
+                </p>
+              </div>
+
+              {/* Date Stepper + Native Date Picker */}
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-xl border border-[#e8dfd0] bg-white p-1 shadow-xs">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigateToDate(addDaysToDateStr(selectedDate, -1))
+                    }
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#171310] hover:bg-[#FDFBF7] hover:text-[#a37f29] transition-colors"
+                    aria-label="Ngày trước"
+                    title="Ngày trước"
+                  >
+                    <ChevronLeft className="h-5 w-5" />
+                  </button>
+                  <label htmlFor="housekeeping-date-picker" className="sr-only">
+                    Chọn ngày xem lịch lưu trú
+                  </label>
+                  <input
+                    id="housekeeping-date-picker"
+                    type="date"
+                    value={selectedDate}
+                    onChange={(e) => {
+                      if (e.target.value) navigateToDate(e.target.value);
+                    }}
+                    className="min-h-[44px] border-0 bg-transparent px-2 text-base md:text-sm font-semibold text-[#171310] focus:outline-none focus:ring-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigateToDate(addDaysToDateStr(selectedDate, 1))
+                    }
+                    className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg text-[#171310] hover:bg-[#FDFBF7] hover:text-[#a37f29] transition-colors"
+                    aria-label="Ngày sau"
+                    title="Ngày sau"
+                  >
+                    <ChevronRight className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {/* Quick Day Chips */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    { label: 'Hôm qua', dateStr: yesterdayVnStr },
+                    { label: 'Hôm nay', dateStr: todayVnStr },
+                    { label: 'Ngày mai', dateStr: tomorrowVnStr },
+                  ].map((chip) => {
+                    const isSelected = selectedDate === chip.dateStr;
+                    return (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        onClick={() => navigateToDate(chip.dateStr)}
+                        className={`inline-flex min-h-[44px] items-center rounded-xl px-3.5 py-2 text-sm font-semibold transition-colors ${
+                          isSelected
+                            ? 'bg-[#171310] text-[#cba858] shadow-xs'
+                            : 'bg-white border border-[#e8dfd0] text-[#171310]/80 hover:border-[#cba858] hover:text-[#171310]'
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Category Filter Chips + Property Filter */}
+            <div className="pt-3.5 border-t border-[#e8dfd0] flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-wrap gap-2">
+                {scheduleFilterChips.map((chip) => {
+                  const isActive = activeScheduleFilter === chip.key;
+                  return (
+                    <button
+                      key={chip.key}
+                      type="button"
+                      onClick={() =>
+                        setScheduleFilterState({
+                          date: selectedDate,
+                          filter: chip.key,
+                        })
+                      }
+                      className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors ${
+                        isActive
+                          ? 'bg-[#cba858] text-[#171310] font-semibold shadow-xs'
+                          : 'bg-white border border-[#e8dfd0] text-[#171310]/75 hover:border-[#cba858]/70 hover:text-[#171310]'
+                      }`}
+                    >
+                      <span>{chip.label}</span>
+                      <span
+                        className={`inline-flex items-center justify-center rounded-full px-2 py-0.5 text-xs font-bold ${
+                          isActive
+                            ? 'bg-[#171310]/15 text-[#171310]'
+                            : chip.key === 'STAYOVER' && chip.count > 0
+                              ? 'bg-[#cba858]/20 text-[#7a5d17]'
+                              : 'bg-[#F4F0EA] text-[#171310]/70'
+                        }`}
+                      >
+                        {chip.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-[#171310]/50 shrink-0" />
+                <label htmlFor="schedule-property-filter" className="sr-only">
+                  Lọc lịch theo cơ sở
+                </label>
+                <select
+                  id="schedule-property-filter"
+                  value={schedulePropertyFilter}
+                  onChange={(e) => setSchedulePropertyFilter(e.target.value)}
+                  className="min-h-[44px] w-full sm:w-auto sm:min-w-[200px] rounded-xl border border-[#e8dfd0] bg-white px-3 py-2 text-base md:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                >
+                  <option value="ALL">
+                    Tất cả cơ sở ({scheduleEntries.length} phòng)
+                  </option>
+                  {properties.map((property) => (
+                    <option key={property.id} value={property.id}>
+                      {property.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Schedule Room Cards Grid */}
+          {visibleScheduleEntries.length === 0 ? (
+            <div className="rounded-2xl border border-[#e8dfd0] bg-[#FDFBF7] p-10 text-center">
+              <BedDouble className="h-10 w-10 text-[#cba858] mx-auto mb-3" />
+              <h3 className="text-base sm:text-lg font-semibold text-[#171310]">
+                {activeScheduleFilter === 'STAYOVER'
+                  ? `Không có phòng lưu trú ngày ${formatVnDateDMY(selectedDate)}`
+                  : activeScheduleFilter === 'CHECKOUT'
+                    ? `Không có phòng trả phòng ngày ${formatVnDateDMY(selectedDate)}`
+                    : activeScheduleFilter === 'CHECKIN'
+                      ? `Không có phòng nhận phòng ngày ${formatVnDateDMY(selectedDate)}`
+                      : `Không có lịch lưu trú ngày ${formatVnDateDMY(selectedDate)}`}
+              </h3>
+              <p className="text-sm text-[#171310]/60 mt-1 max-w-md mx-auto">
+                {activeScheduleFilter === 'STAYOVER' && scheduleCounts.ALL > 0
+                  ? `Ngày ${formatShortVnDate(selectedDate)} có ${scheduleCounts.CHECKOUT} phòng trả phòng và ${scheduleCounts.CHECKIN} phòng nhận phòng.`
+                  : 'Chọn ngày khác bằng thanh lịch phía trên để kiểm tra danh sách phòng cần dọn lưu.'}
+              </p>
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                {activeScheduleFilter !== 'ALL' && scheduleCounts.ALL > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setScheduleFilterState({
+                        date: selectedDate,
+                        filter: 'ALL',
+                      })
+                    }
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#171310] px-4 py-2 text-sm font-semibold text-[#FDFBF7] hover:bg-[#2a231e] transition-colors"
+                  >
+                    <span>Xem tất cả ({scheduleCounts.ALL})</span>
+                  </button>
+                )}
+                {selectedDate !== todayVnStr && (
+                  <button
+                    type="button"
+                    onClick={() => navigateToDate(todayVnStr)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#e8dfd0] bg-white px-4 py-2 text-sm font-semibold text-[#171310] hover:border-[#cba858] transition-colors"
+                  >
+                    <span>Về hôm nay</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {visibleScheduleEntries.map((entry) => {
+                const kindMeta = SCHEDULE_KIND_META[entry.kind];
+                const existingTicket = matchingTicketByBookingId.get(
+                  entry.bookingId
+                );
+                const existingTicketPill = existingTicket
+                  ? getExistingTicketPill(existingTicket.status)
+                  : null;
+                const showPackageBadge = entry.bookingType !== 'DAILY';
+                const dayuseScheduledAt = `${selectedDate}T${formatVnTimeHHmm(entry.checkOut)}`;
+
+                return (
+                  <div
+                    key={entry.bookingId}
+                    className={`rounded-2xl border bg-white p-5 shadow-sm flex flex-col justify-between gap-4 transition-shadow hover:shadow-md ${kindMeta.cardAccentClass}`}
+                  >
+                    <div className="space-y-3">
+                      {/* Header: Room + Property + Classification Badges */}
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <h4 className="text-lg font-bold text-[#171310] truncate">
+                            {entry.roomName}
+                          </h4>
+                          <p className="text-xs text-[#171310]/60 truncate">
+                            {entry.propertyName}
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold ${kindMeta.badgeClass}`}
+                          >
+                            {entry.kind === 'STAYOVER' && (
+                              <BedDouble className="h-3 w-3" />
+                            )}
+                            {entry.kind === 'CHECKOUT' && (
+                              <LogOut className="h-3 w-3" />
+                            )}
+                            {entry.kind === 'DAYUSE' && (
+                              <Sun className="h-3 w-3" />
+                            )}
+                            {entry.kind === 'CHECKIN' && (
+                              <LogIn className="h-3 w-3" />
+                            )}
+                            <span>{kindMeta.label}</span>
+                          </span>
+                          {entry.kind === 'STAYOVER' &&
+                            entry.stayNightIndex !== null &&
+                            entry.totalNights !== null && (
+                              <span className="inline-flex items-center rounded-full bg-[#171310] px-2.5 py-0.5 text-xs font-semibold text-[#cba858]">
+                                Đêm thứ {entry.stayNightIndex}/{entry.totalNights}
+                              </span>
+                            )}
+                        </div>
+                      </div>
+
+                      {/* Guest & Stay Interval */}
+                      <div className="rounded-xl border border-[#e8dfd0] bg-[#FDFBF7] px-3.5 py-2.5 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#171310] min-w-0">
+                            <User className="h-3.5 w-3.5 text-[#cba858] shrink-0" />
+                            <span className="truncate">{entry.guestName}</span>
+                          </span>
+                          <span className="shrink-0 text-[11px] font-medium text-[#171310]/60">
+                            {getBookingStatusLabel(entry.bookingStatus)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#171310]/75">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <Clock className="h-3.5 w-3.5 text-[#171310]/45 shrink-0" />
+                            <span>
+                              {formatShortVnDateTime(entry.checkIn)} →{' '}
+                              {formatShortVnDateTime(entry.checkOut)}
+                            </span>
+                          </span>
+                          {showPackageBadge && (
+                            <span className="rounded-full bg-white border border-[#e8dfd0] px-2 py-0.5 text-[11px] font-medium text-[#171310]/70">
+                              {getPackageLabel(entry.bookingType, 'vi')}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Existing Ticket Status Indicator */}
+                      {existingTicket && existingTicketPill && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#e8dfd0] bg-[#FDFBF7]/70 px-3 py-2 text-xs">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold ${existingTicketPill.badgeClass}`}
+                          >
+                            <ClipboardList className="h-3 w-3" />
+                            <span>{existingTicketPill.label}</span>
+                          </span>
+                          <span className="text-[11px] text-[#171310]/60">
+                            {getTicketTypeMeta(existingTicket.type).shortLabel}
+                            {existingTicket.assignee
+                              ? ` • ${existingTicket.assignee}`
+                              : ''}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* 1-Tap Action Footer */}
+                    <div className="pt-3 border-t border-[#efe9de] flex items-center justify-between gap-2">
+                      {existingTicket ? (
+                        <>
+                          <span className="text-xs font-medium text-[#171310]/50">
+                            Đã có ticket ngày {formatShortVnDate(selectedDate)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (existingTicket.status === 'DONE') {
+                                const refIso =
+                                  existingTicket.completedAt ??
+                                  existingTicket.updatedAt ??
+                                  existingTicket.createdAt;
+                                setHistoryMonth(getVietnamMonthStr(refIso));
+                                setMainTab('HISTORY');
+                              } else {
+                                setMainTab('TICKETS');
+                              }
+                            }}
+                            className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#e8dfd0] bg-[#FDFBF7] px-4 py-2 text-xs font-semibold text-[#171310] hover:border-[#cba858] hover:bg-[#cba858]/15 transition-colors"
+                          >
+                            <ClipboardList className="h-3.5 w-3.5 text-[#a37f29]" />
+                            <span>Xem ticket</span>
+                          </button>
+                        </>
+                      ) : entry.kind === 'STAYOVER' ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openCreateModal({
+                              roomId: entry.roomId,
+                              bookingId: entry.bookingId,
+                              type: 'STAYOVER',
+                              scheduledAt: `${selectedDate}T11:00`,
+                            })
+                          }
+                          className="w-full inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#cba858] px-4 py-2.5 text-sm font-semibold text-[#171310] shadow-xs hover:bg-[#b99646] transition-colors"
+                        >
+                          <Plus className="h-4 w-4" />
+                          <span>Ticket dọn lưu</span>
+                        </button>
+                      ) : entry.kind === 'CHECKOUT' ||
+                        entry.kind === 'DAYUSE' ? (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openCreateModal({
+                              roomId: entry.roomId,
+                              bookingId: entry.bookingId,
+                              type: 'CHECKOUT',
+                              scheduledAt:
+                                entry.kind === 'DAYUSE'
+                                  ? dayuseScheduledAt
+                                  : `${selectedDate}T11:00`,
+                            })
+                          }
+                          className="w-full inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[#171310] px-4 py-2.5 text-sm font-semibold text-[#FDFBF7] shadow-xs hover:bg-[#2a231e] transition-colors"
+                        >
+                          <Plus className="h-4 w-4 text-[#cba858]" />
+                          <span>Ticket trả phòng</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openCreateModal({
+                              roomId: entry.roomId,
+                              bookingId: entry.bookingId,
+                              type: 'DEEP',
+                              scheduledAt: `${selectedDate}T11:00`,
+                            })
+                          }
+                          className="w-full inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[#e8dfd0] bg-[#FDFBF7] px-4 py-2.5 text-sm font-semibold text-[#171310] hover:border-[#cba858] hover:bg-[#cba858]/15 transition-colors"
+                        >
+                          <Plus className="h-4 w-4 text-[#a37f29]" />
+                          <span>Ticket chuẩn bị phòng</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ==================== TAB 1: PHÒNG CẦN DỌN ==================== */}
       {mainTab === 'ROOMS' && (
@@ -1359,12 +2093,23 @@ export default function HousekeepingClient({
 
             <div className="rounded-xl border border-[#cba858]/40 bg-[#171310] p-4 flex items-center justify-between text-[#FDFBF7]">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[#cba858]">
-                  Dọn lưu hôm nay
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#cba858]">
+                    {selectedDate === todayVnStr
+                      ? 'Dọn lưu hôm nay'
+                      : `Dọn lưu ${formatShortVnDate(selectedDate)}`}
+                  </p>
+                  {selectedDate !== todayVnStr && (
+                    <span className="inline-flex items-center rounded-full bg-[#cba858]/20 px-2 py-0.5 text-[10px] font-semibold text-[#cba858]">
+                      Đang xem {formatShortVnDate(selectedDate)}
+                    </span>
+                  )}
+                </div>
+                <p className="text-2xl font-bold mt-1">
+                  {stayoverSelectedDateCount}
                 </p>
-                <p className="text-2xl font-bold mt-1">{stayoverTodayCount}</p>
               </div>
-              <div className="h-10 w-10 rounded-full bg-[#cba858]/20 text-[#cba858] flex items-center justify-center">
+              <div className="h-10 w-10 rounded-full bg-[#cba858]/20 text-[#cba858] flex items-center justify-center shrink-0">
                 <Sparkles className="h-5 w-5" />
               </div>
             </div>
@@ -2089,7 +2834,7 @@ export default function HousekeepingClient({
                   required
                   value={formRoomId}
                   onChange={(e) => handleRoomSelectionChange(e.target.value)}
-                  className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                  className="w-full min-h-[44px] rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-base md:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
                 >
                   {roomsByProperty.map((group) => (
                     <optgroup
@@ -2164,12 +2909,16 @@ export default function HousekeepingClient({
                     id="ticket-booking-select"
                     value={formBookingId}
                     onChange={(e) => setFormBookingId(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                    className="w-full min-h-[44px] rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-base md:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
                   >
                     <option value="">Không liên kết booking</option>
                     {bookingsForSelectedRoom.map((b) => (
                       <option key={b.id} value={b.id}>
-                        {b.isCurrentlyStaying ? '● Đang ở: ' : 'Sắp tới: '}
+                        {b.status === 'CHECKED_OUT'
+                          ? 'Đã trả phòng: '
+                          : b.isCurrentlyStaying
+                            ? '● Đang ở: '
+                            : 'Sắp tới: '}
                         {b.guestName} (
                         {formatVietnamDateTime(new Date(b.checkIn), 'vi')} →{' '}
                         {formatVietnamDateTime(new Date(b.checkOut), 'vi')})
@@ -2193,7 +2942,7 @@ export default function HousekeepingClient({
                   value={formAssignee}
                   onChange={(e) => setFormAssignee(e.target.value)}
                   placeholder="VD: Cô Lan, Chị Hương..."
-                  className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-sm text-[#171310] placeholder:text-[#171310]/35 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                  className="w-full min-h-[44px] rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-base md:text-sm text-[#171310] placeholder:text-[#171310]/35 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
                 />
                 {knownAssignees.length > 0 && (
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -2240,7 +2989,7 @@ export default function HousekeepingClient({
                     value={formFee}
                     onChange={(e) => setFormFee(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-sm text-[#171310] placeholder:text-[#171310]/35 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                    className="w-full min-h-[44px] rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-base md:text-sm text-[#171310] placeholder:text-[#171310]/35 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {QUICK_FEE_OPTIONS.map((amt) => (
@@ -2272,7 +3021,7 @@ export default function HousekeepingClient({
                     type="datetime-local"
                     value={formScheduledAt}
                     onChange={(e) => setFormScheduledAt(e.target.value)}
-                    className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                    className="w-full min-h-[44px] rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-base md:text-sm text-[#171310] focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
                   />
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <button
@@ -2287,20 +3036,24 @@ export default function HousekeepingClient({
                     <button
                       type="button"
                       onClick={() =>
-                        setFormScheduledAt(`${todayVnStr}T11:00`)
+                        setFormScheduledAt(`${selectedDate}T11:00`)
                       }
                       className="rounded-full bg-white border border-[#dfd5c3] px-2.5 py-0.5 text-[11px] font-medium text-[#171310]/70 hover:border-[#cba858]"
                     >
-                      Hôm nay 11:00
+                      {selectedDate === todayVnStr
+                        ? 'Hôm nay 11:00'
+                        : `${formatShortVnDate(selectedDate)} 11:00`}
                     </button>
                     <button
                       type="button"
                       onClick={() =>
-                        setFormScheduledAt(`${todayVnStr}T14:00`)
+                        setFormScheduledAt(`${selectedDate}T14:00`)
                       }
                       className="rounded-full bg-white border border-[#dfd5c3] px-2.5 py-0.5 text-[11px] font-medium text-[#171310]/70 hover:border-[#cba858]"
                     >
-                      Hôm nay 14:00
+                      {selectedDate === todayVnStr
+                        ? 'Hôm nay 14:00'
+                        : `${formatShortVnDate(selectedDate)} 14:00`}
                     </button>
                   </div>
                 </div>
@@ -2320,7 +3073,7 @@ export default function HousekeepingClient({
                   value={formNote}
                   onChange={(e) => setFormNote(e.target.value)}
                   placeholder="VD: Thay ga gối, thêm 2 chai nước suối, dọn khi khách ra ngoài lúc 11h..."
-                  className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-sm text-[#171310] placeholder:text-[#171310]/35 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
+                  className="w-full rounded-xl border border-[#dfd5c3] bg-white px-3.5 py-2.5 text-base md:text-sm text-[#171310] placeholder:text-[#171310]/35 focus:border-[#cba858] focus:outline-none focus:ring-2 focus:ring-[#cba858]/30"
                 />
               </div>
 
