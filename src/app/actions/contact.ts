@@ -1,9 +1,12 @@
 "use server"
 
+import { getTranslations } from "next-intl/server"
 import { prisma } from "@/lib/prisma"
 import { escapeTelegramHtml, sendTelegramMessage } from "@/lib/notify"
 
 export async function submitContactForm(formData: FormData) {
+  const t = await getTranslations("Contact");
+
   try {
     const name = formData.get("name")?.toString().trim();
     const phone = formData.get("phone")?.toString().trim();
@@ -11,7 +14,7 @@ export async function submitContactForm(formData: FormData) {
     const message = formData.get("message")?.toString().trim();
 
     if (!name || !email || !message) {
-      return { success: false, error: "Vui lòng điền đầy đủ Tên, Email và Lời nhắn" };
+      return { success: false, error: t("errors.missingFields") };
     }
 
     // Save to database
@@ -41,6 +44,6 @@ export async function submitContactForm(formData: FormData) {
     return { success: true };
   } catch (error) {
     console.error("Error submitting contact form", error);
-    return { success: false, error: "Đã xảy ra lỗi hệ thống, vui lòng thử lại sau" };
+    return { success: false, error: t("errors.system") };
   }
 }

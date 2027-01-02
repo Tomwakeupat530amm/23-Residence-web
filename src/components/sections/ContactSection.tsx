@@ -1,15 +1,29 @@
 "use client";
 
 import React, { useState, useTransition } from 'react';
-import { Send, CheckCircle2, Loader2 } from 'lucide-react';
+import { Send, CheckCircle2, Loader2, MapPin, ExternalLink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { submitContactForm } from '@/app/actions/contact';
 
-export function ContactSection() {
+const DEFAULT_DAO_TAN_EMBED =
+  'https://maps.google.com/maps?q=23+Residence+Dao+Tan,+31+ng%C3%B5+92+ph%E1%BB%91+%C4%90%C3%A0o+T%E1%BA%A5n,+Gi%E1%BA%A3ng+V%C3%B5,+Ba+%C4%90%C3%ACnh,+H%C3%A0+N%E1%BB%99i&t=&z=16&ie=UTF8&iwloc=&output=embed';
+const GOOGLE_MAPS_DIRECTIONS_URL =
+  'https://maps.app.goo.gl/9G6SB2fsHX4HNeubA?g_st=ic';
+
+export interface ContactSectionProps {
+  mapEmbedUrl?: string | null;
+}
+
+export function ContactSection({ mapEmbedUrl }: ContactSectionProps = {}) {
   const t = useTranslations('Contact');
   const [isPending, startTransition] = useTransition();
   const [success, setSuccess] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const resolvedMapEmbedUrl =
+    mapEmbedUrl && /^https?:\/\//i.test(mapEmbedUrl.trim())
+      ? mapEmbedUrl.trim()
+      : DEFAULT_DAO_TAN_EMBED;
 
   const handleSubmit = (formData: FormData) => {
     setError(null);
@@ -18,7 +32,7 @@ export function ContactSection() {
       if (result.success) {
         setSuccess(true);
       } else {
-        setError(result.error || "Đã xảy ra lỗi");
+        setError(result.error || t('errors.generic'));
       }
     });
   };
@@ -44,13 +58,14 @@ export function ContactSection() {
             {success ? (
               <div className="flex flex-col items-center justify-center p-8 bg-green-50 border border-green-200 rounded-lg text-center gap-4 h-full min-h-[350px]">
                 <CheckCircle2 size={56} className="text-green-500" />
-                <h4 className="font-bold text-2xl text-green-700">Gửi thành công!</h4>
-                <p className="text-green-600 text-lg">Cảm ơn bạn! Lời nhắn đã được gửi thành công, 23 Residence sẽ liên hệ lại sớm nhất.</p>
+                <h4 className="font-bold text-2xl text-green-700">{t('successTitle')}</h4>
+                <p className="text-green-600 text-lg">{t('successDesc')}</p>
                 <button 
+                  type="button"
                   onClick={() => setSuccess(false)} 
                   className="mt-6 px-6 py-3 border border-green-500 text-green-600 font-semibold hover:bg-green-100 transition-colors uppercase tracking-wider text-sm"
                 >
-                  Gửi tin nhắn khác
+                  {t('sendAnother')}
                 </button>
               </div>
             ) : (
@@ -81,7 +96,7 @@ export function ContactSection() {
                 <button type="submit" disabled={isPending} className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-[#9a7a2e] via-[#c9a84c] to-[#9a7a2e] text-white font-semibold tracking-widest uppercase hover:opacity-90 transition-opacity mt-2 disabled:opacity-70">
                   {isPending ? (
                     <>
-                      <span>Đang gửi...</span>
+                      <span>{t('sending')}</span>
                       <Loader2 size={18} className="animate-spin" />
                     </>
                   ) : (
@@ -96,15 +111,29 @@ export function ContactSection() {
           </div>
 
           {/* Map Side */}
-          <div className="w-full lg:w-1/2 h-[400px] lg:h-auto min-h-[400px] relative">
-            <iframe 
-              src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3724.629472605727!2d105.79811467597148!3d21.007486888510862!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135aca6c764e527%3A0xc6c76403ea1325b!2zMjMgTmcuIDEgUC4gTMOqIFbEg24gVGhpw6ptLCBUaGFuaCBYdcOibiwgSMOgIE7hu5lpLCBWaWV0bmFt!5e0!3m2!1sen!2s!4v1700000000000!5m2!1sen!2s" 
-              className="absolute inset-0 w-full h-full border-0" 
-              allowFullScreen={true} 
-              loading="lazy" 
-              referrerPolicy="no-referrer-when-downgrade"
-              title="23 Residence Map"
-            ></iframe>
+          <div className="w-full lg:w-1/2 flex flex-col gap-3">
+            <div className="relative w-full h-[400px] lg:flex-1 min-h-[400px] overflow-hidden border border-gray-100">
+              <iframe 
+                src={resolvedMapEmbedUrl}
+                className="absolute inset-0 w-full h-full border-0" 
+                allowFullScreen={true} 
+                loading="lazy" 
+                referrerPolicy="no-referrer-when-downgrade"
+                title={t('mapTitle')}
+              ></iframe>
+            </div>
+            <div className="flex justify-end">
+              <a
+                href={GOOGLE_MAPS_DIRECTIONS_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-primary-gold hover:text-text-dark transition-colors py-1"
+              >
+                <MapPin size={14} className="shrink-0" />
+                <span>{t('openGoogleMaps')}</span>
+                <ExternalLink size={13} className="shrink-0" />
+              </a>
+            </div>
           </div>
 
         </div>

@@ -34,6 +34,7 @@ export function Footer({ settings }: FooterProps = {}) {
   const address = settings?.address?.trim() || DEFAULT_ADDRESS;
   const facebookUrl = normalizeExternalUrl(settings?.facebookUrl);
   const tiktokUrl = normalizeExternalUrl(settings?.tiktokUrl);
+  const instagramUrl = normalizeExternalUrl(settings?.instagramUrl);
 
   return (
     <motion.footer 
@@ -123,6 +124,31 @@ export function Footer({ settings }: FooterProps = {}) {
                   </svg>
                 </a>
               )}
+              {instagramUrl && (
+                <a
+                  href={instagramUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Instagram 23 Residence"
+                  title="Instagram"
+                  className="w-11 h-11 md:w-10 md:h-10 rounded-full border border-white/20 flex items-center justify-center text-[#cccccc] hover:bg-primary-gold hover:border-primary-gold hover:text-white active:scale-95 transition-all duration-300"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                    className="w-[18px] h-[18px]"
+                  >
+                    <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+                    <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+                    <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+                  </svg>
+                </a>
+              )}
             </div>
           </div>
 
@@ -180,12 +206,8 @@ export function Footer({ settings }: FooterProps = {}) {
         </div>
 
         {/* Bottom Bar */}
-        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-between items-center gap-3 md:gap-4 text-xs text-white/60 text-center md:text-left">
+        <div className="border-t border-white/10 pt-8 flex flex-col md:flex-row justify-center md:justify-between items-center gap-3 md:gap-4 text-xs text-white/60 text-center md:text-left">
           <p>© {new Date().getFullYear()} {t('rights')}</p>
-          <div className="flex flex-wrap justify-center gap-x-6 gap-y-1">
-            <Link href="#" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors">{t('terms')}</Link>
-            <Link href="#" className="inline-flex items-center min-h-[44px] md:min-h-0 hover:text-primary-gold transition-colors">{t('privacy')}</Link>
-          </div>
         </div>
       </div>
     </motion.footer>

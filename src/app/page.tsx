@@ -4,6 +4,7 @@ import { BookingBar } from '@/components/sections/BookingBar';
 import { AboutSection } from '@/components/sections/AboutSection';
 import { ContactSection } from '@/components/sections/ContactSection';
 import { prisma } from '@/lib/prisma';
+import { getSiteSettings } from '@/lib/settings';
 import dynamic from 'next/dynamic';
 import { getLocale } from 'next-intl/server';
 
@@ -11,23 +12,37 @@ const RoomsSection = dynamic(() => import('@/components/sections/RoomsSection').
 const GallerySection = dynamic(() => import('@/components/sections/GallerySection').then(mod => mod.GallerySection));
 const Footer = dynamic(() => import('@/components/layout/Footer').then(mod => mod.Footer));
 
+function extractDistrict(address: string, fallback: string): string {
+  const parts = address
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const candidate =
+    parts.length >= 3 ? parts[parts.length - 2] : parts[parts.length - 1];
+  return (
+    candidate?.replace(/^(Quận|Q\.|District|Dist\.)\s+/i, '').trim() || fallback
+  );
+}
+
 export default async function Home() {
   const locale = await getLocale();
   const isEn = locale === 'en';
 
-  // Fetch properties and their rooms
-  const properties = await prisma.property.findMany({
-    where: { status: 'ACTIVE' },
-    include: {
-      rooms: {
-        where: { status: { not: 'MAINTENANCE' } }
+  // Fetch properties, gallery images, and live site settings once
+  const [properties, globalGalleryImages, settings] = await Promise.all([
+    prisma.property.findMany({
+      where: { status: 'ACTIVE' },
+      include: {
+        rooms: {
+          where: { status: { not: 'MAINTENANCE' } }
+        }
       }
-    }
-  });
-
-  const globalGalleryImages = await prisma.galleryImage.findMany({
-    orderBy: { order: 'asc' }
-  });
+    }),
+    prisma.galleryImage.findMany({
+      orderBy: { order: 'asc' }
+    }),
+    getSiteSettings(),
+  ]);
 
   // Map to the Branch format expected by RoomsSection
   const branches = properties.map(p => {
@@ -84,7 +99,7 @@ export default async function Home() {
     return {
       id: p.slug || p.id,
       name: isEn && p.nameEn ? p.nameEn : p.name,
-      district: p.address.split(',').pop()?.trim() || (isEn ? 'Hanoi' : 'Hà Nội'),
+      district: extractDistrict(p.address, isEn ? 'Hanoi' : 'Hà Nội'),
       address: p.address,
       addressShort: isEn && p.nameEn ? p.nameEn : p.name,
       tagline: isEn && p.descriptionEn ? p.descriptionEn.substring(0, 50) : (p.description?.substring(0, 50) || (isEn ? 'Comfortable and convenient' : 'Tiện nghi và thoải mái')),
@@ -114,11 +129,11 @@ export default async function Home() {
         }))}
       />
       <AboutSection />
-      <RoomsSection branches={branches} />
+      <RoomsSection branches={branches} hotline={settings.hotline} />
       <GallerySection images={globalGalleryImages} />
-      <ContactSection />
+      <ContactSection mapEmbedUrl={settings.mapEmbedUrl} />
       
-      <Footer />
+      <Footer settings={settings} />
     </main>
   );
 }

@@ -23,15 +23,28 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: '23 Residence - Khách sạn hiện đại tại trung tâm',
-  description: 'Trải nghiệm không gian nghỉ dưỡng tuyệt vời tại 23 Residence. Đặt phòng ngay để nhận ưu đãi tốt nhất.',
+  metadataBase: new URL('https://23-residence-web-d8d2.vercel.app'),
+  title: {
+    default: '23 Residence — Căn hộ & Homestay Trung Tâm Hà Nội',
+    template: '%s | 23 Residence',
+  },
+  description:
+    'Hệ thống căn hộ dịch vụ & homestay riêng tư, hiện đại tại trung tâm Hà Nội. Đặt phòng linh hoạt theo giờ, qua đêm hoặc theo ngày.',
   openGraph: {
-    title: '23 Residence - Nâng tầm trải nghiệm lưu trú',
-    description: 'Hệ thống phòng nghỉ hiện đại, đầy đủ tiện nghi với dịch vụ 24/7.',
-    url: 'https://23residence.com',
+    title: '23 Residence — Căn hộ & Homestay Trung Tâm Hà Nội',
+    description:
+      'Không gian lưu trú riêng tư, tinh tế và đầy đủ tiện nghi tại trung tâm Hà Nội với hỗ trợ 24/7.',
+    url: '/',
     siteName: '23 Residence',
     locale: 'vi_VN',
+    alternateLocale: ['en_US'],
     type: 'website',
+  },
+  twitter: {
+    card: 'summary',
+    title: '23 Residence — Căn hộ & Homestay Trung Tâm Hà Nội',
+    description:
+      'Không gian lưu trú riêng tư, tinh tế và đầy đủ tiện nghi tại trung tâm Hà Nội.',
   },
 };
 

@@ -447,8 +447,8 @@ export default async function SearchPage({ searchParams }: Props) {
   }));
 
   return (
-    <div className="min-h-screen bg-[#FDFBF7] pt-20 md:pt-24 pb-16 overflow-x-clip">
-      <div className="-mt-2 mb-1 sm:-mt-1 sm:mb-2">
+    <div className="min-h-screen bg-[#FDFBF7] pt-2.5 sm:pt-6 pb-16 overflow-x-clip">
+      <div className="mb-1 sm:mb-2">
         <BookingProgress currentStep={1} />
       </div>
 
