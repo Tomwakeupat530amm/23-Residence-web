@@ -251,11 +251,14 @@ export function DateRangePriceCalendar({
         onClose();
       }
     };
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     window.addEventListener('keydown', handleKeyDown);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [open, inline, onClose]);
@@ -444,7 +447,7 @@ export function DateRangePriceCalendar({
         'flex flex-col bg-[#FDFBF7] text-[#171310] overflow-x-clip',
         inline
           ? 'w-full rounded-2xl border border-[#e8dfd0] shadow-sm overflow-hidden'
-          : 'w-full max-h-[92dvh] md:max-h-[88vh] md:max-w-[740px] rounded-t-3xl md:rounded-2xl border-t md:border border-[#e8dfd0] shadow-2xl overflow-hidden'
+          : 'w-full max-h-[92dvh] md:max-h-[88dvh] md:max-w-[740px] rounded-t-3xl md:rounded-2xl border-t md:border border-[#e8dfd0] shadow-2xl overflow-hidden'
       )}
       role={inline ? undefined : 'dialog'}
       aria-modal={inline ? undefined : true}
@@ -493,7 +496,7 @@ export function DateRangePriceCalendar({
               type="button"
               onClick={onClose}
               aria-label={isEn ? 'Close calendar' : 'Đóng lịch'}
-              className="flex h-11 w-11 items-center justify-center rounded-full text-[#171310]/70 hover:bg-[#f4eee3] hover:text-[#171310] transition-colors cursor-pointer"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-[#171310]/70 hover:bg-[#f4eee3] hover:text-[#171310] active:scale-95 touch-manipulation transition-all cursor-pointer"
             >
               <X className="h-5 w-5" />
             </button>
@@ -502,8 +505,8 @@ export function DateRangePriceCalendar({
       </div>
 
       {/* Quick-Select Chips */}
-      <div className="py-2.5 border-b border-[#e8dfd0]/80 bg-[#FAF6EE] shrink-0">
-        <div className="flex items-center gap-2 overflow-x-auto px-4 md:px-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="relative py-2.5 border-b border-[#e8dfd0]/80 bg-[#FAF6EE] shrink-0">
+        <div className="flex items-center gap-2 overflow-x-auto pl-4 pr-8 md:px-6 snap-x snap-proximity overscroll-x-contain [-webkit-overflow-scrolling:touch] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {quickChips.map((chip) => {
             const isChipActive =
               draftCheckIn === chip.checkIn && draftCheckOut === chip.checkOut;
@@ -518,12 +521,12 @@ export function DateRangePriceCalendar({
                 disabled={isChipBlocked}
                 onClick={() => applyQuickRange(chip.checkIn, chip.checkOut)}
                 className={cn(
-                  'inline-flex min-h-[44px] sm:min-h-[38px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap',
+                  'inline-flex min-h-[40px] sm:min-h-[38px] shrink-0 snap-start items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all whitespace-nowrap touch-manipulation',
                   isChipBlocked
                     ? 'border-[#e8dfd0] bg-[#FAF6EE] text-[#171310]/35 cursor-not-allowed'
                     : isChipActive
-                      ? 'border-[#171310] bg-[#171310] text-[#FDFBF7] shadow-xs cursor-pointer'
-                      : 'border-[#e8dfd0] bg-white text-[#171310]/85 hover:border-[#cba858] hover:text-[#6e5417] cursor-pointer'
+                      ? 'border-[#171310] bg-[#171310] text-[#FDFBF7] shadow-xs active:scale-[0.97] cursor-pointer'
+                      : 'border-[#e8dfd0] bg-white text-[#171310]/85 hover:border-[#cba858] hover:text-[#6e5417] active:scale-[0.97] cursor-pointer'
                 )}
               >
                 {chip.id === 'weekend' && (
@@ -540,19 +543,23 @@ export function DateRangePriceCalendar({
             );
           })}
         </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[#FAF6EE] via-[#FAF6EE]/80 to-transparent md:hidden"
+        />
       </div>
 
       {/* Month Navigation Bar */}
-      <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-1 md:px-6 shrink-0">
+      <div className="flex items-center justify-between gap-2 px-3 pt-3 pb-1 sm:px-4 md:px-6 shrink-0">
         <button
           type="button"
           onClick={() => navigateMonths(-1)}
           disabled={!canGoPrev}
           aria-label={isEn ? 'Previous month' : 'Tháng trước'}
           className={cn(
-            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white transition-colors',
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white touch-manipulation transition-all',
             canGoPrev
-              ? 'text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] cursor-pointer'
+              ? 'text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] active:scale-95 cursor-pointer'
               : 'text-[#171310]/25 bg-[#FAF6EE]/60 cursor-not-allowed'
           )}
         >
@@ -560,16 +567,16 @@ export function DateRangePriceCalendar({
         </button>
 
         {/* Legend */}
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-x-4 min-w-0 text-[11px] text-[#6e5417]">
-          <span className="inline-flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5 sm:gap-x-4 min-w-0 text-[10px] sm:text-[11px] text-[#6e5417]">
+          <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#cba858]" aria-hidden="true" />
             <span>{isEn ? 'Weekend' : 'Cuối tuần'}</span>
           </span>
-          <span className="inline-flex items-center gap-1.5">
+          <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 shrink-0 rounded-full bg-[#171310]" aria-hidden="true" />
             <span>{isEn ? 'Selected' : 'Đang chọn'}</span>
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1.5 text-[#171310]/60">
+          <span className="inline-flex items-center gap-1 text-[#171310]/60">
             <span className="line-through">12</span>
             <span>{isEn ? 'Sold out' : 'Hết phòng'}</span>
           </span>
@@ -579,7 +586,7 @@ export function DateRangePriceCalendar({
           type="button"
           onClick={() => navigateMonths(1)}
           aria-label={isEn ? 'Next month' : 'Tháng sau'}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] transition-colors cursor-pointer"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#e8dfd0] bg-white text-[#171310] hover:border-[#cba858] hover:bg-[#FAF6EE] active:scale-95 touch-manipulation transition-all cursor-pointer"
         >
           <ChevronRight className="h-5 w-5" />
         </button>
@@ -589,7 +596,8 @@ export function DateRangePriceCalendar({
       <div
         className={cn(
           'px-2.5 sm:px-4 pb-4 pt-2 md:px-6 md:pb-5',
-          !inline && 'flex-1 overflow-y-auto overscroll-contain'
+          !inline &&
+            'flex-1 overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch]'
         )}
         onMouseLeave={() => setHoverDate(null)}
       >
@@ -685,8 +693,13 @@ export function DateRangePriceCalendar({
                           type="button"
                           disabled={isDisabled}
                           onClick={() => handleDayClick(dateStr)}
-                          onMouseEnter={() => {
-                            if (!isDisabled && draftCheckIn && !draftCheckOut) {
+                          onPointerEnter={(e) => {
+                            if (
+                              e.pointerType === 'mouse' &&
+                              !isDisabled &&
+                              draftCheckIn &&
+                              !draftCheckOut
+                            ) {
                               setHoverDate(dateStr);
                             }
                           }}
@@ -701,7 +714,8 @@ export function DateRangePriceCalendar({
                           }${isSoldOut && !isCheckoutBoundary ? (isEn ? ', sold out' : ', hết phòng') : ''}`}
                           aria-pressed={isStart || isCommittedEnd}
                           className={cn(
-                            'relative z-10 flex flex-col items-center justify-center w-full min-w-0 overflow-hidden min-h-[48px] rounded-xl px-0 sm:px-0.5 py-1 transition-all duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cba858]',
+                            'relative z-10 flex flex-col items-center justify-center w-full min-w-0 overflow-hidden min-h-[48px] rounded-xl border border-transparent px-0 sm:px-0.5 py-1 transition-all duration-150 select-none touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#cba858]',
+                            !isDisabled && 'active:scale-[0.95]',
                             isStart || isCommittedEnd
                               ? cn(
                                   'bg-[#171310] text-[#FDFBF7] shadow-sm',
@@ -716,7 +730,7 @@ export function DateRangePriceCalendar({
                                   : isDisabled
                                     ? 'bg-transparent text-[#171310]/28 cursor-not-allowed'
                                     : isCheckoutOnly
-                                      ? 'bg-[#FAF6EE] border border-dashed border-[#cba858] text-[#6e5417] hover:bg-[#cba858]/20 cursor-pointer'
+                                      ? 'bg-[#FAF6EE] border-dashed border-[#cba858] text-[#6e5417] hover:bg-[#cba858]/20 cursor-pointer'
                                       : isWeekend
                                         ? 'bg-[#cba858]/[0.09] text-[#171310] hover:bg-[#cba858]/22 cursor-pointer'
                                         : 'bg-transparent text-[#171310] hover:bg-[#f4eee3] cursor-pointer',
@@ -787,14 +801,14 @@ export function DateRangePriceCalendar({
           'shrink-0 border-t border-[#e8dfd0] bg-[#FDFBF7]/95 backdrop-blur-sm px-4 pt-3 md:px-6 md:py-4',
           inline
             ? 'pb-3.5'
-            : 'pb-[calc(0.875rem+env(safe-area-inset-bottom))] md:pb-4'
+            : 'pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-4'
         )}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
           <div className="min-w-0 flex flex-col gap-1">
             {draftCheckIn && draftCheckOut && selectedNights >= 1 ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className="text-sm sm:text-[15px] font-semibold text-[#171310] tracking-[-0.01em]">
+                <span className="text-[13px] sm:text-[15px] font-semibold text-[#171310] tracking-[-0.01em] whitespace-nowrap">
                   {formatShortVNDate(draftCheckIn, isEn)} →{' '}
                   {formatShortVNDate(draftCheckOut, isEn)} ·{' '}
                   <span className="text-[#6e5417]">
@@ -803,7 +817,7 @@ export function DateRangePriceCalendar({
                   </span>
                 </span>
                 {activeLosDiscountPct > 0 && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800 whitespace-nowrap">
                     <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
                     <span>
                       {isEn
@@ -814,13 +828,13 @@ export function DateRangePriceCalendar({
                 )}
               </div>
             ) : draftCheckIn ? (
-              <span className="text-sm font-medium text-[#6e5417]">
+              <span className="text-[13px] sm:text-sm font-medium text-[#6e5417]">
                 {isEn
                   ? `Check-in ${formatShortVNDate(draftCheckIn, true)} · Select check-out date`
                   : `Nhận phòng ${formatShortVNDate(draftCheckIn, false)} · Chọn ngày trả phòng`}
               </span>
             ) : (
-              <span className="text-sm text-[#171310]/60">
+              <span className="text-[13px] sm:text-sm text-[#171310]/60">
                 {isEn ? 'Select check-in date' : 'Chọn ngày nhận phòng'}
               </span>
             )}
@@ -831,9 +845,9 @@ export function DateRangePriceCalendar({
             disabled={!canApply}
             onClick={handleApply}
             className={cn(
-              'w-full sm:w-auto shrink-0 min-h-[44px] min-w-[140px] rounded-xl px-6 py-2.5 text-sm font-semibold tracking-wide transition-all flex items-center justify-center',
+              'w-full sm:w-auto shrink-0 min-h-[44px] min-w-[140px] rounded-xl px-6 py-2.5 text-sm font-semibold tracking-wide transition-all flex items-center justify-center touch-manipulation',
               canApply
-                ? 'bg-[#171310] text-[#FDFBF7] hover:bg-[#2a221c] active:scale-[0.99] shadow-sm cursor-pointer'
+                ? 'bg-[#171310] text-[#FDFBF7] hover:bg-[#2a221c] active:scale-[0.98] shadow-sm cursor-pointer'
                 : 'bg-[#e8dfd0] text-[#171310]/40 cursor-not-allowed'
             )}
           >
@@ -850,7 +864,7 @@ export function DateRangePriceCalendar({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-[#171310]/60 backdrop-blur-[2px] md:p-4"
+      className="fixed inset-0 z-50 flex items-end md:items-center justify-center bg-[#171310]/60 backdrop-blur-[2px] md:p-4 overscroll-contain"
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();
